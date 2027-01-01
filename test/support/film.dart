@@ -151,3 +151,23 @@ Future<String> _sheet(
   debugPrint('film: $path');
   return path;
 }
+
+/// Writes a picture of whatever is on screen now.
+Future<void> shoot(
+  WidgetTester tester,
+  String name, {
+  double pixelRatio = 1,
+}) async {
+  final view = tester.binding.renderViews.first;
+  final layer = view.debugLayer! as OffsetLayer;
+  final image = await tester.runAsync(
+    () => layer.toImage(Offset.zero & view.size, pixelRatio: pixelRatio),
+  );
+  final bytes = await tester.runAsync(
+    () => image!.toByteData(format: ui.ImageByteFormat.png),
+  );
+  File('$shotsDir/$name.png')
+    ..parent.createSync(recursive: true)
+    ..writeAsBytesSync(bytes!.buffer.asUint8List());
+  debugPrint('shot: $name');
+}
