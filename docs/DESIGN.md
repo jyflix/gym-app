@@ -1,0 +1,112 @@
+# KNURL design system
+
+KNURL is a fictional strength club. *Knurl* is the rough pattern cut into a barbell so it can't slip. The club's line is **"Get a grip."**
+
+The app has one idea: **everything has mass.** Screens are made of gym objects (plates, bars, rubber floor, chalk), and things move the way those objects would.
+
+## The rules
+
+1. **One focal object per screen.** Decide what the person came to do, make that big, keep the rest quiet. If a screen needs explaining, it is too busy.
+2. **Motion has a job.** It shows where something came from, what changed, or that the app heard you. Nothing moves just to move.
+3. **Colour means plate.** A screen uses one accent: the plate of the signed-in role (`context.k.accent`). Red, amber and green otherwise only mean bad, warning and good, and always come with words or an icon.
+4. **Every control works.** No dead buttons, no "coming soon".
+5. **Simple words.** Sentence case everywhere. Name buttons after what happens: "Book a spot", "Take payment". Errors say what to do next.
+
+## Plates and roles
+
+Competition plates are colour coded all over the world, so each role is a plate.
+
+| Role | Plate | Colour |
+|---|---|---|
+| New user | 5 kg | White. The app is black and white until you join. |
+| Member | 10 kg | Green |
+| Front desk | 15 kg | Yellow |
+| Trainer | 20 kg | Blue |
+| Owner | 25 kg | Red |
+| Nutritionist | competition kettlebell | Purple |
+| Technician | competition kettlebell | Orange, like a hi-vis vest |
+
+## Using it
+
+```dart
+import 'package:knurl/core/core.dart';      // the whole design system
+import 'package:material_ui/material_ui.dart'; // Material. Never flutter/material.dart, it is deprecated
+```
+
+### Colour: `context.k`
+
+`bg` page · `surface` cards · `raised` above cards · `sunken` wells and tracks · `ink` / `muted` / `faint` text (faint is for hints only) · `line` hairlines · `accent` + `onAccent` role fill · `accentInk` role colour as text · `accentSoft` quiet tint · `floor`, `floorRaised`, `onFloor`, `onFloorMuted`, `floorAccent` for the dark rubber floor · `good/warn/bad` + `…Soft` · `series` chart colours in fixed order.
+
+Never write a hex colour in a feature. Check both themes.
+
+### Type: `KType`
+
+One variable family, Archivo, with a width axis. `hero` the one number · `display` screen titles · `title` sections and cards · `heading` · `figure` numbers in tiles · `body` · `strong` row titles · `label` buttons · `caption` · `micro` the smallest allowed.
+
+Styles carry no colour. `KType.body.tint(k.muted)`, `.size(40)`, `.weight(700)`, `.wide(118)`, `.tabular` for running timers and columns. Never set `fontWeight`: it does nothing useful on a variable font, use `.weight()`.
+
+### Space
+
+`Gap.xs 4 · sm 8 · md 12 · lg 16 · xl 24 · xxl 32 · page 20`, `V(12)` and `H(8)` spacers, `Corner.tag 7 · control 14 · card 20 · sheet 30`.
+
+### Screens: `KScreen`
+
+```dart
+KScreen(
+  title: 'Classes',                     // flexes in, folds into the top bar on scroll
+  subtitle: 'Thursday 12 March',
+  hero: SomethingBig(),                 // optional: puts title and hero on the dark rubber floor
+  actions: [BarAction(Ph.bell, 'Notifications', open, badge: 3)],
+  children: [ ... ],                    // spaced by 24 and staggered in for you
+  slivers: [ ... ],                     // for long, lazy lists (add KScreen.pagePadding(context))
+  bottom: KButton('Book a spot', ...),  // pinned main action
+)
+```
+
+Children get side gutters. Wrap one in `Bleed` to run edge to edge (a `ChipBar` already pads itself). The back button appears by itself on pushed screens. Tab roots usually have a `hero`; pushed screens usually don't.
+
+### Building blocks
+
+- Actions: `KButton(label, onPressed:, icon:, kind: filled|tonal|ghost|danger|floor, size:, expand:, busy:)`, `KIconButton(icon, label:)`, `SlideToAct` for the big moment of a screen, `HoldButton` for things you must not do by accident.
+- Surfaces: `KCard`, `FloorCard` (dark, at most one per screen), `KGroup` + `KRow` for lists, `Section(title:, action:)`, `TileRow` + `StatTile`, `IconWell`, `StatusTag`, `CountBadge`, `Delta`.
+- Choices: `ChipBar`, `KChip`, `KSegmented`, `KSwitch`, `SettingRow`.
+- Input: `KField`, `KSearchField`, `KStepper`, `RulerPicker` (weights, heights).
+- Overlays: `showKSheet(context, title:, builder:, footer:)`, `confirmSheet(...)` before anything that can't be undone, `KToast.show(context, 'Booked')` after something happened.
+- Feedback: `PlateRing(value:)` progress, `SpinningPlate` loading, `EmptyState(title:, body:, action:)`.
+- Gym objects: `Barbell(perSide:)`, `PlateDisc(plate:, top:, bottom:)`, `RubberFloor`, `ExerciseFigure('back_squat')`, `BodyMap`, `PersonAvatar`.
+
+Don't nest cards in cards. Don't put everything in a card: type and space are enough for most things.
+
+## Motion
+
+Pick the weight a thing would have, and use that spring everywhere it moves.
+
+| | Use for |
+|---|---|
+| `Mass.kg1` | chips, toggles, icons, press |
+| `Mass.kg5` | rows, small cards, selection |
+| `Mass.kg15` | cards, sheets, section content |
+| `Mass.kg25` | hero objects, plates landing, big numbers |
+
+- `SpringBuilder(to: x, builder: (context, v, child) => ...)` animates any number with a spring and keeps its speed when `to` changes. This is the workhorse. Prefer it to curves.
+- `Reveal(index: i, child:)` entrance stagger. `KScreen` children already have it.
+- `Pressable(onTap:, child:)` for every custom tap target. Never `InkWell` or a bare `GestureDetector`.
+- `FlexText` for a headline that stretches in, `RollingNumber` for any number that changes, `controller.springTo(target, mass:)` on an unbounded `AnimationController` for gestures.
+- `ChalkLayer.clapFrom(context, power: 1..2)` is applause. Use it for real wins only: a finished workout, a record, a new member.
+- `PlateWipe` is only for changing role.
+- `Hero` for an object that carries over to the next screen.
+- Things that leave go faster than things that arrive.
+- `Motion.reduced(context)` must lead to the same result with no movement. The shared widgets handle it. Custom tickers must check it.
+
+Performance: animate transforms, opacity and paint, not layout. Put `RepaintBoundary` around anything that repaints every frame. Dispose every controller and timer. No blur, no `saveLayer`-heavy effects in lists.
+
+## Charts
+
+Import `package:knurl/core/charts/charts.dart`. One series uses `k.accent`. Several use `k.series` in order. Text never takes a series colour. Every chart answers touch and states its message in words next to it.
+
+## Code
+
+- Dart 3.14. Small widgets, `const` where possible, no `!` on things that can be null at runtime.
+- `now()` from core instead of `DateTime.now()`. `Fmt` for every number, date and amount.
+- Read the gym with `ref.watch(gymProvider.select(...))`, change it with commands on `ref.read(gymProvider.notifier)`. Widgets never build domain objects themselves.
+- Touch targets are at least 44 px. Icon-only buttons have a label. Text must survive a 320 px wide phone and 130% text size without overflowing.

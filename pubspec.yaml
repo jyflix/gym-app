@@ -1,0 +1,41 @@
+name: knurl
+description: "KNURL: a motion-first gym app with one living gym and seven roles."
+publish_to: 'none'
+version: 0.1.0+1
+
+environment:
+  sdk: ^3.14.4
+
+dependencies:
+  clock: ^1.1.3
+  collection: ^1.19.1
+  cupertino_ui: ^1.1.8
+  flutter:
+    sdk: flutter
+  flutter_riverpod: ^3.5.0
+  go_router: ^18.2.1
+  intl: ^0.20.3
+  material_ui: ^1.1.0
+  mobile_scanner: ^7.5.1
+  qr: ^4.0.1
+  shared_preferences: ^2.5.6
+  url_launcher: ^6.3.3
+  wakelock_plus: ^1.8.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: Archivo
+      fonts:
+        - asset: assets/fonts/Archivo.ttf
+    - family: PhosphorBold
+      fonts:
+        - asset: assets/fonts/PhosphorBold.ttf
+    - family: PhosphorFill
+      fonts:
+        - asset: assets/fonts/PhosphorFill.ttf
