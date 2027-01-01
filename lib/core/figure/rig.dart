@@ -522,7 +522,7 @@ class FigureStyle {
     floorLine: const Color(0xFF4A515B),
     shadow: const Color(0x73000000),
     gap: const Color(0xFFBCC3CB),
-    plate: k.plate,
+    plate: k.plate == Plate.white ? Plate.steel : k.plate,
   );
 
   /// For light or dark cards.

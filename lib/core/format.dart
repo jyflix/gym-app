@@ -78,7 +78,7 @@ abstract final class Fmt {
   /// 6 pm, 6:30 pm.
   static String time(DateTime d) => DateFormat(
     d.minute == 0 ? 'h a' : 'h:mm a',
-    'en',
+    'en_US',
   ).format(d).toLowerCase();
 
   /// 6:30 to 7:15 pm.
@@ -95,15 +95,17 @@ abstract final class Fmt {
       time(DateTime(2000, 1, 1, m ~/ 60, m % 60));
 
   /// Thu 12 Mar.
-  static String date(DateTime d) => DateFormat('EEE d MMM', 'en').format(d);
+  static String date(DateTime d) => DateFormat('EEE d MMM', 'en_US').format(d);
 
   /// 12 Mar 2027.
-  static String fullDate(DateTime d) => DateFormat('d MMM y', 'en').format(d);
+  static String fullDate(DateTime d) =>
+      DateFormat('d MMM y', 'en_US').format(d);
 
-  static String month(DateTime d) => DateFormat('MMMM', 'en').format(d);
-  static String shortMonth(DateTime d) => DateFormat('MMM', 'en').format(d);
-  static String weekday(DateTime d) => DateFormat('EEEE', 'en').format(d);
-  static String shortWeekday(DateTime d) => DateFormat('EEE', 'en').format(d);
+  static String month(DateTime d) => DateFormat('MMMM', 'en_US').format(d);
+  static String shortMonth(DateTime d) => DateFormat('MMM', 'en_US').format(d);
+  static String weekday(DateTime d) => DateFormat('EEEE', 'en_US').format(d);
+  static String shortWeekday(DateTime d) =>
+      DateFormat('EEE', 'en_US').format(d);
 
   /// Today, Tomorrow, Yesterday, then a weekday, then a date.
   static String day(DateTime d) {
