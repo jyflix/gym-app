@@ -12,6 +12,7 @@ export 'motion/reveal.dart';
 export 'motion/rolling_number.dart';
 export 'motion/spring_builder.dart';
 export 'motion/springs.dart';
+export 'motion/tab_ping.dart';
 export 'paint/barbell.dart';
 export 'paint/floor.dart';
 export 'paint/plate.dart';

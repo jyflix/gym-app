@@ -7,6 +7,8 @@ import 'package:material_ui/material_ui.dart';
 import '../icons.dart';
 import '../motion/flex_text.dart';
 import '../motion/reveal.dart';
+import '../motion/springs.dart';
+import '../motion/tab_ping.dart';
 import '../paint/floor.dart';
 import '../theme/palette.dart';
 import '../theme/tokens.dart';
@@ -98,13 +100,30 @@ class _KScreenState extends State<KScreen> {
   double _foldAt = 44;
   double _bottomHeight = 0;
 
+  ValueNotifier<int>? _ping;
+
   static const _barHeight = 58.0;
 
   ScrollController get _scroll =>
       widget.controller ?? (_own ??= ScrollController());
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final ping = TabPing.maybeOf(context);
+    if (ping == _ping) return;
+    _ping?.removeListener(_toTop);
+    _ping = ping?..addListener(_toTop);
+  }
+
+  void _toTop() {
+    if (!_scroll.hasClients || !TickerMode.valuesOf(context).enabled) return;
+    _scroll.animateTo(0, duration: Motion.slow, curve: Motion.move);
+  }
+
+  @override
   void dispose() {
+    _ping?.removeListener(_toTop);
     _offset.dispose();
     _own?.dispose();
     super.dispose();
