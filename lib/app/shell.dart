@@ -137,20 +137,24 @@ class _TabStageState extends State<TabStage>
           offstage: i != widget.index,
           child: TickerMode(
             enabled: i == widget.index,
-            // The same structure for every tab, so none of them loses state.
-            child: AnimatedBuilder(
-              animation: _in,
-              builder: (context, child) {
-                final v = i == widget.index ? _in.value : 1.0;
-                return Opacity(
-                  opacity: (.25 + v * 1.2).clamp(0, 1),
-                  child: Transform.translate(
-                    offset: Offset(_from * (1 - v), 0),
-                    child: child,
-                  ),
-                );
-              },
-              child: child,
+            // Hidden tabs must not take part in Hero flights: they often show
+            // the same portrait. The same structure for every tab, so none of them loses state.
+            child: HeroMode(
+              enabled: i == widget.index,
+              child: AnimatedBuilder(
+                animation: _in,
+                builder: (context, child) {
+                  final v = i == widget.index ? _in.value : 1.0;
+                  return Opacity(
+                    opacity: (.25 + v * 1.2).clamp(0, 1),
+                    child: Transform.translate(
+                      offset: Offset(_from * (1 - v), 0),
+                      child: child,
+                    ),
+                  );
+                },
+                child: child,
+              ),
             ),
           ),
         ),

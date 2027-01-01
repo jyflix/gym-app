@@ -18,6 +18,8 @@ bool attempt(
   void Function() run, {
   String? done,
   IconData? icon,
+  String? action,
+  VoidCallback? onAction,
 }) {
   try {
     run();
@@ -30,7 +32,28 @@ bool attempt(
     );
     return false;
   }
-  if (done != null) KToast.show(context, done, icon: icon);
+  if (done != null) {
+    KToast.show(context, done, icon: icon, action: action, onAction: onAction);
+  }
+  return true;
+}
+
+/// Opens a link that came from somewhere else, such as a notification.
+///
+/// Tabs are jumped to, other screens open on top, and routes that belong to
+/// another role are ignored. Returns whether it went anywhere.
+bool openRoute(BuildContext context, WidgetRef ref, String route) {
+  final role = ref.read(meProvider)?.role;
+  if (role == null) return false;
+  final path = Uri.parse(route).path;
+  if (role.tabs.any((t) => t.$1 == path)) {
+    context.go(route);
+    return true;
+  }
+  for (final other in Role.values) {
+    if (other != role && path.startsWith('${other.path}/')) return false;
+  }
+  context.push(route);
   return true;
 }
 

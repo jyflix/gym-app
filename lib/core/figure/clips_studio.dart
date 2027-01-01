@@ -35,24 +35,24 @@ final List<MotionClip> studioClips = [
 
 /// Machine parts, drawn in the same flat style as [Props].
 abstract final class _Gear {
-  static bool _onDark(FigureStyle s) => s.near.computeLuminance() > .5;
-
-  /// Colour of the moving weight: the role's plate, or steel where a white
-  /// plate would vanish on a light card.
+  /// Colour of a weight that moves: the role's plate. White only turns up on
+  /// light cards, where it would vanish, so it becomes steel.
   static Color weight(FigureStyle s) =>
-      s.plate == Plate.white && !_onDark(s) ? s.steelDark : s.plate.fill;
+      s.plate == Plate.white ? s.steelDark : s.plate.fill;
 
-  /// The role's colour for things that are worn or held. A white plate turns
-  /// grey here, to stand out from both the body and the background.
+  /// The role's colour for things that are worn or held.
   static Color accent(FigureStyle s) =>
-      s.plate != Plate.white || _onDark(s) ? s.band : s.steelDark;
+      s.plate == Plate.white ? s.steelDark : s.band;
 
   /// [accent] for the far one of a pair: a step closer to the background.
-  static Color accentFar(FigureStyle s) => Color.lerp(
-    accent(s),
-    _onDark(s) ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
-    .38,
-  )!;
+  static Color accentFar(FigureStyle s) {
+    final dark = s.near.computeLuminance() > .5;
+    return Color.lerp(
+      accent(s),
+      dark ? const Color(0xFF000000) : const Color(0xFFFFFFFF),
+      .38,
+    )!;
+  }
 
   /// Big frames sit back, so the athlete and the weight stay in front.
   static Color frame(FigureStyle s) => Color.lerp(s.steelDark, s.pad, .5)!;
@@ -66,8 +66,8 @@ abstract final class _Gear {
     double width = 2.6,
   ]) => canvas.drawLine(a, b, Props.stroke(frame(s), width));
 
-  /// A steel grip, seen end on, sticking out of the fist at [at].
-  static void grip(Canvas canvas, FigureStyle s, Offset at) {
+  /// A steel bar end or pivot, seen end on.
+  static void hub(Canvas canvas, FigureStyle s, Offset at) {
     canvas.drawCircle(at, 2.3, Props.fill(s.steelDark));
     canvas.drawCircle(at, 1.4, Props.fill(s.steel));
   }
@@ -161,17 +161,18 @@ abstract final class _Gear {
     required Offset Function(Skeleton b) to,
   }) => (canvas, p) {
     final s = p.style;
-    const top = 95.0;
+    const top = 92.0;
+    const beam = top + 5.5;
     final end = to(p.body);
     final from = Offset(drop, top);
     final run = (from - end).distance - rest;
     final lift = run.clamp(0.0, 50.0);
     final post = x + 9;
     tube(canvas, s, Offset(x - 8, 1.3), Offset(post + 1, 1.3));
-    tube(canvas, s, Offset(post, 1.3), Offset(post, top + 6.5), 3.2);
-    tube(canvas, s, Offset(post, top + 6.5), Offset(drop + 3, top + 6.5), 3.2);
+    tube(canvas, s, Offset(post, 1.3), Offset(post, beam), 3.2);
+    tube(canvas, s, Offset(post, beam), Offset(drop + 3, beam), 3.2);
     for (final px in [drop + 3, x - 3]) {
-      tube(canvas, s, Offset(px, top + 6.5), Offset(px, top), 1.6);
+      tube(canvas, s, Offset(px, beam), Offset(px, top), 1.6);
     }
     stack(canvas, s, x: x, top: top, lift: lift);
     cable(canvas, s, Offset(drop + 3, top + 3), Offset(x - 3, top + 3));
@@ -244,7 +245,8 @@ Offset _ahead(Skeleton b, Offset to, double by) {
 /// Puts equipment between the legs: over the far one, behind the near one.
 ///
 /// The near side is already on the canvas when props in `middle` paint, so its
-/// outline is cut out of them. Each hole lies along its bone, from x = 0.
+/// outline is cut out of them. The holes have the shapes `FigurePainter` gives
+/// the near leg, each lying along its bone from x = 0.
 abstract final class _BetweenLegs {
   static final _pelvis = _bone(Bones.torso / 2, 5.7, 5.2);
   static final _thigh = _bone(Bones.thigh, 5.4, 3.9);
@@ -317,7 +319,7 @@ Pose _pulldownPose({
 final _latPulldown = MotionClip(
   id: 'lat_pulldown',
   seconds: 3.2,
-  stage: const Rect.fromLTRB(-34, -5, 50, 104),
+  stage: const Rect.fromLTRB(-30, -5, 50, 108),
   muscles: {Muscle.lats, Muscle.biceps},
   behind: [
     (canvas, p) {
@@ -333,7 +335,7 @@ final _latPulldown = MotionClip(
       );
       _Gear.pad(canvas, s, const Offset(-16, 24.4), const Offset(6, 24.4));
     },
-    _Gear.tower(x: 38, drop: 4.4, rest: 6, to: _barHook),
+    _Gear.tower(x: 38, drop: 4.4, rest: 3, to: _barHook),
     (canvas, p) => canvas.drawLine(
       _barHook(p.body),
       p.body.hand,
@@ -343,20 +345,19 @@ final _latPulldown = MotionClip(
   middle: [
     (canvas, p) => _Gear.roller(canvas, p.style, const Offset(11.5, 35.4)),
   ],
-  front: [(canvas, p) => _Gear.grip(canvas, p.style, p.body.hand)],
+  front: [(canvas, p) => _Gear.hub(canvas, p.style, p.body.hand)],
   keys: [
     Key(
       0,
       _pulldownPose(lean: -4, bar: const Offset(4.4, 84), shrug: 1.2),
       effort: .3,
-      cue: 'Chest up',
+      cue: 'Elbows to your pockets',
       ease: Curves.easeInOutCubic,
     ),
     Key(
       .4,
       _pulldownPose(lean: -18, bar: const Offset(-4.8, 54), shrug: -.6),
       effort: 1,
-      cue: 'Elbows to your pockets',
       ease: Curves.linear,
     ),
     Key(
@@ -379,7 +380,7 @@ Pose _pushdownPose(double elbow, {double lean = 14}) => Pose(
   footFar: const Reach(1, Bones.ankle),
 );
 
-const _pushdownPulley = Offset(24, 95);
+const _pushdownPulley = Offset(24, 92);
 
 /// One end of a pulldown rope: from the cable, through the fist, to its knob.
 PropPainter _ropeEnd(Offset Function(Skeleton b) hand, {required bool near}) =>
@@ -397,13 +398,13 @@ PropPainter _ropeEnd(Offset Function(Skeleton b) hand, {required bool near}) =>
 final _tricepsPushdown = MotionClip(
   id: 'triceps_pushdown',
   seconds: 2.8,
-  stage: const Rect.fromLTRB(-26, -5, 52, 104),
+  stage: const Rect.fromLTRB(-26, -5, 52, 108),
   muscles: {Muscle.triceps},
   behind: [
     _Gear.tower(
       x: 40,
       drop: _pushdownPulley.dx,
-      rest: 26,
+      rest: 23,
       to: (b) => _ahead(b, _pushdownPulley, 7.5),
     ),
     _ropeEnd((b) => b.handFar, near: false),
@@ -415,42 +416,69 @@ final _tricepsPushdown = MotionClip(
       0,
       _pushdownPose(112, lean: 13),
       effort: .3,
-      cue: 'Pin your elbows',
+      cue: 'Elbows still, press down',
       ease: Curves.easeInOutCubic,
     ),
-    Key(
-      .38,
-      _pushdownPose(7, lean: 15),
-      effort: 1,
-      cue: 'Squeeze',
-      ease: Curves.linear,
-    ),
-    Key(.5, _pushdownPose(7, lean: 15), effort: .95, cue: 'Return slowly'),
+    Key(.38, _pushdownPose(7, lean: 15), effort: 1, ease: Curves.linear),
+    Key(.5, _pushdownPose(7, lean: 15), effort: .95, cue: 'Let it rise slowly'),
   ],
 );
 
-const _rowPulley = Offset(33, 41);
-
-/// Seated with the feet braced. The torso swings a little, the arms do the rest.
-Pose _rowPose({
+/// Where a rowed handle is. While [pull] is 0 the arms are long and the handle
+/// runs along [level]; at 1 it touches the body, [height] units up the torso.
+Offset _rowHandle({
+  required Offset hip,
   required double lean,
   required double curl,
-  required Offset handle,
-}) => Pose(
-  hip: const Offset(-22, 29.8),
-  lean: lean,
-  curl: curl,
-  nod: -lean * .5,
-  hand: Reach(handle.dx, handle.dy),
-  foot: const Reach(21.6, 24.5),
-  footFar: const Reach(22.4, 27),
-  toe: -70,
-);
+  required double level,
+  required double height,
+  required double pull,
+}) {
+  Offset up(double degrees) =>
+      Offset.fromDirection(math.pi / 2 - degrees * math.pi / 180);
+  const half = Bones.torso / 2;
+  // Arms hang from a little below the base of the neck.
+  final socket = hip + up(lean) * half + up(lean + curl) * (half - 3.4);
+  final drop = socket.dy - level;
+  const arm = Bones.upperArm + Bones.forearm - .15;
+  final long = Offset(socket.dx + math.sqrt(arm * arm - drop * drop), level);
+  final body = hip + up(lean) * height + up(lean + 90) * 8.4;
+  return Offset.lerp(long, body, pull)!;
+}
+
+const _rowPulley = Offset(33, 41);
+
+/// Seated with the feet braced. The back opens first, then the elbows pull; on
+/// the way out the arms go first.
+Pose _cableRowPose(double t) {
+  const hip = Offset(-22, 29.8);
+  final back = _swell(t, 0, .32, .6, 1);
+  final lean = _mix(15, -6, back);
+  final curl = _mix(8, -5, back);
+  final handle = _rowHandle(
+    hip: hip,
+    lean: lean,
+    curl: curl,
+    level: 43.6,
+    height: 10.5,
+    pull: _swell(t, .07, .4, .5, .88),
+  );
+  return Pose(
+    hip: hip,
+    lean: lean,
+    curl: curl,
+    nod: -lean * .5,
+    hand: Reach(handle.dx, handle.dy),
+    foot: const Reach(21.6, 24.5),
+    footFar: const Reach(22.4, 27),
+    toe: -70,
+  );
+}
 
 final _cableRow = MotionClip(
   id: 'cable_row',
   seconds: 3,
-  stage: const Rect.fromLTRB(-40, -5, 51, 80),
+  stage: const Rect.fromLTRB(-40, -5, 51, 83),
   muscles: {Muscle.lats, Muscle.biceps},
   behind: [
     (canvas, p) {
@@ -479,29 +507,13 @@ final _cableRow = MotionClip(
       canvas.drawLine(end, p.body.hand, Props.stroke(s.steelDark, 1.8));
     },
   ],
-  front: [(canvas, p) => _Gear.grip(canvas, p.style, p.body.hand)],
-  keys: [
-    Key(
-      0,
-      _rowPose(lean: 15, curl: 7, handle: const Offset(14.2, 43.6)),
-      effort: .3,
-      cue: 'Sit tall',
-      ease: Curves.easeInOutCubic,
-    ),
-    Key(
-      .4,
-      _rowPose(lean: -5, curl: -5, handle: const Offset(-14.5, 40)),
-      effort: 1,
-      cue: 'Elbows past your ribs',
-      ease: Curves.linear,
-    ),
-    Key(
-      .5,
-      _rowPose(lean: -5, curl: -5, handle: const Offset(-14.5, 40)),
-      effort: .95,
-      cue: 'Reach long',
-    ),
-  ],
+  front: [(canvas, p) => _Gear.hub(canvas, p.style, p.body.hand)],
+  keys: _steps(
+    40,
+    _cableRowPose,
+    effort: (t) => .3 + .7 * _swell(t, .05, .36, .52, .9),
+    cues: [(0, 'Elbows past your ribs'), (.5, 'Reach long, stay tall')],
+  ),
 );
 
 const _extensionHip = Offset(-12, 37.5);
@@ -520,7 +532,7 @@ Pose _extensionPose(double shin, {double lean = -14}) => Pose(
 final _legExtension = MotionClip(
   id: 'leg_extension',
   seconds: 2.8,
-  stage: const Rect.fromLTRB(-52, -5, 46, 88),
+  stage: const Rect.fromLTRB(-52, -5, 46, 90),
   muscles: {Muscle.quads},
   behind: [
     (canvas, p) {
@@ -554,11 +566,11 @@ final _legExtension = MotionClip(
     (canvas, p) {
       final s = p.style;
       final b = p.body;
-      final along = (b.ankle - b.knee) / 23;
+      final along = (b.ankle - b.knee) / Bones.shin;
       final out = Offset(-along.dy, along.dx);
       final roll = b.ankle - along * 2 + out * 6;
       canvas.drawLine(b.knee, roll, Props.stroke(s.steelDark, 2));
-      _Gear.grip(canvas, s, b.knee);
+      _Gear.hub(canvas, s, b.knee);
       _Gear.roller(canvas, s, roll);
     },
   ],
@@ -568,16 +580,10 @@ final _legExtension = MotionClip(
       0,
       _extensionPose(-8),
       effort: .3,
-      cue: 'Kick up and out',
+      cue: 'Kick up and squeeze',
       ease: Curves.easeInOutCubic,
     ),
-    Key(
-      .36,
-      _extensionPose(84, lean: -12),
-      effort: 1,
-      cue: 'Squeeze your thighs',
-      ease: Curves.linear,
-    ),
+    Key(.36, _extensionPose(84, lean: -12), effort: 1, ease: Curves.linear),
     Key(.5, _extensionPose(84, lean: -12), effort: .95, cue: 'Lower slowly'),
   ],
 );
@@ -587,9 +593,12 @@ const _sledRun = Offset(math.sqrt1_2, math.sqrt1_2);
 const _sledUp = Offset(-math.sqrt1_2, math.sqrt1_2);
 const _pressHip = Offset(-14, 20.5);
 
+/// How far up the plate the ankles are.
+const _pressFeet = 9.0;
+
 /// Lying back with the feet on the sled, [reach] units up the rails.
 Pose _legPressPose(double reach, {double nod = 14}) {
-  final near = _pressHip + _sledRun * reach + _sledUp * 9;
+  final near = _pressHip + _sledRun * reach + _sledUp * _pressFeet;
   final far = near + _sledUp * 2.4;
   return Pose(
     hip: _pressHip,
@@ -605,18 +614,21 @@ Pose _legPressPose(double reach, {double nod = 14}) {
 final _legPress = MotionClip(
   id: 'leg_press',
   seconds: 3.2,
-  stage: const Rect.fromLTRB(-53, -5, 46, 84),
+  stage: const Rect.fromLTRB(-54, -5, 46, 86),
   muscles: {Muscle.quads, Muscle.glutes},
   behind: [
     (canvas, p) {
       final s = p.style;
       // On the sled, x runs up the rails and y up the foot plate.
       Offset at(double x, double y) => _pressHip + _sledRun * x + _sledUp * y;
-      final sole = (p.body.ankle - _pressHip).dx * math.sqrt2 + 9 + 4;
+      final reach = (p.body.ankle - _pressHip).dx * math.sqrt2 + _pressFeet;
+      final sole = reach + Bones.ankle;
       _Gear.tube(canvas, s, const Offset(-40, 1.3), const Offset(44, 1.3));
       _Gear.tube(canvas, s, at(68, -12), Offset(at(68, -12).dx, 1.3), 3);
       _Gear.tube(canvas, s, const Offset(-38, 1.3), const Offset(-38, 28));
-      _Gear.tube(canvas, s, const Offset(-38, 28), const Offset(-14, 10));
+      _Gear.tube(canvas, s, const Offset(-38, 28), const Offset(-18, 13));
+      _Gear.tube(canvas, s, const Offset(-13, 12), at(6, -12));
+      _Gear.tube(canvas, s, at(6, -12), Offset(at(6, -12).dx, 1.3));
       canvas.drawLine(at(6, -12), at(68, -12), Props.stroke(s.steelDark, 2));
       for (final (foot, rail) in const [(0.0, 3.0), (18.0, 15.0)]) {
         _Gear.tube(canvas, s, at(sole + 1, foot), at(sole + rail, -10), 2.4);
@@ -646,7 +658,7 @@ final _legPress = MotionClip(
       cue: 'Push through your heels',
       ease: Curves.easeInOutCubic,
     ),
-    Key(.9, _legPressPose(44.2), effort: .4, cue: 'Keep your knees soft'),
+    Key(.9, _legPressPose(44.2), effort: .4),
   ],
 );
 
@@ -721,9 +733,12 @@ void _paintBike(Canvas canvas, PropContext p) {
       ..moveTo(20, 59.5)
       ..lineTo(29, 60)
       ..quadraticBezierTo(32.6, 60.4, 33, 65),
-    Props.stroke(s.padTop, 2.6),
+    Props.stroke(s.steelDark, 2.4),
   );
-  canvas.drawRRect(Props.box(-20.5, 53.2, -4, 56.4, 1.6), Props.fill(s.padTop));
+  canvas.drawRRect(
+    Props.box(-20.5, 53.2, -4, 56.4, 1.6),
+    Props.fill(s.steelDark),
+  );
   canvas.drawCircle(_crank, 3.6, Props.fill(s.steelDark));
   crank(p.phase, s.steel, s.steelDark);
   canvas.drawCircle(_crank, 1.6, Props.fill(s.steel));
@@ -732,7 +747,7 @@ void _paintBike(Canvas canvas, PropContext p) {
 final _bike = MotionClip(
   id: 'bike',
   seconds: .8,
-  stage: const Rect.fromLTRB(-36, -5, 44, 102),
+  stage: const Rect.fromLTRB(-36, -5, 44, 106),
   muscles: {Muscle.quads, Muscle.hamstrings},
   middle: [_BetweenLegs.place(_paintBike)],
   keys: _steps(
@@ -743,32 +758,20 @@ final _bike = MotionClip(
   ),
 );
 
-/// How far the legs have pushed, the back has opened and the arms have pulled
-/// at [t], each from 0 to 1. Legs, back, arms on the drive, then the reverse.
-({double legs, double back, double arms}) _stroke(double t) => (
-  legs: _swell(t, 0, .25, .58, .99),
-  back: _swell(t, .1, .32, .46, .68),
-  arms: _swell(t, .2, .36, .4, .55),
-);
-
+/// Legs, back, arms on the drive, then the same in reverse.
 Pose _rowerPose(double t) {
-  final (:legs, :back, :arms) = _stroke(t);
-  final hip = Offset(-3.5 - 25.4 * legs, 25);
-  final lean = 24 - 41 * back;
-  final curl = 5 - 9 * back;
-  // Long arms hold the handle level; then it comes straight to the ribs.
-  final a = lean * math.pi / 180;
-  final up = Offset(math.sin(a), math.cos(a));
-  final c = (lean + curl) * math.pi / 180;
-  final socket = hip + up * 14 + Offset(math.sin(c), math.cos(c)) * 10.6;
-  const level = 41.0;
-  final drop = socket.dy - level;
-  final long = Offset(
-    socket.dx + math.sqrt(30.85 * 30.85 - drop * drop),
-    level,
+  final hip = Offset(-3.5 - 25.4 * _swell(t, 0, .25, .58, .99), 25);
+  final back = _swell(t, .1, .32, .46, .68);
+  final lean = _mix(24, -17, back);
+  final curl = _mix(5, -4, back);
+  final handle = _rowHandle(
+    hip: hip,
+    lean: lean,
+    curl: curl,
+    level: 41,
+    height: 15.5,
+    pull: _swell(t, .2, .36, .4, .55),
   );
-  final ribs = hip + up * 15.5 + Offset(up.dy, -up.dx) * 8.4;
-  final handle = Offset.lerp(long, ribs, arms)!;
   return Pose(
     hip: hip,
     lean: lean,
@@ -798,6 +801,7 @@ final _rower = MotionClip(
       _Gear.tube(canvas, s, const Offset(-43, 15), const Offset(40, 15), 3.4);
       _Gear.tube(canvas, s, const Offset(50, 24), const Offset(44, 52), 1.8);
       canvas.drawRRect(Props.box(40, 49, 46, 57, 1.2), Props.fill(s.pad));
+      canvas.drawRRect(Props.box(41, 52, 45, 56, .6), Props.fill(s.padTop));
       canvas.drawCircle(_fan, 13.4, Props.fill(s.pad));
       Props.disc(
         canvas,
@@ -827,17 +831,13 @@ final _rower = MotionClip(
       );
     },
   ],
-  front: [(canvas, p) => _Gear.grip(canvas, p.style, p.body.hand)],
+  front: [(canvas, p) => _Gear.hub(canvas, p.style, p.body.hand)],
   track: _hand,
   keys: _steps(
     32,
     _rowerPose,
     effort: (t) => .3 + .7 * _swell(t, 0, .1, .3, .46),
-    cues: [
-      (0, 'Push with your legs'),
-      (.22, 'Pull to your ribs'),
-      (.44, 'Arms, back, then legs'),
-    ],
+    cues: [(0, 'Legs, back, arms'), (.42, 'Arms, back, legs')],
   ),
 );
 
@@ -846,11 +846,15 @@ final _rower = MotionClip(
 // ---------------------------------------------------------------------------
 
 const _boxSeconds = 1.4;
-const _bagHook = Offset(50, 102);
+const _bagHook = Offset(50, 97);
 const _bagRadius = 8.0;
 
-/// The punches: when they land, as a share of the loop, and how hard.
-const _hits = [(at: .2, power: .085), (at: .455, power: .3)];
+/// When the punches land, as a share of the loop.
+const _jabAt = .2;
+const _crossAt = .455;
+
+/// How hard each punch swings the bag, in radians.
+const _hits = [(at: _jabAt, power: .1), (at: _crossAt, power: .36)];
 
 /// How far the bag hangs from straight down, in radians. Every punch sets off a
 /// fading swing, and swings from earlier rounds still count.
@@ -868,7 +872,7 @@ double _bagSwing(double phase) {
 void _paintBag(Canvas canvas, PropContext p) {
   final s = p.style;
   canvas.drawRRect(
-    Props.box(38, _bagHook.dy, 62, _bagHook.dy + 3.4, 1),
+    Props.box(40, _bagHook.dy, 60, _bagHook.dy + 3.4, 1),
     Props.fill(_Gear.frame(s)),
   );
   canvas.save();
@@ -961,7 +965,7 @@ final _guard = _boxPose(
 final _jabCross = MotionClip(
   id: 'jab_cross',
   seconds: _boxSeconds,
-  stage: const Rect.fromLTRB(-25, -5, 69, 107),
+  stage: const Rect.fromLTRB(-25, -5, 70, 108),
   muscles: {Muscle.shoulders, Muscle.abs},
   behind: [_paintBag],
   middle: [
@@ -984,7 +988,7 @@ final _jabCross = MotionClip(
     _paintImpact,
   ],
   keys: [
-    Key(0, _guard, effort: .3, cue: 'Hands up'),
+    Key(0, _guard, effort: .3, cue: 'Snap back to guard'),
     Key(
       .09,
       _boxPose(
@@ -997,11 +1001,10 @@ final _jabCross = MotionClip(
         heel: 14,
       ),
       effort: .5,
-      cue: 'Jab',
       ease: Curves.easeInQuad,
     ),
     Key(
-      .2,
+      _jabAt,
       _boxPose(
         hip: const Offset(0, 46.2),
         lean: 12,
@@ -1012,7 +1015,20 @@ final _jabCross = MotionClip(
         heel: 24,
       ),
       effort: .85,
-      ease: Curves.easeOutSine,
+      ease: Curves.linear,
+    ),
+    Key(
+      .235,
+      _boxPose(
+        hip: const Offset(.5, 46.2),
+        lean: 12.5,
+        curl: 13,
+        nod: -10,
+        lead: const Offset(38.2, 76),
+        rear: const Offset(21.8, 78),
+        heel: 24,
+      ),
+      effort: .85,
     ),
     Key(
       .33,
@@ -1026,11 +1042,10 @@ final _jabCross = MotionClip(
         heel: 14,
       ),
       effort: .6,
-      cue: 'Cross',
       ease: Curves.easeInQuad,
     ),
     Key(
-      .455,
+      _crossAt,
       _boxPose(
         hip: const Offset(3, 45.6),
         lean: 16,
@@ -1040,7 +1055,7 @@ final _jabCross = MotionClip(
         rear: const Offset(38.8, 75),
         heel: 48,
       ),
-      effort: 1,
+      effort: .95,
       ease: Curves.easeOutSine,
     ),
     Key(
@@ -1051,7 +1066,7 @@ final _jabCross = MotionClip(
         curl: 11,
         nod: -15,
         lead: const Offset(29, 76.5),
-        rear: const Offset(43, 74.5),
+        rear: const Offset(43.5, 74.5),
         heel: 54,
       ),
       effort: 1,
@@ -1069,7 +1084,6 @@ final _jabCross = MotionClip(
         heel: 15,
       ),
       effort: .35,
-      cue: 'Hands up',
     ),
   ],
 );
@@ -1169,22 +1183,22 @@ const _onMat = Bones.ankle + 1.5;
 /// hips glide forward, the chest follows, the feet roll over and the eyes
 /// arrive last.
 Pose _sunPose(double t) {
-  final travel = _swell(t, .14, .47, .62, .9);
-  final heel = _mix(24, 164, _swell(t, .24, .52, .58, .82));
+  final travel = _swell(t, .14, .46, .62, .9);
+  final heel = _mix(24, 164, _swell(t, .23, .51, .58, .82));
   // Past a right angle the foot rests on its top, which is a little thicker.
   final over = ((heel - 60) / 100).clamp(0.0, 1.0);
   final ankle = _ankleOver(
-    Offset(-31.1 - 2.2 * over, 2.3 + 1.7 * over),
+    Offset(-30.9 - 2.5 * over, 2.3 + 1.7 * over),
     heel,
     ahead: 9.4,
     below: 2.5,
   );
   return Pose(
-    hip: Offset(_mix(-7.4, 23.2, travel), _mix(42.9, 8.7, travel)),
+    hip: Offset(_mix(-7.4, 23, travel), _mix(42.9, 9, travel)),
     lean: _mix(138, 58, _swell(t, .12, .38, .67, .94)),
     curl: _mix(-5, -60, _swell(t, .28, .5, .6, .8)),
     nod: _mix(8, -16, _swell(t, .2, .54, .62, .88)),
-    hand: const Reach(31, 3.7),
+    hand: const Reach(31.4, 3.7),
     foot: Reach(ankle.dx, ankle.dy),
     toe: heel,
   );
@@ -1204,7 +1218,7 @@ final _sunFlow = MotionClip(
       (0, 'Hips high'),
       (.14, 'Roll over your toes'),
       (.44, 'Open your chest'),
-      (.62, 'Press back'),
+      (.64, 'Hips high'),
     ],
   ),
 );
@@ -1241,9 +1255,9 @@ Pose _warriorPose(double t) {
 final _warrior = MotionClip(
   id: 'warrior',
   seconds: 5,
-  stage: const Rect.fromLTRB(-50, -5, 40, 103),
+  stage: const Rect.fromLTRB(-50, -5, 44, 106),
   muscles: {Muscle.quads, Muscle.shoulders},
-  behind: [_Gear.mat(left: -50, right: 34)],
+  behind: [_Gear.mat(left: -49, right: 36)],
   keys: _steps(
     80,
     _warriorPose,
@@ -1320,7 +1334,7 @@ Pose _foldPose(double t) {
 final _forwardFold = MotionClip(
   id: 'forward_fold',
   seconds: 5,
-  stage: const Rect.fromLTRB(-30, -4, 52, 110),
+  stage: const Rect.fromLTRB(-30, -5, 52, 110),
   muscles: {Muscle.hamstrings},
   keys: _steps(
     80,
@@ -1428,7 +1442,7 @@ final _dance = MotionClip(
   id: 'dance',
   seconds: 1.6,
   view: FigureView.front,
-  stage: const Rect.fromLTRB(-47, -5, 47, 106),
+  stage: const Rect.fromLTRB(-49, -5, 49, 106),
   muscles: {Muscle.quads, Muscle.calves},
   keys: [
     ..._danceSteps,
@@ -1537,9 +1551,12 @@ Pose _cheer({
   footFar: footFar,
 );
 
+/// When the feet touch down again, as a share of the loop.
+const _landing = .47;
+
 /// Chalk kicked up by the landing.
 void _paintDust(Canvas canvas, PropContext p) {
-  final t = (p.phase - .47) / .2;
+  final t = (p.phase - _landing) / .2;
   if (t <= 0 || t >= 1) return;
   final out = 1 - (1 - t) * (1 - t);
   final paint = Props.fill(p.style.steel.withValues(alpha: .5 * (1 - t)));
@@ -1558,7 +1575,7 @@ final _celebrate = MotionClip(
   id: 'celebrate',
   seconds: 2,
   view: FigureView.front,
-  stage: const Rect.fromLTRB(-39, -4, 39, 117),
+  stage: const Rect.fromLTRB(-40, -5, 40, 116),
   front: [_paintDust],
   keys: [
     Key(0, _cheer(hip: 50, arms: const Bend(16, 20))),
@@ -1576,10 +1593,10 @@ final _celebrate = MotionClip(
     Key(
       .36,
       _cheer(
-        hip: 59,
-        arms: const Bend(148, 12),
-        foot: const Reach(15, 18.5),
-        footFar: const Reach(-10, 14),
+        hip: 58.2,
+        arms: const Bend(146, 14),
+        foot: const Reach(15, 18),
+        footFar: const Reach(-10, 13.5),
         lean: -4,
         nod: 10,
         shrug: 1,
@@ -1588,8 +1605,8 @@ final _celebrate = MotionClip(
       ease: Curves.easeInQuad,
     ),
     Key(
-      .47,
-      _cheer(hip: 49.4, arms: const Bend(152, 10), nod: 6, shrug: 1),
+      _landing,
+      _cheer(hip: 49.4, arms: const Bend(150, 12), nod: 6, shrug: 1),
       ease: Curves.easeOutCubic,
     ),
     // Soft knees on landing, then one more pump of the fists.

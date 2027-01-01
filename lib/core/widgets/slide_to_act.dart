@@ -298,8 +298,8 @@ class _HoldButtonState extends State<HoldButton>
     return Semantics(
       button: true,
       label: widget.label,
-      hint: 'Double tap to confirm',
-      onTap: widget.onDone,
+      hint: 'Double tap and hold to confirm',
+      onLongPress: widget.onDone,
       excludeSemantics: true,
       child: GestureDetector(
         onTapDown: (_) => _down(),

@@ -6,9 +6,11 @@ import '../format.dart';
 import '../motion/rolling_number.dart';
 import '../motion/springs.dart';
 import '../theme/tokens.dart';
-import 'chart_axes.dart';
+import 'chart_data.dart';
+import 'chart_empty.dart';
 import 'chart_ink.dart';
 import 'chart_legend.dart';
+import 'chart_scale.dart';
 import 'chart_words.dart';
 import 'column_chart.dart';
 import 'legend_layout.dart';
@@ -63,96 +65,85 @@ class StackedBars extends StatefulWidget {
   State<StackedBars> createState() => _StackedBarsState();
 }
 
-class _StackedBarsState extends State<StackedBars> {
-  int? _reading;
+class _StackedBarsState extends State<StackedBars>
+    with SingleTickerProviderStateMixin {
+  /// 0 while the legend gives shares, 1 while it gives the amounts of a bar.
+  late final _amounts = AnimationController(vsync: this, duration: Motion.base);
 
-  /// Width of the longest of a few figures.
-  double _widest(List<String> figures) {
-    final text = TextPainter(
-      text: TextSpan(
-        text: figures.reduce((a, b) => b.length > a.length ? b : a),
-        style: LegendItem.figureStyle,
-      ),
-      textDirection: TextDirection.ltr,
-      textScaler: MediaQuery.textScalerOf(context),
-    )..layout();
-    final width = text.width;
-    text.dispose();
-    return width;
+  /// The bar the legend is about. Stays while its amounts fade.
+  int _said = 0;
+
+  String _name(int i) =>
+      widget.nameOf?.call(i) ??
+      (i < widget.labels.length ? widget.labels[i] : '');
+
+  void _read(int? bar) {
+    final to = bar == null ? 0.0 : 1.0;
+    Motion.reduced(context) ? _amounts.value = to : _amounts.animateTo(to);
+    if (bar != null) setState(() => _said = bar);
+  }
+
+  @override
+  void dispose() {
+    _amounts.dispose();
+    super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
     final ink = ChartInk.of(context, onFloor: widget.onFloor);
     final format = widget.format ?? chartNumber;
-    final most = ink.series.length;
-    final series = foldNames(widget.series, most);
-    final bars = [
-      for (final bar in widget.values)
-        foldTail([
-          for (var s = 0; s < widget.series.length; s++)
-            s < bar.length && bar[s].isFinite ? math.max(0.0, bar[s]) : 0.0,
-        ], most),
-    ];
-    double sum(Iterable<double> v) => v.fold(0, (a, b) => a + b);
-    final totals = [for (final bar in bars) sum(bar)];
-    final all = sum(totals);
-    final shares = [
-      for (var s = 0; s < series.length; s++)
-        all == 0 ? 0.0 : sum([for (final bar in bars) bar[s]]) / all,
-    ];
-    String name(int i) =>
-        widget.nameOf?.call(i) ??
-        (i < widget.labels.length ? widget.labels[i] : '');
-
-    final reading = _reading != null && _reading! < bars.length
-        ? _reading
-        : null;
+    final split = _Split(widget, most: ink.series.length);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
-        ColumnChart(
-          columns: series.isEmpty ? const [] : bars,
-          labels: widget.labels,
-          height: widget.height,
-          format: format,
-          nameOf: name,
-          describe: (i) => [
-            named(format(totals[i]), name(i)),
-            for (final (s, part) in series.indexed)
-              '$part ${format(bars[i][s])}',
-          ].join('. '),
-          summary: [
-            summarise(totals, format: format, nameOf: name),
-            for (final (s, part) in series.indexed)
-              '$part ${Fmt.percent(shares[s])}.',
-          ].join(' '),
-          onFloor: widget.onFloor,
-          emptyText: widget.emptyText,
-          semanticLabel: widget.semanticLabel,
-          colors: ink.series,
-          onRead: (i) => setState(() => _reading = i),
-          onSelect: widget.onSelect,
-        ),
+        if (split.isEmpty)
+          EmptyChart(
+            height: widget.height,
+            semanticLabel: widget.semanticLabel,
+            text: widget.emptyText,
+            onFloor: widget.onFloor,
+          )
+        else
+          ColumnChart(
+            columns: split.bars,
+            colors: ink.series,
+            labels: widget.labels,
+            height: widget.height,
+            format: format,
+            nameOf: _name,
+            describe: (i) => [
+              named(format(split.totals[i]), _name(i)),
+              for (final (s, part) in split.series.indexed)
+                '$part ${format(split.bars[i][s])}',
+            ].join('. '),
+            summary: [
+              summarise(split.totals, format: format, nameOf: _name),
+              for (final (s, part) in split.series.indexed)
+                '$part ${Fmt.percent(split.shares[s])}.',
+            ].join(' '),
+            onFloor: widget.onFloor,
+            semanticLabel: widget.semanticLabel,
+            onRead: _read,
+            onSelect: widget.onSelect,
+          ),
         const V(Gap.md),
         ExcludeSemantics(
           child: ChartLegend(
             onFloor: widget.onFloor,
             items: [
-              for (final (s, part) in series.indexed)
+              for (final (s, part) in split.series.indexed)
                 LegendItem(
                   part,
-                  figure: all == 0
+                  figure: split.total == 0
                       ? null
                       : _Figure(
-                          share: Fmt.percent(shares[s]),
-                          amount: reading == null ? null : bars[reading][s],
+                          share: split.shares[s],
+                          amounts: [for (final bar in split.bars) bar[s]],
+                          bar: math.min(_said, split.bars.length - 1),
+                          swap: _amounts,
                           format: format,
-                          room: _widest([
-                            Fmt.percent(shares[s]),
-                            for (final bar in bars) format(bar[s]),
-                          ]),
                         ),
                 ),
             ],
@@ -163,43 +154,98 @@ class _StackedBarsState extends State<StackedBars> {
   }
 }
 
+/// The numbers of a [StackedBars], with as many series as there are colours.
+class _Split {
+  _Split(StackedBars chart, {required int most})
+    : series = foldNames(chart.series, most),
+      bars = [
+        for (final bar in chart.values)
+          foldTail([
+            for (var s = 0; s < chart.series.length; s++)
+              s < bar.length && bar[s].isFinite ? math.max(0, bar[s]) : 0,
+          ], most),
+      ];
+
+  final List<String> series;
+  final List<List<double>> bars;
+
+  bool get isEmpty => bars.isEmpty || series.isEmpty;
+
+  static double _sum(Iterable<double> v) => v.fold(0, (a, b) => a + b);
+
+  /// Height of every bar.
+  late final List<double> totals = [for (final bar in bars) _sum(bar)];
+  late final double total = _sum(totals);
+
+  /// How much of everything belongs to each series.
+  late final List<double> shares = [
+    for (var s = 0; s < series.length; s++)
+      total == 0 ? 0 : _sum(bars.map((bar) => bar[s])) / total,
+  ];
+}
+
 /// A share that turns into an amount while a bar is being read.
 class _Figure extends StatelessWidget {
   const _Figure({
     required this.share,
-    required this.amount,
+    required this.amounts,
+    required this.bar,
+    required this.swap,
     required this.format,
-    required this.room,
   });
 
-  final String share;
-  final double? amount;
+  final double share;
+
+  /// The amount in every bar.
+  final List<double> amounts;
+  final int bar;
+
+  /// 0 shows the share, 1 the amount.
+  final Animation<double> swap;
   final ChartFormat format;
-  final double room;
 
   @override
-  Widget build(BuildContext context) => LegendRoom(
-    width: room,
-    child: AnimatedSwitcher(
-      duration: Motion.reduced(context) ? Duration.zero : Motion.fast,
-      layoutBuilder: (child, old) => Stack(
-        alignment: Alignment.centerRight,
-        children: [
-          // Fades out without holding on to its width.
-          for (final o in old) Positioned(right: 0, child: o),
-          ?child,
-        ],
+  Widget build(BuildContext context) {
+    RollingNumber figure(String key, double value, ChartFormat format) =>
+        RollingNumber(
+          value,
+          key: ValueKey(key),
+          format: (v) => format(v.toDouble()),
+          style: const TextStyle(),
+          mass: Mass.kg5,
+          rollIn: false,
+        );
+    final whole = figure('share', share, Fmt.percent);
+    final part = figure('amount', amounts[bar], format);
+    return LegendRoom(
+      width: _roomFor([
+        Fmt.percent(share),
+        for (final v in amounts) format(v),
+      ], MediaQuery.textScalerOf(context)),
+      // One goes before the other comes. They never overlap, and neither has to
+      // make room for the other.
+      child: AnimatedBuilder(
+        animation: swap,
+        builder: (context, _) => Opacity(
+          opacity: (swap.value * 2 - 1).abs(),
+          child: swap.value < .5 ? whole : part,
+        ),
       ),
-      child: amount == null
-          ? Text(share, key: const ValueKey('share'))
-          : RollingNumber(
-              amount!,
-              key: const ValueKey('amount'),
-              format: (v) => format(v.toDouble()),
-              style: DefaultTextStyle.of(context).style,
-              mass: Mass.kg5,
-              rollIn: false,
-            ),
-    ),
-  );
+    );
+  }
+
+  /// The width of the longest of a few figures.
+  static double _roomFor(List<String> figures, TextScaler scaler) {
+    final text = TextPainter(
+      text: TextSpan(
+        text: figures.reduce((a, b) => b.length > a.length ? b : a),
+        style: LegendItem.figureStyle,
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final width = text.width;
+    text.dispose();
+    return width;
+  }
 }

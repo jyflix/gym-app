@@ -8,6 +8,19 @@ DateTime now() => clock.now();
 /// Midnight at the start of [d]'s day.
 DateTime dayOf(DateTime d) => DateTime(d.year, d.month, d.day);
 
+/// The same day [months] later, or the last day of that month when it is
+/// shorter.
+DateTime addMonths(DateTime d, int months) {
+  final last = DateTime(d.year, d.month + months + 1, 0).day;
+  return DateTime(
+    d.year,
+    d.month + months,
+    d.day < last ? d.day : last,
+    d.hour,
+    d.minute,
+  );
+}
+
 bool sameDay(DateTime a, DateTime b) =>
     a.year == b.year && a.month == b.month && a.day == b.day;
 

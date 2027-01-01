@@ -30,6 +30,9 @@ class ExerciseFigure extends StatefulWidget {
   /// Id of a clip in [motionClips]. Unknown ids show the idle stance.
   final String motion;
   final double height;
+
+  /// A figure that never played rests on the hardest moment of its movement. One
+  /// that is paused stays where it is.
   final bool playing;
   final double speed;
 
@@ -79,7 +82,7 @@ class _ExerciseFigureState extends State<ExerciseFigure>
       milliseconds: (_clip.seconds * 1000 / widget.speed).round(),
     );
     final still = Motion.reduced(context);
-    if (still && !_held && _c.value == 0) {
+    if ((still || !widget.playing) && !_held && _c.value == 0) {
       // Rest on the hardest moment: the most telling picture of the movement.
       final keys = _clip.keys;
       final hardest = keys.reduce((a, b) => b.effort > a.effort ? b : a);

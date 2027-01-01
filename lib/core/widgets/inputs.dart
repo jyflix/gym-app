@@ -93,6 +93,8 @@ class KField extends StatelessWidget {
             enabled: enabled,
             textCapitalization: capitalization,
             autofillHints: autofillHints,
+            // Room for the top bar and for a button pinned above the keyboard.
+            scrollPadding: const EdgeInsets.fromLTRB(20, 90, 20, 130),
             autovalidateMode: AutovalidateMode.onUserInteractionIfError,
             style: KType.body.size(16).tint(k.ink),
             decoration: InputDecoration(

@@ -1,4 +1,5 @@
 import 'package:clock/clock.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,8 +21,21 @@ Future<void> main() async {
   await withClock(Clock(() => start.add(watch.elapsed)), _run);
 }
 
+/// The bundled typeface and icons come with their own licences.
+Stream<LicenseEntry> _fontLicenses() async* {
+  for (final (name, file) in const [
+    ('Archivo', 'Archivo-OFL.txt'),
+    ('Phosphor Icons', 'Phosphor-LICENSE.txt'),
+  ]) {
+    yield LicenseEntryWithLineBreaks([
+      name,
+    ], await rootBundle.loadString('assets/fonts/$file'));
+  }
+}
+
 Future<void> _run() async {
   WidgetsFlutterBinding.ensureInitialized();
+  LicenseRegistry.addLicense(_fontLicenses);
   await SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,

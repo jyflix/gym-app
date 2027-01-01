@@ -78,6 +78,8 @@ class LiveClub {
     if (last == null || last.from != me) return;
     final other = gym.person(last.to);
     _later(1100, () {
+      // They open the message before they start to write.
+      _ref.read(gymProvider.notifier).readThread(last.from, reader: other.id);
       _ref.read(typingProvider.notifier).start(other.id);
       _later(1500 + last.text.length * 14 + _rng.nextInt(900), () {
         _ref.read(typingProvider.notifier).stop(other.id);

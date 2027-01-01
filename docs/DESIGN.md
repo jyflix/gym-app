@@ -67,7 +67,7 @@ Children get side gutters. Wrap one in `Bleed` to run edge to edge (a `ChipBar` 
 
 ### Building blocks
 
-- Actions: `KButton(label, onPressed:, icon:, kind: filled|tonal|ghost|danger|floor, size:, expand:, busy:)`, `KIconButton(icon, label:)`, `SlideToAct` for the big moment of a screen, `HoldButton` for things you must not do by accident.
+- Actions: `KButton(label, onPressed:, icon:, kind: filled|tonal|ghost|danger|floor|floorQuiet, size:, expand:, busy:)` (the two floor kinds are for the dark floor), `KIconButton(icon, label:)`, `SlideToAct` for the big moment of a screen, `HoldButton` for things you must not do by accident.
 - Surfaces: `KCard`, `FloorCard` (dark, at most one per screen), `KGroup` + `KRow` for lists, `Section(title:, action:)`, `TileRow` + `StatTile`, `IconWell`, `StatusTag`, `CountBadge`, `Delta`.
 - Choices: `ChipBar`, `KChip`, `KSegmented`, `KSwitch`, `SettingRow`.
 - Input: `KField`, `KSearchField`, `KStepper`, `RulerPicker` (weights, heights).
@@ -103,6 +103,18 @@ Performance: animate transforms, opacity and paint, not layout. Put `RepaintBoun
 ## Charts
 
 Import `package:knurl/core/charts/charts.dart`. One series uses `k.accent`. Several use `k.series` in order. Text never takes a series colour. Every chart answers touch and states its message in words next to it.
+
+| To show | Use |
+|---|---|
+| something over time | `LineChart` (also `onFloor`), or `Sparkline` in a row |
+| amounts side by side | `BarChart`, with a `goal` line if there is one |
+| what an amount is made of | `SegmentedBar`, or `StackedBars` over time |
+| how full or how far | `MeterList`, `PlateRing` |
+| when it is busy | `HourHeatmap` |
+| which days were active | `CalendarHeat` (not inside `IntrinsicHeight` or `TileRow`) |
+| balance between areas | `RadarChart` |
+
+Line and bar charts keep room for the value bubble at the top, so leave little space above them. Inside a tappable card, wrap a chart in `IgnorePointer`. Figures in legends and captions roll, so find them in tests by their semantics label.
 
 ## Code
 

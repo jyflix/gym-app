@@ -4,10 +4,11 @@ class const AvatarLook({
   /// Skin tone, 0 (lightest) to 5 (darkest).
   final int skin = 2,
 
-  /// Hair style, 0 to 9. 0 is a shaved head.
+  /// 0 shaved, 1 short, 2 side part, 3 curly, 4 afro, 5 bob, 6 long, 7 bun,
+  /// 8 ponytail, 9 locs.
   final int hair = 1,
 
-  /// Hair colour, 0 to 5.
+  /// 0 black, 1 dark brown, 2 chestnut, 3 copper, 4 blond, 5 silver.
   final int hairColor = 0,
 
   /// Shirt colour, 0 to 6, in plate order.
@@ -16,7 +17,8 @@ class const AvatarLook({
   /// 0 none, 1 stubble, 2 short beard, 3 full beard, 4 moustache.
   final int beard = 0,
 
-  /// 0 none, 1 glasses, 2 headband, 3 cap, 4 headphones, 5 head covering.
+  /// 0 none, 1 glasses, 2 headband, 3 cap, 4 headphones, 5 a turban with a
+  /// beard or a shaved head, otherwise a hijab.
   final int extra = 0,
 }) {
   new fromJson(Map<String, dynamic> j)

@@ -121,10 +121,11 @@ class const Membership({
       );
 
   MembershipState stateAt(DateTime t) {
+    // First, because the paused days are added to the end afterwards.
+    if (frozenSince != null) return MembershipState.frozen;
     if (t.isAfter(end)) {
       return cancelled ? MembershipState.cancelled : MembershipState.expired;
     }
-    if (frozenSince != null) return MembershipState.frozen;
     if (end.difference(t).inDays < 10) return MembershipState.endingSoon;
     return MembershipState.active;
   }
@@ -187,7 +188,7 @@ class const Membership({
       memberId: memberId,
       planId: planId,
       start: start,
-      end: end.add(Duration(days: days)),
+      end: DateTime(end.year, end.month, end.day + days, 23, 59),
       freezeDaysLeft: (freezeDaysLeft - days).clamp(0, 365),
       autoRenew: autoRenew,
       cancelled: cancelled,

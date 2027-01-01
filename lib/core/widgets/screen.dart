@@ -178,6 +178,12 @@ class _KScreenState extends State<KScreen> {
         ? media.padding.bottom + Gap.xl
         : _bottomHeight + Gap.lg;
 
+    // Each part reaches one pixel up, so no seam shows between them.
+    final page = BoxDecoration(
+      color: k.bg,
+      boxShadow: [BoxShadow(color: k.bg, offset: const Offset(0, -1))],
+    );
+
     final content = CustomScrollView(
       controller: _scroll,
       physics: const AlwaysScrollableScrollPhysics(),
@@ -202,7 +208,7 @@ class _KScreenState extends State<KScreen> {
         ),
         if (widget.children.isNotEmpty)
           DecoratedSliver(
-            decoration: BoxDecoration(color: k.bg),
+            decoration: page,
             sliver: SliverList.separated(
               itemCount: widget.children.length,
               separatorBuilder: (_, _) => SizedBox(height: widget.gap),
@@ -218,10 +224,7 @@ class _KScreenState extends State<KScreen> {
             ),
           ),
         for (final s in widget.slivers)
-          DecoratedSliver(
-            decoration: BoxDecoration(color: k.bg),
-            sliver: s,
-          ),
+          DecoratedSliver(decoration: page, sliver: s),
         SliverFillRemaining(
           hasScrollBody: false,
           child: ColoredBox(
@@ -310,41 +313,53 @@ class _KScreenState extends State<KScreen> {
 
   Widget _hero(BuildContext context, Widget? heading, double top) {
     final k = context.k;
-    return RubberFloor(
-      seed: widget.floorSeed,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          SizedBox(height: top + _barHeight + 8),
-          AnimatedBuilder(
-            animation: _offset,
-            builder: (context, child) {
-              final o = math.max(0.0, _offset.value);
-              return Opacity(
-                opacity: (1 - o / math.max(1, _foldAt) * .9).clamp(0, 1),
-                child: Transform.translate(
-                  offset: Offset(0, o * .28),
-                  child: child,
-                ),
-              );
-            },
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [?heading, widget.hero!],
-            ),
-          ),
-          const V(20),
-          // The chalk-coloured page starts here, with rounded shoulders.
-          Container(
-            height: 26,
-            decoration: BoxDecoration(
-              color: k.bg,
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(26),
+    final content = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SizedBox(height: top + _barHeight + 8),
+        AnimatedBuilder(
+          animation: _offset,
+          builder: (context, child) {
+            final o = math.max(0.0, _offset.value);
+            return Opacity(
+              opacity: (1 - o / math.max(1, _foldAt) * .9).clamp(0, 1),
+              child: Transform.translate(
+                offset: Offset(0, o * .28),
+                child: child,
               ),
-            ),
+            );
+          },
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [?heading, widget.hero!],
           ),
-        ],
+        ),
+        const V(20),
+        // The chalk-coloured page starts here, with rounded shoulders.
+        Container(
+          height: 26,
+          decoration: BoxDecoration(
+            color: k.bg,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(26)),
+          ),
+        ),
+      ],
+    );
+    return DefaultTextStyle.merge(
+      style: TextStyle(color: k.onFloor),
+      child: IconTheme.merge(
+        data: IconThemeData(color: k.onFloor),
+        child: Stack(
+          children: [
+            // Ends a pixel early, so it never shows under the page when the
+            // height falls between two physical pixels.
+            Positioned.fill(
+              bottom: 1,
+              child: RubberFloor(seed: widget.floorSeed),
+            ),
+            content,
+          ],
+        ),
       ),
     );
   }
@@ -406,7 +421,7 @@ class _TopBar extends StatelessWidget {
               : SystemUiOverlayStyle.dark,
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: k.bg.withValues(alpha: .96 * t),
+              color: k.bg.withValues(alpha: t),
               border: Border(
                 bottom: BorderSide(color: k.line.withValues(alpha: t)),
               ),

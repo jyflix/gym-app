@@ -5,9 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../motion/springs.dart';
-import 'chart_axes.dart';
+import 'chart_data.dart';
 import 'chart_ink.dart';
 import 'chart_motion.dart';
+import 'chart_scale.dart';
 import 'chart_words.dart';
 import 'line_curve.dart';
 

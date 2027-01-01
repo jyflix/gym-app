@@ -140,8 +140,11 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
             child: Semantics(
               liveRegion: true,
               child: Material(
-                color: k.isDark ? k.raised : k.floor,
-                borderRadius: BorderRadius.circular(18),
+                color: k.floorRaised,
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(18),
+                  side: BorderSide(color: k.onFloor.withValues(alpha: .1)),
+                ),
                 elevation: 10,
                 shadowColor: Colors.black.withValues(alpha: .4),
                 child: Padding(

@@ -33,8 +33,19 @@ mixin VisitCommands on GymCommands {
       }
     }
     final lead = state.leadOf(personId);
-    if (who.role == Role.guest && lead?.trialAt == null && me.id == personId) {
-      throw const GymRule('Book your free first visit, then scan in.');
+    if (who.role == Role.guest && me.id == personId) {
+      if (lead?.stage == LeadStage.visited) {
+        throw const GymRule(
+          'You have had your free visit. Pick a plan to come back.',
+        );
+      }
+      final day = lead?.trialAt;
+      if (day == null) {
+        throw const GymRule('Book your free first visit, then scan in.');
+      }
+      if (!sameDay(day, t)) {
+        throw GymRule('Your free visit is on ${Fmt.date(day)}. See you then.');
+      }
     }
 
     final going = state

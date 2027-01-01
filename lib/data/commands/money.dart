@@ -68,10 +68,13 @@ mixin MoneyCommands on GymCommands {
     final who = state.person(id);
     final t = now();
     final joining = who.role == Role.guest;
-    final old = state.memberships[id];
-    final running = old != null && old.end.isAfter(t) && !old.cancelled;
+    var old = state.memberships[id];
+    // Paused days come back first, and days that are paid for always count,
+    // also when the plan was cancelled.
+    if (old?.frozenSince != null) old = old!.thaw(t);
+    final running = old != null && old.end.isAfter(t);
     final start = running ? old.start : t;
-    final base = running ? old.end : t;
+    final ends = addMonths(running ? old.end : t, plan.months);
     final payment = _take(
       personId: id,
       who: who.name,
@@ -88,13 +91,7 @@ mixin MoneyCommands on GymCommands {
             memberId: id,
             planId: plan.id,
             start: start,
-            end: DateTime(
-              base.year,
-              base.month + plan.months,
-              base.day,
-              23,
-              59,
-            ),
+            end: DateTime(ends.year, ends.month, ends.day, 23, 59),
             freezeDaysLeft: plan.freezeDays,
             autoRenew: old?.autoRenew ?? true,
           ),

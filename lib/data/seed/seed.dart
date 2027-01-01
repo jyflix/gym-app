@@ -705,7 +705,8 @@ class _Seeder {
       );
     }
     void join(bool Function(ClassSession s) test, {bool attended = false}) {
-      final i = out.indexWhere(test);
+      // The next one ahead, or the latest one behind.
+      final i = attended ? out.lastIndexWhere(test) : out.indexWhere(test);
       if (i < 0) return;
       final s = out[i];
       final booked = [...s.booked];

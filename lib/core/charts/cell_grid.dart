@@ -4,21 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../motion/springs.dart';
-import '../theme/type.dart';
-import 'chart_axes.dart';
+import 'cell_layout.dart';
+import 'chart_fade.dart';
 import 'chart_ink.dart';
 import 'chart_motion.dart';
 import 'chart_reading.dart';
-
-/// How many steps of colour a grid uses. Few enough to tell apart, and to match
-/// with the key.
-const heatSteps = 5;
-
-/// The step for [v] when [most] is the strongest: 0 for nothing, then 1 to
-/// [heatSteps].
-double heatStep(double v, double most) => v <= 0 || most <= 0
-    ? 0
-    : (v / most * heatSteps).ceil().clamp(1, heatSteps).toDouble();
+import 'chart_scale.dart';
 
 /// A value per cell, shown as strength of one colour.
 ///
@@ -26,13 +17,10 @@ double heatStep(double v, double most) => v <= 0 || most <= 0
 class CellGrid extends StatefulWidget {
   const CellGrid({
     super.key,
-    required this.rows,
-    required this.columns,
+    required this.shape,
     required this.values,
-    required this.byColumn,
     required this.rowNames,
     required this.columnNames,
-    required this.square,
     required this.wave,
     required this.format,
     required this.nameOf,
@@ -45,28 +33,21 @@ class CellGrid extends StatefulWidget {
     this.caption = '',
   });
 
-  final int rows;
-  final int columns;
+  final CellShape shape;
 
   /// One per cell, in reading order. The last cells may be missing.
   final List<double> values;
-
-  /// Reads down each column in turn, like a calendar. Otherwise along each row.
-  /// Column names are on the side where reading starts.
-  final bool byColumn;
 
   /// May be empty strings, to leave some out.
   final List<String> rowNames;
   final List<(int column, String name)> columnNames;
 
-  /// Cells are square, and as wide as the room allows. Otherwise they have a
-  /// fixed height.
-  final bool square;
-
   /// When each cell appears, in steps from the first.
   final double Function(int row, int column) wave;
   final ChartFormat format;
   final String Function(int cell) nameOf;
+
+  /// One cell in words, and the whole grid in words.
   final String Function(int cell) describe;
   final String summary;
   final bool onFloor;
@@ -75,25 +56,11 @@ class CellGrid extends StatefulWidget {
   /// A cell with an outline, such as today.
   final int? ringed;
 
-  /// The most square columns that fit in [width] without getting too small to
-  /// tell apart.
-  static int columnsIn(double width, TextScaler scaler) =>
-      math.max(1, (width - scaler.scale(34)) ~/ 10.5);
-
   /// What the lightest and the darkest cell mean. Shown above the grid.
   final (String low, String high)? keyWords;
 
   /// A line above the grid, in place of the key.
   final String caption;
-
-  (int row, int column) placeOf(int cell) => byColumn
-      ? (cell % rows, cell ~/ rows)
-      : (cell ~/ columns, cell % columns);
-
-  int? cellAt(int row, int column) {
-    final cell = byColumn ? column * rows + row : row * columns + column;
-    return cell < values.length ? cell : null;
-  }
 
   @override
   State<CellGrid> createState() => _CellGridState();
@@ -101,6 +68,7 @@ class CellGrid extends StatefulWidget {
 
 class _CellGridState extends State<CellGrid>
     with TickerProviderStateMixin, ChartEntrance {
+  /// Strength of every cell, in steps of colour.
   late final _steps = SpringSet(this, mass: Mass.kg5);
 
   /// Size of every cell while the grid fills in.
@@ -108,15 +76,23 @@ class _CellGridState extends State<CellGrid>
   late final _readout = Readout(this);
 
   late ChartInk _ink;
-  late _GridText _text;
-  bool _prepared = false;
+  CellText? _text;
   int? _reading;
+
+  /// The cell in the bubble. Stays while the bubble fades.
   int _said = 0;
+
+  int get _count => widget.values.length;
 
   List<double> get _targets {
     final most = widget.values.fold(0.0, math.max);
-    return [for (final v in widget.values) heatStep(v, most)];
+    return [for (final v in widget.values) _stepOf(v, most)];
   }
+
+  /// 0 for nothing, then 1 to [_stepCount].
+  static double _stepOf(double v, double most) => v <= 0
+      ? 0
+      : (v / most * _stepCount).ceil().clamp(1, _stepCount).toDouble();
 
   @override
   void didChangeDependencies() {
@@ -130,43 +106,45 @@ class _CellGridState extends State<CellGrid>
     _prepare();
     if (!entered || listEquals(old.values, widget.values)) return;
     final still = Motion.reduced(context);
-    final targets = _targets;
-    if (_steps.length != targets.length) {
-      _steps.place(targets);
-      _sizes.place(List.filled(targets.length, 1));
+    if (_steps.length != _count) {
+      _steps.place(_targets);
+      _sizes.place(List.filled(_count, 1));
       _said = 0;
-      if (_reading != null) _read(null);
+      _reading = null;
+      _readout.close(still: still);
       return;
     }
-    still ? _steps.place(targets) : _steps.aim(targets);
+    still ? _steps.place(_targets) : _steps.aim(_targets);
   }
 
   void _prepare() {
-    if (_prepared) _text.dispose();
-    _prepared = true;
     _ink = ChartInk.of(context, onFloor: widget.onFloor);
-    _text = _GridText(
-      grid: widget,
+    _text?.dispose();
+    _text = CellText(
+      shape: widget.shape,
       ink: _ink,
       scaler: MediaQuery.textScalerOf(context),
+      rowNames: widget.rowNames,
+      columnNames: widget.columnNames,
+      caption: widget.caption,
+      keyWords: widget.keyWords,
     );
   }
 
   @override
   void enter({required bool still}) {
-    final targets = _targets;
-    _steps.place(targets);
-    _sizes.place(List.filled(targets.length, still ? 1 : 0));
-    if (still) return;
-    final last = widget.wave(widget.rows - 1, widget.columns - 1);
-    final step = math.min(.03, .6 / math.max(1, last));
-    _sizes.aim(
-      List.filled(targets.length, 1),
-      delay: (i) {
-        final (row, column) = widget.placeOf(i);
-        return .08 + step * widget.wave(row, column);
-      },
-    );
+    _steps.place(_targets);
+    final full = List.filled(_count, 1.0);
+    if (still) return _sizes.place(full);
+    double wave(int cell) {
+      final (row, column) = widget.shape.placeOf(cell);
+      return widget.wave(row, column);
+    }
+
+    final step = math.min(.03, .6 / math.max(1, wave(_count - 1)));
+    _sizes
+      ..place(List.filled(_count, 0))
+      ..aim(full, delay: (cell) => .08 + step * wave(cell));
   }
 
   void _read(int? cell) {
@@ -174,7 +152,7 @@ class _CellGridState extends State<CellGrid>
     if (cell == null) {
       _readout.close(still: still);
     } else {
-      final (row, column) = widget.placeOf(cell);
+      final (row, column) = widget.shape.placeOf(cell);
       _readout.open(column.toDouble(), toY: row.toDouble(), still: still);
     }
     setState(() {
@@ -183,9 +161,11 @@ class _CellGridState extends State<CellGrid>
     });
   }
 
-  int? _cellAt(Offset at) {
-    final (row, column) = _text.plan(context.size!.width).nearest(at);
-    return widget.cellAt(row, column);
+  int? _cellAt(CellText text, Offset at) {
+    final place = text.plan(context.size!.width).nearest(at);
+    if (place == null) return null;
+    final cell = widget.shape.cellAt(place.$1, place.$2);
+    return cell < _count ? cell : null;
   }
 
   @override
@@ -193,185 +173,70 @@ class _CellGridState extends State<CellGrid>
     _steps.dispose();
     _sizes.dispose();
     _readout.dispose();
-    _text.dispose();
+    _text?.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => ChartTouch(
-    count: widget.values.length,
-    reading: _reading,
-    markAt: _cellAt,
-    onRead: _read,
-    label: widget.semanticLabel,
-    summary: widget.summary,
-    describe: widget.describe,
-    child: CustomSingleChildLayout(
-      delegate: _GridSize(_text),
-      child: Stack(
-        fit: StackFit.expand,
-        clipBehavior: Clip.none,
-        children: [
-          CustomPaint(painter: _TextPainter(_text)),
-          FadeTransition(
-            opacity: ReverseAnimation(_readout.opacity),
-            child: CustomPaint(painter: _HeadPainter(_text)),
-          ),
-          RepaintBoundary(
-            child: CustomPaint(
-              painter: _CellPainter(
-                text: _text,
-                steps: _steps,
-                sizes: _sizes,
-                readout: _readout,
+  Widget build(BuildContext context) {
+    final text = _text!;
+    return ChartTouch(
+      count: _count,
+      reading: _reading,
+      markAt: (at) => _cellAt(text, at),
+      onRead: _read,
+      label: widget.semanticLabel,
+      summary: widget.summary,
+      describe: widget.describe,
+      child: CustomSingleChildLayout(
+        delegate: _GridSize(text),
+        child: Stack(
+          fit: StackFit.expand,
+          clipBehavior: Clip.none,
+          children: [
+            CustomPaint(painter: _NamesPainter(text)),
+            RepaintBoundary(
+              child: CustomPaint(
+                painter: _HeadPainter(text, _readout),
+                foregroundPainter: _CellPainter(
+                  text: text,
+                  ringed: widget.ringed,
+                  steps: _steps,
+                  sizes: _sizes,
+                  readout: _readout,
+                ),
               ),
             ),
-          ),
-          ChartBubble(
-            readout: _readout,
-            ink: _ink,
-            value: widget.values[_said],
-            format: widget.format,
-            name: widget.nameOf(_said),
-            anchor: (size) {
-              final plan = _text.plan(size.width);
-              final cell = plan.cell(_readout.y.value, _readout.x.value);
-              return cell.topCenter - const Offset(0, _GridPlan.lift);
-            },
-          ),
-        ],
+            ChartBubble(
+              readout: _readout,
+              ink: _ink,
+              value: widget.values[_said],
+              format: widget.format,
+              name: widget.nameOf(_said),
+              anchor: (size) {
+                final plan = text.plan(size.width);
+                final cell = plan.cell(_readout.y.value, _readout.x.value);
+                return (
+                  at: cell.topCenter.translate(0, -CellPlan.lift),
+                  side: 0,
+                );
+              },
+            ),
+          ],
+        ),
       ),
-    ),
-  );
-}
-
-/// Where the cells are at one width.
-class _GridPlan {
-  const _GridPlan({
-    required this.left,
-    required this.top,
-    required this.across,
-    required this.down,
-    required this.gap,
-    required this.rows,
-    required this.columns,
-  });
-
-  /// How far the bubble floats above its cell.
-  static const lift = 9.0;
-
-  final double left;
-  final double top;
-
-  /// From one cell to the next, gap included.
-  final double across;
-  final double down;
-  final double gap;
-  final int rows;
-  final int columns;
-
-  double get bottom => top + down * rows - gap;
-
-  /// Row and column may be fractions, between cells.
-  Rect cell(double row, double column) => Rect.fromLTWH(
-    left + across * column,
-    top + down * row,
-    across - gap,
-    down - gap,
-  );
-
-  (int row, int column) nearest(Offset at) => (
-    ((at.dy - top) / down).floor().clamp(0, rows - 1),
-    ((at.dx - left) / across).floor().clamp(0, columns - 1),
-  );
-}
-
-/// Everything written around the grid, laid out once, and with it the room that
-/// is left for cells.
-class _GridText {
-  _GridText({
-    required this.grid,
-    required this.ink,
-    required TextScaler scaler,
-  }) {
-    TextPainter lay(String text, TextStyle style) => TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: TextDirection.ltr,
-      textScaler: scaler,
-      maxLines: 1,
-    )..layout();
-    rows = [for (final name in grid.rowNames) lay(name, ink.axisStyle)];
-    columns = [
-      for (final (at, name) in grid.columnNames) (at, lay(name, ink.axisStyle)),
-    ];
-    gutter = rows.fold(0.0, (w, t) => math.max(w, t.width)) + 9;
-    line = lay('0', ink.axisStyle);
-    final quiet = KType.caption.tint(ink.text);
-    if (grid.keyWords case (final low, final high)?) {
-      key = (lay(low, quiet), lay(high, quiet));
-    }
-    if (grid.caption.isNotEmpty) caption = lay(grid.caption, quiet);
-    // The bubble has to fit above the first row, and so do the names.
-    final names = grid.byColumn ? line.height + 6 : 0.0;
-    final head = caption == null ? 0.0 : caption!.height + 7;
-    lane = math.max(
-      ChartBubble.heightOf(scaler) + _GridPlan.lift,
-      head + names,
     );
   }
-
-  final CellGrid grid;
-  final ChartInk ink;
-
-  /// Room above the grid.
-  late final double lane;
-  late final List<TextPainter> rows;
-  late final List<(int column, TextPainter text)> columns;
-  late final double gutter;
-
-  /// Only measured, for the height of a line.
-  late final TextPainter line;
-  (TextPainter low, TextPainter high)? key;
-  TextPainter? caption;
-
-  static const _tallest = 28.0;
-
-  _GridPlan plan(double width) {
-    final gap = (width - gutter) / grid.columns < 14 ? 2.0 : 3.0;
-    final across = (width - gutter + gap) / grid.columns;
-    final pitch = grid.square ? math.min(across, _tallest) : across;
-    return _GridPlan(
-      left: gutter,
-      top: lane,
-      gap: gap,
-      across: pitch,
-      down: grid.square ? pitch : math.max(20, line.height + 5),
-      rows: grid.rows,
-      columns: grid.columns,
-    );
-  }
-
-  double heightFor(double width) =>
-      plan(width).bottom + (grid.byColumn ? 0 : line.height + 7);
-
-  void dispose() {
-    line.dispose();
-    key?.$1.dispose();
-    key?.$2.dispose();
-    caption?.dispose();
-    for (final t in rows) {
-      t.dispose();
-    }
-    for (final (_, t) in columns) {
-      t.dispose();
-    }
-  }
 }
+
+/// How many steps of colour there are. Few enough to tell apart, and to find
+/// back in the key.
+const _stepCount = 5;
 
 class _GridSize extends SingleChildLayoutDelegate {
   _GridSize(this.text);
 
-  final _GridText text;
+  final CellText text;
 
   @override
   Size getSize(BoxConstraints constraints) {
@@ -387,111 +252,165 @@ class _GridSize extends SingleChildLayoutDelegate {
   bool shouldRelayout(_GridSize old) => old.text != text;
 }
 
-/// Names of rows and columns.
-class _TextPainter extends CustomPainter {
-  _TextPainter(this.text);
+/// The names beside and below the grid.
+class _NamesPainter extends CustomPainter {
+  _NamesPainter(this.text);
 
-  final _GridText text;
+  final CellText text;
 
   @override
   void paint(Canvas canvas, Size size) {
     final plan = text.plan(size.width);
-    for (final (i, name) in text.rows.indexed) {
-      final middle = plan.cell(i.toDouble(), 0).center.dy;
+    for (final (row, name) in text.rows.indexed) {
+      final middle = plan.cell(row.toDouble(), 0).center.dy;
       name.paint(canvas, Offset(0, middle - name.height / 2));
     }
-    final y = text.grid.byColumn
-        ? plan.top - text.line.height - 6
-        : plan.bottom + 7;
-    // A calendar would rather lose its first month than its last.
-    final latest = text.grid.byColumn;
-    Rect? last;
-    for (final (column, name)
-        in latest ? text.columns.reversed : text.columns) {
-      final left = math.min(
-        plan.cell(0, column.toDouble()).left,
-        size.width - name.width,
-      );
-      final spot = Offset(left, y) & name.size;
-      if (last != null && spot.inflate(4).overlaps(last.inflate(4))) continue;
-      name.paint(canvas, spot.topLeft);
-      last = spot;
-    }
+    if (!text.shape.calendar) _paintColumnNames(canvas, text, size.width);
   }
 
   @override
-  bool shouldRepaint(_TextPainter old) => old.text != text;
+  bool shouldRepaint(_NamesPainter old) => old.text != text;
 }
 
-/// The line above the grid: a caption, or "Quiet", the steps of colour, "Busy".
+/// Everything above the grid: a caption and the months of a calendar, or
+/// "Quiet", the steps of colour, "Busy". A line makes way when the value bubble
+/// comes over it.
 class _HeadPainter extends CustomPainter {
-  _HeadPainter(this.text);
+  _HeadPainter(this.text, this.readout) : super(repaint: readout.motion);
 
-  final _GridText text;
+  final CellText text;
+  final Readout readout;
+
+  static const _keyTop = 2.0;
 
   @override
   void paint(Canvas canvas, Size size) {
-    text.caption?.paint(canvas, Offset.zero);
-    final key = text.key;
-    if (key == null) return;
-    final (low, high) = key;
-    final middle = low.height / 2 + 2;
-    low.paint(canvas, const Offset(0, 2));
+    final plan = text.plan(size.width);
+    void line(double top, double height, VoidCallback draw) {
+      final bottom = top + height;
+      final cover = text.coverOf(bottom, plan, readout.y.value);
+      paintFaded(
+        canvas,
+        Rect.fromLTRB(0, top, size.width, bottom).inflate(2),
+        1 - cover * readout.shown,
+        draw,
+      );
+    }
+
+    if (text.caption case final caption?) {
+      line(0, caption.height, () => caption.paint(canvas, Offset.zero));
+    }
+    if (text.key case (final low, _)?) {
+      line(_keyTop, low.height, () => _paintKey(canvas));
+    }
+    if (text.shape.calendar && text.columns.isNotEmpty) {
+      line(
+        text.namesAt(plan),
+        text.columns.first.$2.height,
+        () => _paintColumnNames(canvas, text, size.width),
+      );
+    }
+  }
+
+  void _paintKey(Canvas canvas) {
+    final (low, high) = text.key!;
+    const swatch = 11.0;
+    low.paint(canvas, const Offset(0, _keyTop));
+    final top = _keyTop + (low.height - swatch) / 2;
     var x = low.width + 8;
-    for (var step = 1; step <= heatSteps; step++) {
+    for (var step = 1; step <= _stepCount; step++) {
       canvas.drawRRect(
         RRect.fromRectAndRadius(
-          Rect.fromLTWH(x, middle - 5.5, 11, 11),
+          Rect.fromLTWH(x, top, swatch, swatch),
           const Radius.circular(3),
         ),
-        Paint()..color = text.ink.heat(step / heatSteps),
+        Paint()..color = text.ink.heat(step / _stepCount),
       );
-      x += 14;
+      x += swatch + 3;
     }
-    high.paint(canvas, Offset(x + 5, 2));
+    high.paint(canvas, Offset(x + 5, _keyTop));
   }
 
   @override
   bool shouldRepaint(_HeadPainter old) => old.text != text;
 }
 
+/// Paints the names of columns that fit without touching.
+void _paintColumnNames(Canvas canvas, CellText text, double width) {
+  final plan = text.plan(width);
+  final y = text.namesAt(plan);
+  final all = [
+    for (final (column, name) in text.columns)
+      (
+        Offset(
+              math.min(
+                plan.cell(0, column.toDouble()).left,
+                width - name.width,
+              ),
+              y,
+            ) &
+            name.size,
+        name,
+      ),
+  ];
+  bool touch(Rect a, Rect b) => a.inflate(4).overlaps(b.inflate(4));
+  var kept = <(Rect, TextPainter)>[];
+  if (text.shape.calendar) {
+    // Months are not evenly spaced. Starts at the end, because losing the first
+    // month is better than losing the last.
+    for (final name in all.reversed) {
+      if (kept.isEmpty || !touch(name.$1, kept.last.$1)) kept.add(name);
+    }
+  } else {
+    // Hours are, so every nth stays.
+    for (var every = 1, fits = false; !fits; every++) {
+      kept = [for (var i = 0; i < all.length; i += every) all[i]];
+      fits = Iterable<int>.generate(math.max(0, kept.length - 1))
+          .every((i) => !touch(kept[i].$1, kept[i + 1].$1));
+    }
+  }
+  for (final (spot, name) in kept) {
+    name.paint(canvas, spot.topLeft);
+  }
+}
+
 class _CellPainter extends CustomPainter {
   _CellPainter({
     required this.text,
+    required this.ringed,
     required this.steps,
     required this.sizes,
     required this.readout,
   }) : super(repaint: Listenable.merge([steps, sizes, readout.motion]));
 
-  final _GridText text;
+  final CellText text;
+  final int? ringed;
   final SpringSet steps;
   final SpringSet sizes;
   final Readout readout;
 
   late final _shades = [
-    for (var i = 0; i <= heatSteps; i++) text.ink.heat(i / heatSteps),
+    for (var i = 0; i <= _stepCount; i++) text.ink.heat(i / _stepCount),
   ];
 
+  /// The colour for [step], which may be a fraction while it changes.
   Color _shade(double step) {
-    final low = step.floor().clamp(0, heatSteps);
+    final low = step.floor().clamp(0, _stepCount);
     final part = step - low;
-    if (part < .001 || low == heatSteps) return _shades[low];
+    if (part < .001 || low == _stepCount) return _shades[low];
     return Color.lerp(_shades[low], _shades[low + 1], part)!;
   }
 
   @override
   void paint(Canvas canvas, Size size) {
-    if (steps.isEmpty) return;
-    final grid = text.grid;
     final plan = text.plan(size.width);
-    final round = Radius.circular(math.min(4, (plan.across - plan.gap) * .28));
+    if (steps.isEmpty || plan.across <= plan.gap) return;
+    final round = Radius.circular(plan.radius);
     final paint = Paint();
-    final read = readout.shown;
     for (var i = 0; i < steps.length; i++) {
-      if (sizes[i] <= .02) continue;
-      final (row, column) = grid.placeOf(i);
-      final cell = plan.cell(row.toDouble(), column.toDouble());
       final scale = sizes[i];
+      if (scale <= .02) continue;
+      final cell = _cellOf(plan, i);
       paint.color = _shade(steps[i]);
       canvas.drawRRect(
         RRect.fromRectAndRadius(
@@ -505,38 +424,29 @@ class _CellPainter extends CustomPainter {
         paint,
       );
     }
-    if (grid.ringed case final ringed?) {
-      final (row, column) = grid.placeOf(ringed);
-      _ring(
-        canvas,
-        plan.cell(row.toDouble(), column.toDouble()),
-        round,
-        width: 1.5,
-        alpha: sizes[ringed].clamp(0.0, 1.0),
-      );
+    if (ringed case final ringed?) {
+      final alpha = sizes[ringed].clamp(0.0, 1.0);
+      _ring(canvas, _cellOf(plan, ringed), plan.radius, 1.5, alpha);
     }
-    if (read > 0) {
-      _ring(
-        canvas,
-        plan.cell(readout.y.value, readout.x.value),
-        round,
-        width: 2.5,
-        alpha: read,
-      );
+    if (readout.shown > 0) {
+      final cell = plan.cell(readout.y.value, readout.x.value);
+      _ring(canvas, cell, plan.radius, 2.5, readout.shown);
     }
+  }
+
+  Rect _cellOf(CellPlan plan, int cell) {
+    final (row, column) = text.shape.placeOf(cell);
+    return plan.cell(row.toDouble(), column.toDouble());
   }
 
   void _ring(
     Canvas canvas,
     Rect cell,
-    Radius round, {
-    required double width,
-    required double alpha,
-  }) => canvas.drawRRect(
-    RRect.fromRectAndRadius(
-      cell.inflate(1.5),
-      round + const Radius.circular(1.5),
-    ),
+    double radius,
+    double width,
+    double alpha,
+  ) => canvas.drawRRect(
+    RRect.fromRectAndRadius(cell.inflate(1.5), Radius.circular(radius + 1.5)),
     Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = width

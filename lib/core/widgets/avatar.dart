@@ -10,6 +10,7 @@ import '../../domain/look.dart';
 import '../haptics.dart';
 import '../icons.dart';
 import '../motion/pressable.dart';
+import '../motion/rolling_number.dart';
 import '../motion/spring_builder.dart';
 import '../motion/springs.dart';
 import '../theme/palette.dart';
@@ -17,6 +18,7 @@ import '../theme/plates.dart';
 import '../theme/tokens.dart';
 import '../theme/type.dart';
 import 'buttons.dart';
+import 'screen.dart';
 
 /// A drawn portrait of one person, so lists feel like people without photos.
 ///
@@ -60,11 +62,13 @@ class PersonAvatar extends StatelessWidget {
           size: Size.square(size),
           painter: _DiscPainter(
             look: look,
+            size: size,
             night: k.isDark,
             pixelRatio: MediaQuery.devicePixelRatioOf(context),
             ring: ring,
             dot: dot,
-            dotColor: k.good,
+            // Bright enough for the dark floor and for light cards.
+            dotColor: const Color(0xFF2FB573),
           ),
         ),
       ),
@@ -72,7 +76,8 @@ class PersonAvatar extends StatelessWidget {
   }
 }
 
-/// A few people overlapping, then how many more there are.
+/// A few people overlapping, then how many more there are. Someone added at the
+/// end of [looks] springs into the row, and the count rolls.
 class AvatarStack extends StatelessWidget {
   const AvatarStack({
     super.key,
@@ -107,33 +112,39 @@ class AvatarStack extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CustomPaint(
-            size: Size(shown.length * size * _step + tail, size),
-            painter: _StackPainter(
-              looks: shown,
-              night: k.isDark,
-              pixelRatio: MediaQuery.devicePixelRatioOf(context),
-              cutLast: more > 0,
+          SpringBuilder(
+            to: shown.length.toDouble(),
+            builder: (context, count, _) => CustomPaint(
+              size: Size(math.max(0, count * size * _step + tail), size),
+              painter: _StackPainter(
+                looks: shown,
+                count: count,
+                night: k.isDark,
+                pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                cutLast: more > 0,
+              ),
             ),
           ),
           if (more > 0)
-            Container(
-              height: size,
-              constraints: BoxConstraints(minWidth: size),
-              padding: EdgeInsets.symmetric(horizontal: size * .2),
-              decoration: BoxDecoration(
-                color: k.isDark ? k.raised : k.sunken,
-                borderRadius: BorderRadius.circular(size / 2),
-              ),
-              alignment: Alignment.center,
-              child: Text(
-                '+$more',
-                style: KType.micro
-                    .size((size * .37).clamp(10.5, 14))
-                    .tint(k.ink),
-                textScaler: TextScaler.noScaling,
-                maxLines: 1,
-                softWrap: false,
+            MediaQuery.withNoTextScaling(
+              child: Container(
+                height: size,
+                constraints: BoxConstraints(minWidth: size),
+                padding: EdgeInsets.symmetric(horizontal: size * .2),
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  color: k.isDark ? k.raised : k.sunken,
+                  borderRadius: BorderRadius.circular(size / 2),
+                ),
+                child: RollingNumber(
+                  more,
+                  format: (n) => '+$n',
+                  rollIn: false,
+                  mass: Mass.kg5,
+                  style: KType.micro
+                      .size((size * .37).clamp(10.5, 14))
+                      .tint(k.ink),
+                ),
               ),
             ),
         ],
@@ -240,14 +251,14 @@ class _LivingAvatarState extends State<LivingAvatar>
 /// every feature below. Each choice shows what you would look like with it, and
 /// Shuffle deals a new person like a slot machine.
 ///
-/// The rows scroll sideways and run to the edges of the screen, so wrap this in
-/// a `Bleed` inside a `KScreen`.
+/// The rows scroll sideways and run to the edges of the screen, whether or not
+/// the parent has side gutters.
 class AvatarEditor extends StatefulWidget {
   const AvatarEditor({
     super.key,
     required this.value,
     required this.onChanged,
-    this.padding = const EdgeInsets.symmetric(horizontal: Gap.page),
+    this.padding,
   });
 
   final AvatarLook value;
@@ -255,8 +266,9 @@ class AvatarEditor extends StatefulWidget {
   /// Called for every choice, and once when a shuffle has come to rest.
   final ValueChanged<AvatarLook> onChanged;
 
-  /// Side gutters of the titles and rows.
-  final EdgeInsets padding;
+  /// Side gutters of the titles and rows. By default those of a [KScreen], or
+  /// none when the parent has them already.
+  final EdgeInsets? padding;
 
   @override
   State<AvatarEditor> createState() => _AvatarEditorState();
@@ -264,8 +276,10 @@ class AvatarEditor extends StatefulWidget {
 
 class _AvatarEditorState extends State<AvatarEditor>
     with TickerProviderStateMixin {
-  static const _portraitSize = 168.0;
-  static const _frame = 20.0;
+  static const _portraitSize = 164.0;
+
+  /// Room for the plate around the portrait and a gap in between.
+  static const _frame = _FramePainter.rim + 5;
 
   final _portrait = GlobalKey<_LivingAvatarState>();
   final _rng = math.Random();
@@ -344,7 +358,15 @@ class _AvatarEditorState extends State<AvatarEditor>
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, box) {
+      final padded = box.maxWidth < MediaQuery.sizeOf(context).width;
+      final auto = padded ? EdgeInsets.zero : KScreen.pagePadding(context);
+      return _build(context, widget.padding ?? auto);
+    },
+  );
+
+  Widget _build(BuildContext context, EdgeInsets gutter) {
     final k = context.k;
     final spin = _spin;
     return Column(
@@ -353,7 +375,7 @@ class _AvatarEditorState extends State<AvatarEditor>
         Center(
           child: RepaintBoundary(
             child: CustomPaint(
-              painter: _FramePainter(_plate, k.plate),
+              painter: _FramePainter(_plate, k.accent, k.onAccent),
               child: Padding(
                 padding: const EdgeInsets.all(_frame),
                 child: spin == null
@@ -387,7 +409,7 @@ class _AvatarEditorState extends State<AvatarEditor>
             feature: feature,
             base: _baseFor(feature),
             chosen: feature.indexOf(widget.value),
-            padding: widget.padding,
+            padding: gutter,
             onPick: spin == null ? (i) => _choose(feature, i) : null,
           ),
         ],
@@ -507,10 +529,17 @@ class _FeatureRow extends StatefulWidget {
   State<_FeatureRow> createState() => _FeatureRowState();
 }
 
-class _FeatureRowState extends State<_FeatureRow> {
-  static const _tile = 58.0;
-  static const _gap = 10.0;
+class _FeatureRowState extends State<_FeatureRow>
+    with SingleTickerProviderStateMixin {
+  static const _tile = 56.0;
+  static const _gap = 14.0;
   final _scroll = ScrollController();
+
+  /// Carries the row along. A row that scrolls itself ignores taps until it has
+  /// stopped, and this one should not.
+  late final AnimationController _slide = AnimationController.unbounded(
+    vsync: this,
+  )..addListener(() => _scroll.jumpTo(_slide.value));
 
   @override
   void initState() {
@@ -535,14 +564,14 @@ class _FeatureRowState extends State<_FeatureRow> {
         0.0,
         at.maxScrollExtent,
       );
-      slide
-          ? _scroll.animateTo(to, duration: Motion.slow, curve: Motion.enter)
-          : _scroll.jumpTo(to);
+      _slide.value = slide ? at.pixels : to;
+      if (slide) _slide.springTo(to, mass: Mass.kg15);
     });
   }
 
   @override
   void dispose() {
+    _slide.dispose();
     _scroll.dispose();
     super.dispose();
   }
@@ -582,25 +611,31 @@ class _FeatureRowState extends State<_FeatureRow> {
             ],
           ),
         ),
-        const V(Gap.sm),
-        SingleChildScrollView(
-          controller: _scroll,
-          scrollDirection: Axis.horizontal,
-          clipBehavior: Clip.none,
-          padding: widget.padding,
-          child: Row(
-            spacing: _gap,
-            children: [
-              for (final (i, name) in feature.names.indexed)
-                _Choice(
-                  look: feature.pick(widget.base, i),
-                  view: feature.view,
-                  size: _tile,
-                  label: '${feature.title}, $name',
-                  selected: i == widget.chosen,
-                  onTap: widget.onPick == null ? null : () => widget.onPick!(i),
-                ),
-            ],
+        const V(Gap.md),
+        Listener(
+          // A finger on the row takes over.
+          onPointerDown: (_) => _slide.stop(),
+          child: SingleChildScrollView(
+            controller: _scroll,
+            scrollDirection: Axis.horizontal,
+            clipBehavior: Clip.none,
+            padding: widget.padding,
+            child: Row(
+              spacing: _gap,
+              children: [
+                for (final (i, name) in feature.names.indexed)
+                  _Choice(
+                    look: feature.pick(widget.base, i),
+                    view: feature.view,
+                    size: _tile,
+                    label: '${feature.title}, $name',
+                    selected: i == widget.chosen,
+                    onTap: widget.onPick == null
+                        ? null
+                        : () => widget.onPick!(i),
+                  ),
+              ],
+            ),
           ),
         ),
       ],
@@ -608,7 +643,7 @@ class _FeatureRowState extends State<_FeatureRow> {
   }
 }
 
-/// A preview of one choice. The chosen one makes room for a ring.
+/// A preview of one choice. The chosen one gets a ring around it.
 class _Choice extends StatelessWidget {
   const _Choice({
     required this.look,
@@ -670,24 +705,22 @@ class _ChoicePainter extends CustomPainter {
   /// 0 when plain, 1 when ringed. May pass 1 briefly.
   final double chosen;
 
-  static const _line = 3.0;
+  /// How far outside the preview the middle of the ring is.
+  static const _reach = 4.0;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final v = math.max(0.0, chosen);
-    final c = size.center(Offset.zero);
-    final r = size.width / 2;
-    if (v > .01) {
+    if (chosen > .01) {
       canvas.drawCircle(
-        c,
-        r - _line / 2,
+        size.center(Offset.zero),
+        size.width / 2 + _reach * chosen,
         Paint()
           ..style = PaintingStyle.stroke
-          ..strokeWidth = _line * math.min(v, 1)
+          ..strokeWidth = 2.5 * math.min(chosen, 1)
           ..color = ring,
       );
     }
-    stamp.paint(canvas, Rect.fromCircle(center: c, radius: r - _line * 2 * v));
+    stamp.paint(canvas, Offset.zero & size);
   }
 
   @override
@@ -695,40 +728,52 @@ class _ChoicePainter extends CustomPainter {
       old.stamp != stamp || old.ring != ring || old.chosen != chosen;
 }
 
-/// The plate the portrait sits in. It rolls on a notch with every choice and
+/// The plate around the portrait. It rolls on a notch with every choice and
 /// spins with the reels.
 class _FramePainter extends CustomPainter {
-  _FramePainter(this.turns, this.plate) : super(repaint: turns);
+  _FramePainter(this.turns, this.color, this.onColor) : super(repaint: turns);
 
   final Animation<double> turns;
-  final Plate plate;
+  final Color color;
+  final Color onColor;
+
+  /// How thick the plate is.
+  static const rim = 17.0;
 
   @override
   void paint(Canvas canvas, Size size) {
-    final r = size.shortestSide / 2;
-    final c = size.center(Offset.zero);
-    canvas.drawCircle(c, r, Paint()..color = plate.fill);
-    canvas.translate(c.dx, c.dy);
-    canvas.rotate(turns.value * 2 * math.pi);
-    final slot = Paint()
+    final middle = Rect.fromCircle(
+      center: Offset.zero,
+      radius: (size.shortestSide - rim) / 2,
+    );
+    final line = Paint()
       ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round
-      ..strokeWidth = r * .05
-      ..color = plate.onFill.withValues(alpha: .34);
+      ..strokeCap = StrokeCap.round;
+    canvas.translate(size.width / 2, size.height / 2);
+    canvas.drawOval(
+      middle,
+      line
+        ..strokeWidth = rim
+        ..color = color,
+    );
+    canvas.rotate(turns.value * 2 * math.pi);
+    line
+      ..strokeWidth = rim * .32
+      ..color = onColor.withValues(alpha: .36);
     for (var i = 0; i < 3; i++) {
       canvas.drawArc(
-        Rect.fromCircle(center: Offset.zero, radius: r * .905),
+        middle,
         i * 2 * math.pi / 3 - math.pi / 2 - .3,
         .6,
         false,
-        slot,
+        line,
       );
     }
   }
 
   @override
   bool shouldRepaint(_FramePainter old) =>
-      old.turns != turns || old.plate != plate;
+      old.turns != turns || old.color != color || old.onColor != onColor;
 }
 
 // -----------------------------------------------------------------------------
@@ -771,7 +816,7 @@ class _Spin {
   final List<AvatarLook> _crowd;
   final Set<_Strip> _landed = {};
 
-  static const length = Duration(milliseconds: 1850);
+  static const length = Duration(milliseconds: 1680);
 
   static double seconds(double progress) =>
       progress * length.inMilliseconds / 1000;
@@ -861,12 +906,14 @@ class _ReelPainter extends CustomPainter {
     canvas.clipPath(_Art.disc);
     for (final strip in _Strip.values) {
       final at = spin.at(strip, seconds);
-      // The strips part a little while they move and close up at the end.
+      // The strips part a little while they move. At rest they overlap and have
+      // hard edges, or a hairline would show between them.
       final open = math.min(seconds / .16, (strip.brakes + .2 - seconds) / .2);
-      final gap = .8 * open.clamp(0, 1);
+      final gap = 1.2 * open.clamp(0, 1) - .4;
       canvas.save();
       canvas.clipRect(
         Rect.fromLTRB(0, strip.top + gap, 100, strip.bottom - gap),
+        doAntiAlias: false,
       );
       canvas.drawPaint(wall);
       for (final i in [at.floor(), at.floor() + 1]) {
@@ -896,6 +943,7 @@ Color _wall({required bool night}) =>
 class _DiscPainter extends CustomPainter {
   _DiscPainter({
     required this.look,
+    required this.size,
     required this.night,
     required this.pixelRatio,
     required this.ring,
@@ -904,6 +952,9 @@ class _DiscPainter extends CustomPainter {
   });
 
   final AvatarLook look;
+
+  /// The size at rest. While it flies between screens it is painted at others.
+  final double size;
   final bool night;
   final double pixelRatio;
   final Color? ring;
@@ -940,7 +991,7 @@ class _DiscPainter extends CustomPainter {
     }
     _Stamp(
       look,
-      size: disc.width,
+      size: this.size * disc.width / s,
       night: night,
       pixelRatio: pixelRatio,
     ).paint(canvas, disc);
@@ -950,6 +1001,7 @@ class _DiscPainter extends CustomPainter {
   @override
   bool shouldRepaint(_DiscPainter old) =>
       old.look != look ||
+      old.size != size ||
       old.night != night ||
       old.pixelRatio != pixelRatio ||
       old.ring != ring ||
@@ -966,12 +1018,16 @@ Path _around(Rect hole, {required Rect within}) => Path()
 class _StackPainter extends CustomPainter {
   _StackPainter({
     required this.looks,
+    required this.count,
     required this.night,
     required this.pixelRatio,
     required this.cutLast,
   });
 
   final List<AvatarLook> looks;
+
+  /// How many have arrived. Not whole while the last one is growing in.
+  final double count;
   final bool night;
   final double pixelRatio;
 
@@ -981,27 +1037,30 @@ class _StackPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final s = size.height;
-    final step = Offset(s * AvatarStack._step, 0);
+    final last = looks.length - 1;
+    Rect disc(int i) => Rect.fromCircle(
+      center: Offset(i * s * AvatarStack._step + s / 2, s / 2),
+      radius: s / 2 * (i == last ? math.max(0, count - i) : 1),
+    );
     for (final (i, look) in looks.indexed) {
-      final disc = (step * i.toDouble()) & Size.square(s);
       canvas.save();
-      if (cutLast || i < looks.length - 1) {
-        canvas.clipPath(
-          _around(disc.shift(step).inflate(s * .06), within: disc),
-        );
+      if (cutLast || i < last) {
+        final next = disc(i + 1).inflate(s * .06);
+        canvas.clipPath(_around(next, within: disc(i)));
       }
       _Stamp(
         look,
         size: s,
         night: night,
         pixelRatio: pixelRatio,
-      ).paint(canvas, disc);
+      ).paint(canvas, disc(i));
       canvas.restore();
     }
   }
 
   @override
   bool shouldRepaint(_StackPainter old) =>
+      old.count != count ||
       old.night != night ||
       old.pixelRatio != pixelRatio ||
       old.cutLast != cutLast ||
@@ -1017,7 +1076,7 @@ class _Stamp {
     required this.size,
     required this.night,
     required double pixelRatio,
-    this.view = const Rect.fromLTWH(0, 0, 100, 100),
+    this.view = _Art.frame,
   }) : _pixels = (size * math.max(3, pixelRatio)).ceil();
 
   final AvatarLook look;
@@ -1140,19 +1199,21 @@ class _Life extends ChangeNotifier {
   /// How hard the new extra lands on the head. Zero once it has.
   double _weight = 0;
 
-  /// How far the new look has spread over the old one.
+  /// How far the new look has replaced the old one.
   final wash = _Spring(1);
-  Offset _washFrom = Offset.zero;
-  double _washReach = 0;
+  _Sweep? _sweep;
 
-  /// Whether everything changes under the wash, or only the colours.
+  /// Whether everything changes in the wash, or only the colours.
   bool washesAll = false;
 
-  /// The part that the new look has reached.
-  Rect get washed => Rect.fromCircle(
-    center: _washFrom,
-    radius: math.max(0, wash.value) * _washReach,
-  );
+  /// The part that shows the new look. Null when the two fade into each other.
+  Rect? get washed => switch (_sweep) {
+    (final from, :final start, :final end) => Rect.fromCircle(
+      center: from,
+      radius: start + (end - start) * wash.value,
+    ),
+    null => null,
+  };
 
   late final _springs = [nodding, hair, beard, extra, gone, wash];
 
@@ -1194,14 +1255,21 @@ class _Life extends ChangeNotifier {
 
   /// Springs in whatever is different between two looks.
   void change(AvatarLook from, AvatarLook to) {
-    washesAll = _Artist.coverOf(from) != _Artist.coverOf(to);
+    final cover = _Artist.coverOf(to);
+    washesAll = cover != _Artist.coverOf(from);
     if (washesAll) {
-      // Cloth is drawn down over the head.
-      return _spread(const Offset(50, -12), 124);
+      for (final spring in [hair, beard, extra, gone]) {
+        spring.settle();
+      }
+      // Cloth is drawn down over the head, and lifted off it.
+      return _wash(
+        cover == _Cover.none
+            ? (const Offset(50, 170), start: 66, end: 172)
+            : (const Offset(50, -12), start: 0, end: 124),
+      );
     }
-    if (from.hair != to.hair || from.extra == 3) {
-      hair.go(_now, _fluff, from: 0);
-    }
+    final uncapped = from.extra == 3 && to.extra != 3;
+    if (from.hair != to.hair || uncapped) hair.go(_now, _fluff, from: 0);
     if (from.beard != to.beard) beard.go(_now, _fluff, from: 0);
     if (from.extra != to.extra) {
       gone.go(_now, Mass.kg5.spring, from: 0);
@@ -1220,20 +1288,17 @@ class _Life extends ChangeNotifier {
     )) {
       case (false, false, false):
         break;
-      case (true, false, false):
-        _spread(const Offset(50, 46), 54);
       case (false, true, false):
-        _spread(const Offset(50, 8), 96);
+        _wash((const Offset(50, 8), start: 0, end: 96));
       case (false, false, true):
-        _spread(const Offset(50, 86), 56);
+        _wash((const Offset(50, 86), start: 0, end: 56));
       default:
-        _spread(const Offset(50, 50), 72);
+        _wash(null);
     }
   }
 
-  void _spread(Offset from, double reach) {
-    _washFrom = from;
-    _washReach = reach;
+  void _wash(_Sweep? sweep) {
+    _sweep = sweep;
     wash.go(_now, Mass.kg15.spring, from: 0);
   }
 
@@ -1243,6 +1308,7 @@ class _Life extends ChangeNotifier {
     for (final spring in _springs) {
       spring.tick(_now);
     }
+    if (wash.value > 1) wash.settle();
     if (_weight > 0 && extra.value > .96) {
       _dip(_weight);
       _weight = 0;
@@ -1281,6 +1347,9 @@ class _Life extends ChangeNotifier {
 
   static double _ease(double t) => Curves.easeInOut.transform(t.clamp(0, 1));
 }
+
+/// A circle that grows around a point, from one radius to another.
+typedef _Sweep = (Offset from, {double start, double end});
 
 /// A spring that runs on someone else's clock.
 class _Spring {
@@ -1339,23 +1408,34 @@ class _LivingPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
+    final wall = Paint()..color = _wall(night: night);
     canvas.scale(size.shortestSide / 100);
     canvas.clipPath(_Art.disc);
-    canvas.drawPaint(Paint()..color = _wall(night: night));
-    if (life.wash.value < 1) {
-      _person(
-        canvas,
-        life.washesAll
-            ? was
-            : look.copyWith(
-                skin: was.skin,
-                hairColor: was.hairColor,
-                top: was.top,
-              ),
-      );
-      canvas.clipPath(Path()..addOval(life.washed));
+    canvas.drawPaint(wall);
+    if (life.wash.value >= 1) return _person(canvas, look);
+
+    _person(
+      canvas,
+      life.washesAll
+          ? was
+          : look.copyWith(
+              skin: was.skin,
+              hairColor: was.hairColor,
+              top: was.top,
+            ),
+    );
+    if (life.washed case final area?) {
+      // The wall stops short of the edge, or a light line would run along it.
+      if (life.washesAll) canvas.drawOval(area.deflate(1), wall);
+      canvas.clipPath(Path()..addOval(area));
+      return _person(canvas, look);
     }
+    canvas.saveLayer(
+      _Art.frame,
+      Paint()..color = Color.fromRGBO(0, 0, 0, life.wash.value),
+    );
     _person(canvas, look);
+    canvas.restore();
   }
 
   void _person(Canvas canvas, AvatarLook look) {
@@ -1437,7 +1517,7 @@ class _LivingPainter extends CustomPainter {
       picture,
       at: const Offset(50, 28),
       x: 1 - .1 * away,
-      y: 1 - .4 * away,
+      y: 1 - .3 * away,
     );
   }
 
@@ -1675,8 +1755,9 @@ class _Artist {
   }
 
   void face(Canvas c) {
-    // Pale brows would vanish, so those take the darker tone.
-    final brow = look.hairColor > 3 ? _hair.shade : _hair.base;
+    // Brows that would vanish take the darker tone.
+    final faint = look.hairColor > 3 || look.skin > 3;
+    final brow = faint ? _hair.shade : _hair.base;
     _detail(c, _Art.brows, brow, 1.65);
     _detail(c, _Art.nose, _skin.line.withValues(alpha: .7), 1.3);
   }
@@ -1692,7 +1773,7 @@ class _Artist {
 
   /// [shut] closes the eyes for a blink. [joy] turns them into smiling arcs.
   void eyes(Canvas c, {double shut = 0, double joy = 0}) {
-    const ink = Color(0xFF1F1917);
+    const ink = Color(0xFF17120F);
     final r = fine ? 1.9 : 2.4;
     final open = (1 - math.max(shut, joy * 2)).clamp(.14, 1.0);
     final arch = joy * 2 - 1;
@@ -1726,7 +1807,9 @@ class _Artist {
 
   void glasses(Canvas c) {
     if (look.extra != 1) return;
-    final wire = _line(const Color(0xFF26292E), fine ? 1.65 : 2.6);
+    // Black frames would vanish on deep skin, so those are gold.
+    final frame = Color(look.skin > 3 ? 0xFFDDB768 : 0xFF26292E);
+    final wire = _line(frame, fine ? 1.65 : 2.6);
     for (final x in const [41.3, 58.7]) {
       c.drawRRect(
         RRect.fromRectAndRadius(
@@ -2236,12 +2319,12 @@ class _HairStyle {
   );
 
   static final locs = _HairStyle(
-    backRopes: [
-      _svg('M32.8 37.5C31.6 52.7 33.6 65.8 33 81.1'),
-      _svg('M36.8 37.5C36.8 52.7 37.7 65.8 37.2 76.7'),
-      _svg('M67.2 37.5C68.4 52.7 66.4 65.8 67 81.1'),
-      _svg('M63.2 37.5C63.2 52.7 62.3 65.8 62.8 76.7'),
-    ],
+    backRopes: _ropes(const [
+      'M32.8 37.5C31.6 52.7 33.6 65.8 33 81.1',
+      'M36.8 37.5C36.8 52.7 37.7 65.8 37.2 76.7',
+      'M67.2 37.5C68.4 52.7 66.4 65.8 67 81.1',
+      'M63.2 37.5C63.2 52.7 62.3 65.8 62.8 76.7',
+    ]),
     front: _Form.onHead(
       'M31 38.6C28.7 27.7 31.4 17.2 39.5 12.4C45.7 8.9 54.3 8.9 60.5 12.4'
       'C68.6 17.2 71.3 27.7 69 38.6C67.2 33.6 64.1 29.8 59.6 26.6'
@@ -2249,36 +2332,24 @@ class _HairStyle {
       'C35.9 30.1 32.8 33.6 31 38.6Z',
     ),
     // From the outside in, so the inner ones lie on top.
-    ropes: [
-      _svg(
-        'M46 11.1C32.8 12.8 23.8 24.4 22.7 39.7C22 50.6 23.1 59.3 21.6 68.7',
-      ),
-      _svg(
-        'M54 11.1C67.2 12.8 76.2 24.4 77.3 39.7C78 50.6 76.9 60.4 78.2 71.3',
-      ),
-      _svg(
-        'M47.1 11.5C35.4 14.6 27.4 25.9 26.4 40.8C25.8 52.7 26.9 63.2 25.6 75',
-      ),
-      _svg(
-        'M52.9 11.5C64.6 14.6 72.6 25.9 73.6 40.8C74.2 52.7 73.1 61.5 74.4 73',
-      ),
-      _svg(
-        'M48.2 12.2C38.6 16.3 31.2 27.2 30.1 41.8C29.5 52.7 30.8 61.5 29.8 70.8',
-      ),
-      _svg(
-        'M51.8 12.2C61.4 16.3 68.8 27.2 69.9 41.8C70.5 52.7 69.2 64.7 70.4 77.2',
-      ),
-      _svg(
-        'M49.3 12.8C42.6 17.9 35.9 24.4 33.9 34.2C32.8 40.8 33.6 46.2 33 52.3',
-      ),
-      _svg(
-        'M50.9 12.8C57.6 17.9 64.1 24.4 66.1 34.2C67.2 40.8 66.6 48.4 67.5 56',
-      ),
-    ],
+    ropes: _ropes(const [
+      'M46 11.1C32.8 12.8 23.8 24.4 22.7 39.7C22 50.6 23.1 59.3 21.6 68.7',
+      'M54 11.1C67.2 12.8 76.2 24.4 77.3 39.7C78 50.6 76.9 60.4 78.2 71.3',
+      'M47.1 11.5C35.4 14.6 27.4 25.9 26.4 40.8C25.8 52.7 26.9 63.2 25.6 75',
+      'M52.9 11.5C64.6 14.6 72.6 25.9 73.6 40.8C74.2 52.7 73.1 61.5 74.4 73',
+      'M48.2 12.2C38.6 16.3 31.2 27.2 30.1 41.8C29.5 52.7 30.8 61.5 29.8 70.8',
+      'M51.8 12.2C61.4 16.3 68.8 27.2 69.9 41.8C70.5 52.7 69.2 64.7 70.4 77.2',
+      'M49.3 12.8C42.6 17.9 35.9 24.4 33.9 34.2C32.8 40.8 33.6 46.2 33 52.3',
+      'M50.9 12.8C57.6 17.9 64.1 24.4 66.1 34.2C67.2 40.8 66.6 48.4 67.5 56',
+    ]),
     light: _svg(
       'M39.7 16.1C33.6 20.5 29.4 27.7 27.6 36M43.3 16.3C38.8 20 35 25.1 33 30.5',
     ),
   );
+
+  static List<Path> _ropes(List<String> data) => [
+    for (final d in data) _svg(d),
+  ];
 
   /// The same curls on both sides of the head.
   static List<_Form> _puffs(List<(double, double, double)> curls) {
@@ -2290,7 +2361,8 @@ class _HairStyle {
 /// Every shape that does not depend on the hair style. The face is 39 wide, with
 /// the eyes at 44 and the chin at 67.
 abstract final class _Art {
-  static final disc = Path()..addOval(const Rect.fromLTWH(0, 0, 100, 100));
+  static const frame = Rect.fromLTWH(0, 0, 100, 100);
+  static final disc = Path()..addOval(frame);
 
   static final face = _Form(
     _svg(

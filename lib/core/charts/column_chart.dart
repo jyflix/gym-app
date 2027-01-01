@@ -5,15 +5,16 @@ import 'package:flutter/widgets.dart';
 
 import '../motion/springs.dart';
 import 'chart_axes.dart';
-import 'chart_empty.dart';
 import 'chart_ink.dart';
 import 'chart_motion.dart';
 import 'chart_reading.dart';
+import 'chart_scale.dart';
 import 'chart_words.dart';
 
 /// Upright bars on one baseline, each made of one or more parts.
 ///
-/// The shared body of `BarChart` and `StackedBars`. Use those instead.
+/// The shared body of `BarChart` and `StackedBars`. Use those instead: they
+/// handle having no data.
 class ColumnChart extends StatefulWidget {
   const ColumnChart({
     super.key,
@@ -25,7 +26,6 @@ class ColumnChart extends StatefulWidget {
     required this.describe,
     required this.summary,
     required this.onFloor,
-    required this.emptyText,
     required this.semanticLabel,
     this.colors,
     this.highlight,
@@ -35,7 +35,8 @@ class ColumnChart extends StatefulWidget {
     this.onSelect,
   });
 
-  /// One list per bar, with its parts from the bottom up. All equally long.
+  /// One list per bar, with its parts from the bottom up. At least one bar, and
+  /// all with the same number of parts.
   final List<List<double>> columns;
   final List<String> labels;
   final double height;
@@ -46,7 +47,6 @@ class ColumnChart extends StatefulWidget {
   final String Function(int column) describe;
   final String summary;
   final bool onFloor;
-  final String emptyText;
   final String semanticLabel;
 
   /// One colour per part. A single part takes the plate colour.
@@ -56,6 +56,8 @@ class ColumnChart extends StatefulWidget {
   final int? highlight;
   final double? goal;
   final String? goalLabel;
+
+  /// Called with the bar being read, and with null when the reading is over.
   final ValueChanged<int?>? onRead;
   final ValueChanged<int>? onSelect;
 
@@ -72,21 +74,27 @@ class _ColumnChartState extends State<ColumnChart>
   /// The highlighted bar. Slides over when the highlight moves.
   late final _lead = AnimationController.unbounded(
     vsync: this,
-    value: (widget.highlight ?? 0).toDouble(),
+    value: (_highlight ?? 0).toDouble(),
   );
   late final _readout = Readout(this);
   late final _axes = ChartAxes(this);
 
   late ChartInk _ink;
-  late List<List<double>> _columns;
+  late List<double> _totals;
   late ChartScale _scale;
   int? _reading;
 
   /// The bar in the bubble. Stays while the bubble fades.
   int _said = 0;
 
-  int get _parts => _columns.isEmpty ? 0 : _columns.first.length;
-  double _total(int i) => _columns[i].fold(0, (s, v) => s + v);
+  int get _bars => widget.columns.length;
+  int get _parts => widget.columns.first.length;
+
+  /// The highlight, if there is such a bar.
+  int? get _highlight => switch (widget.highlight) {
+    final i? when i >= 0 && i < _bars => i,
+    _ => null,
+  };
 
   @override
   void didChangeDependencies() {
@@ -97,120 +105,118 @@ class _ColumnChartState extends State<ColumnChart>
   @override
   void didUpdateWidget(ColumnChart old) {
     super.didUpdateWidget(old);
-    final bars = _columns.length;
-    final parts = _parts;
+    final still = Motion.reduced(context);
+    final sameBars = old.columns.length == _bars;
     final moved =
         old.goal != widget.goal ||
-        old.columns.length != widget.columns.length ||
-        [
-          for (final (i, c) in widget.columns.indexed)
-            listEquals(c, old.columns[i]),
-        ].contains(false);
-    _prepare(crossFade: moved);
-    final still = Motion.reduced(context);
-    if (widget.highlight case final to? when to != old.highlight) {
-      still || old.highlight == null
+        !sameBars ||
+        Iterable<int>.generate(_bars)
+            .any((i) => !listEquals(old.columns[i], widget.columns[i]));
+    _prepare(crossFade: moved && !still);
+    if (_highlight case final to? when to != old.highlight) {
+      // Slides to another bar, but not to one of a different set.
+      still || old.highlight == null || !sameBars
           ? _lead.value = to.toDouble()
           : _lead.springTo(to.toDouble());
     }
-    if (!moved || !entered) return;
-    if (bars == 0) return enter(still: still);
-    _reshape(bars, parts, still: still);
+    if (moved && entered) _reshape(old, still: still);
   }
 
   void _prepare({bool crossFade = false}) {
-    final goal = widget.goal;
     _ink = ChartInk.of(context, onFloor: widget.onFloor);
-    _columns = [for (final c in widget.columns) drawable(c)];
-    final totals = [for (var i = 0; i < _columns.length; i++) _total(i)];
-    final below = totals.any((t) => t < 0);
-    _scale = ChartScale.fit([...totals, ?goal], low: below ? null : 0);
+    _totals = [
+      for (final column in widget.columns) column.fold(0, (sum, v) => sum + v),
+    ];
+    final goal = widget.goal;
+    _scale = ChartScale.fit([
+      ..._totals,
+      ?goal,
+    ], low: _totals.any((t) => t < 0) ? null : 0);
     final scaler = MediaQuery.textScalerOf(context);
-    final lead = widget.highlight;
+    final lead = _highlight;
     _axes.renew(
       (size) => ChartFrame(
         size: size,
         scale: _scale,
         ink: _ink,
         bands: true,
-        tops: [for (final t in totals) _scale.share(math.max(t, 0))],
+        tops: [for (final t in _totals) _scale.share(math.max(t, 0))],
         labels: widget.labels,
         format: widget.format,
         scaler: scaler,
-        lane: ChartBubble.heightOf(scaler) + 5,
+        lane: ChartBubble.heightOf(scaler),
         highlight: lead,
-        cap: lead == null || lead >= totals.length
-            ? null
-            : widget.format(totals[lead]),
+        cap: lead == null ? null : widget.format(_totals[lead]),
         goal: goal == null
             ? null
-            : '${widget.goalLabel ?? 'Goal'} ${widget.format(goal)}',
-        goalAt: goal ?? 0,
+            : (
+                text: goalText(widget.goalLabel, widget.format(goal)),
+                value: goal,
+              ),
       ),
       crossFade: crossFade,
     );
   }
 
   List<double> get _targets => [
-    for (final c in _columns)
-      for (final v in c) v / _scale.span,
+    for (final column in widget.columns)
+      for (final v in column) v / _scale.span,
     if (widget.goal case final goal?) _scale.share(goal),
   ];
 
   @override
   void enter({required bool still}) {
-    if (_columns.isEmpty) return;
     final targets = _targets;
     if (still) return _lengths.place(targets);
-    final parts = _parts;
-    final bars = _columns.length;
-    final step = staggerFor(bars);
+    final step = staggerFor(_bars);
     _lengths
       ..place([
-        for (var i = 0; i < bars * parts; i++) 0,
+        for (var i = 0; i < _bars * _parts; i++) 0,
         // The goal is there first: something to rise to.
         if (widget.goal != null) targets.last,
       ])
-      ..aim(targets, delay: (i) => .1 + step * (i ~/ parts));
+      ..aim(targets, delay: (i) => .1 + step * (i ~/ _parts));
   }
 
   /// Takes the bars that are on screen to their new heights.
-  void _reshape(int bars, int parts, {required bool still}) {
+  void _reshape(ColumnChart old, {required bool still}) {
     final targets = _targets;
-    final now = _columns.length;
-    if (_lengths.length != targets.length || parts != _parts) {
-      final goal = _lengths.length > bars * parts
-          ? _lengths[bars * parts]
-          : targets.last;
-      final kept = [
+    final bars = old.columns.length;
+    final parts = old.columns.first.length;
+    if (bars != _bars || parts != _parts || _lengths.length != targets.length) {
+      final goal = old.goal == null ? targets.last : _lengths[bars * parts];
+      // More or fewer bars: keep the skyline and let it settle into the new one.
+      final skyline = [
         for (var p = 0; p < _parts; p++)
-          p < parts
-              ? resample([
-                  for (var i = 0; i < bars; i++) _lengths[i * parts + p],
-                ], now)
-              : List.filled(now, 0.0),
+          resample([
+            for (var i = 0; i < bars; i++)
+              p < parts ? _lengths[i * parts + p] : 0,
+          ], _bars),
       ];
       _lengths.place([
-        for (var i = 0; i < now; i++)
-          for (final part in kept) part[i],
+        for (var i = 0; i < _bars; i++)
+          for (final part in skyline) part[i],
         if (widget.goal != null) goal,
       ]);
-      _said = math.min(_said, now - 1);
-      if (_reading != null) _read(null);
+    }
+    if (_said >= _bars) _said = _bars - 1;
+    if (_reading case final reading? when reading >= _bars) {
+      _reading = null;
+      _readout.close(still: still);
     }
     still ? _lengths.place(targets) : _lengths.aim(targets);
   }
 
-  void _read(int? mark) {
+  void _read(int? bar) {
     final still = Motion.reduced(context);
-    mark == null
+    bar == null
         ? _readout.close(still: still)
-        : _readout.open(mark.toDouble(), still: still);
+        : _readout.open(bar.toDouble(), still: still);
     setState(() {
-      _reading = mark;
-      _said = mark ?? _said;
+      _reading = bar;
+      _said = bar ?? _said;
     });
-    widget.onRead?.call(mark);
+    widget.onRead?.call(bar);
   }
 
   @override
@@ -224,17 +230,9 @@ class _ColumnChartState extends State<ColumnChart>
 
   @override
   Widget build(BuildContext context) {
-    if (_columns.isEmpty || _parts == 0) {
-      return EmptyChart(
-        height: widget.height,
-        semanticLabel: widget.semanticLabel,
-        text: widget.emptyText,
-        onFloor: widget.onFloor,
-      );
-    }
     final lane = ChartBubble.heightOf(MediaQuery.textScalerOf(context));
     return ChartTouch(
-      count: _columns.length,
+      count: _bars,
       reading: _reading,
       markAt: (at) => _axes.frame(context.size!).nearest(at.dx),
       onRead: _read,
@@ -242,38 +240,30 @@ class _ColumnChartState extends State<ColumnChart>
       label: widget.semanticLabel,
       summary: widget.summary,
       describe: widget.describe,
-      child: SizedBox(
+      child: ChartStack(
         height: widget.height,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
-          clipBehavior: Clip.none,
-          children: [
-            CustomPaint(painter: AxisTextPainter(_axes)),
-            RepaintBoundary(
-              child: CustomPaint(
-                painter: _ColumnPainter(
-                  axes: _axes,
-                  ink: _ink,
-                  colors: widget.colors ?? [_ink.mark],
-                  bars: _columns.length,
-                  parts: _parts,
-                  lengths: _lengths,
-                  lead: widget.highlight == null ? null : _lead,
-                  readout: _readout,
-                ),
-              ),
-            ),
-            ChartBubble(
-              readout: _readout,
-              ink: _ink,
-              value: _total(_said),
-              format: widget.format,
-              name: widget.nameOf(_said),
-              anchor: (size) =>
-                  Offset(_axes.frame(size).x(_readout.x.value), lane),
-            ),
-          ],
+        axes: _axes,
+        marks: _ColumnPainter(
+          axes: _axes,
+          ink: _ink,
+          colors: widget.colors ?? [_ink.mark],
+          bars: _bars,
+          parts: _parts,
+          lengths: _lengths,
+          highlight: _highlight,
+          lead: _lead,
+          readout: _readout,
+        ),
+        bubble: ChartBubble(
+          readout: _readout,
+          ink: _ink,
+          value: _totals[_said],
+          format: widget.format,
+          name: widget.nameOf(_said),
+          anchor: (size) => (
+            at: Offset(_axes.frame(size).x(_readout.x.value), lane),
+            side: 0,
+          ),
         ),
       ),
     );
@@ -288,9 +278,12 @@ class _ColumnPainter extends CustomPainter {
     required this.bars,
     required this.parts,
     required this.lengths,
+    required this.highlight,
     required this.lead,
     required this.readout,
-  }) : super(repaint: Listenable.merge([lengths, lead, readout.motion]));
+  }) : super(
+         repaint: Listenable.merge([lengths, lead, axes.fade, readout.motion]),
+       );
 
   final ChartAxes axes;
   final ChartInk ink;
@@ -298,7 +291,10 @@ class _ColumnPainter extends CustomPainter {
   final int bars;
   final int parts;
   final SpringSet lengths;
-  final Animation<double>? lead;
+  final int? highlight;
+
+  /// Where the highlight is on its way to [highlight].
+  final Animation<double> lead;
   final Readout readout;
 
   static const _gap = 2.0;
@@ -309,118 +305,148 @@ class _ColumnPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final frame = axes.frame(size);
     if (lengths.isEmpty) return frame.paintGrid(canvas);
-
-    final zero = frame.scale.share(0);
     final read = readout.shown;
-    final lead = this.lead;
-    final cap = lead == null
-        ? Rect.zero
-        : frame.capRect(lead.value, _top(frame, zero, lead.value));
     final goal = lengths.length > bars * parts ? lengths[bars * parts] : null;
+    final (words, alpha) = axes.words(size);
+    final cap = _capRect(frame, words);
+    // The number on the highlighted bar makes way for the value bubble.
     final gap = read < .5 ? cap.inflate(3) : Rect.zero;
-    frame.paintGrid(canvas, goal: goal, cap: gap);
+    final note = goal == null ? Rect.zero : words.goalRect(goal);
+    frame.paintGrid(canvas, gaps: [gap, note]);
 
     final width = math.min(
       _widest,
       math.max(1.5, math.min(frame.step * .62, frame.step - _gap)),
     );
     final paint = Paint();
-    for (var i = 0; i < bars; i++) {
-      final near = _near(readout.x.value, i) * read;
-      final leads = lead == null ? 1.0 : _near(lead.value, i);
+    for (var bar = 0; bar < bars; bar++) {
+      final near = _near(readout.x.value, bar) * read;
+      final leads = highlight == null ? 1.0 : _near(lead.value, bar);
       _paintBar(
         canvas,
         frame,
-        i,
-        base: frame.y(zero),
+        bar,
         width: width * (1 + .14 * near),
         strength: leads * (1 - read) + near,
         paint: paint,
       );
     }
-    if (goal != null) frame.paintGoal(canvas, goal, 1, cap: gap);
+
+    if (goal != null) {
+      frame.paintGoalLine(canvas, goal, cap: gap);
+      words.paintGoalText(canvas, goal, alpha: alpha);
+    }
     if (read > 0) {
       frame.paintPole(
         canvas,
         frame.x(readout.x.value),
-        _top(frame, zero, readout.x.value) - 3,
+        _top(frame, readout.x.value) - 3,
         alpha: read,
-        goal: goal,
+        gap: note,
       );
     }
-    if (lead != null) frame.paintCap(canvas, cap, (1 - read) * _risen(lead));
+    // A new number comes with its bar. An old one just goes.
+    final there = switch (highlight) {
+      final bar? when words == frame => _near(lead.value, bar) * _risen(bar),
+      _ => 1.0,
+    };
+    words.paintCap(canvas, cap, (1 - read) * alpha * there);
   }
 
-  /// How far the leading bar has come up. Its number only shows on top of a
-  /// real bar.
-  double _risen(Animation<double> lead) {
-    final bar = lead.value.round().clamp(0, bars - 1);
-    final target = lengths.target(bar * parts).abs();
-    if (target == 0) return 1;
-    return (_length(bar).abs() / target * 2 - .5).clamp(0.0, 1.0);
+  /// Where the number in [words] goes: on top of the bar that is now where its
+  /// own bar is, or was.
+  Rect _capRect(ChartFrame frame, ChartFrame words) {
+    final bar = words.highlight?.toDouble();
+    if (bar == null) return Rect.zero;
+    final under = frame.nearest(words.x(bar)).toDouble();
+    return words.capRect(bar, _top(frame, under));
   }
 
-  /// 1 on bar [i], fading to 0 at its neighbours.
-  static double _near(double at, int i) => math.max(0, 1 - (at - i).abs());
+  /// 1 on [bar], fading to 0 at its neighbours.
+  static double _near(double at, int bar) => math.max(0, 1 - (at - bar).abs());
 
-  double _length(int bar) {
+  /// Length of one part in pixels, downwards when negative.
+  ///
+  /// Bars that only go up don't swing below the baseline when they shrink, and
+  /// a whole bar is never too short to see.
+  double _length(ChartFrame frame, int bar, int part) {
+    final share = lengths[bar * parts + part];
+    final length = frame.scale.low < 0 ? share : math.max(0.0, share);
+    final pixels = length * frame.plot.height;
+    return parts > 1 || pixels == 0
+        ? pixels
+        : pixels.sign * math.max(2, pixels.abs());
+  }
+
+  double _total(ChartFrame frame, int bar) {
     var sum = 0.0;
-    for (var p = 0; p < parts; p++) {
-      sum += lengths[bar * parts + p];
+    for (var part = 0; part < parts; part++) {
+      sum += _length(frame, bar, part);
     }
     return sum;
   }
 
   /// Top of the bar at [index], or a place between two tops.
-  double _top(ChartFrame frame, double zero, double index) {
+  double _top(ChartFrame frame, double index) {
     final low = index.floor().clamp(0, bars - 1);
     final high = math.min(low + 1, bars - 1);
-    final a = math.max(0.0, _length(low));
-    final b = math.max(0.0, _length(high));
-    return frame.y(zero + a + (b - a) * (index - low).clamp(0, 1));
+    final a = math.max(0.0, _total(frame, low));
+    final b = math.max(0.0, _total(frame, high));
+    return frame.zero - a - (b - a) * (index - low).clamp(0, 1);
+  }
+
+  /// How far [bar] has come up, from 0 to 1. Its number waits for most of it.
+  double _risen(int bar) {
+    var now = 0.0;
+    var end = 0.0;
+    for (var i = bar * parts; i < (bar + 1) * parts; i++) {
+      now += lengths[i];
+      end += lengths.target(i);
+    }
+    return end == 0 ? 1 : (now / end * 2 - .5).clamp(0.0, 1.0);
   }
 
   void _paintBar(
     Canvas canvas,
     ChartFrame frame,
     int bar, {
-    required double base,
     required double width,
     required double strength,
     required Paint paint,
   }) {
-    final x = frame.x(bar.toDouble());
-    var last = -1;
-    for (var p = 0; p < parts; p++) {
-      if (lengths[bar * parts + p].abs() * frame.plot.height > .3) last = p;
-    }
-    var from = base;
-    for (var p = 0; p <= last; p++) {
-      final length = lengths[bar * parts + p] * frame.plot.height;
-      if (length.abs() <= .3) continue;
+    final left = frame.x(bar.toDouble()) - width / 2;
+    final seen = [
+      for (var part = 0; part < parts; part++)
+        if (_length(frame, bar, part).abs() > .3) part,
+    ];
+    var from = frame.zero;
+    for (final part in seen) {
+      final length = _length(frame, bar, part);
+      final down = length < 0;
       final to = from - length;
-      final up = length > 0;
       // Parts give up a pixel each where they touch.
-      final near = from == base ? from : from - (up ? 1 : -1);
-      final far = p == last ? to : to + (up ? 1 : -1);
+      final near = part == seen.first ? from : from - length.sign;
+      final far = part == seen.last ? to : to + length.sign;
       final rect = Rect.fromLTRB(
-        x - width / 2,
+        left,
         math.min(near, far),
-        x + width / 2,
+        left + width,
         math.max(near, far),
       );
       final round = Radius.circular(
-        p == last ? math.min(_corner, math.min(width / 2, rect.height)) : 0,
+        part == seen.last
+            ? math.min(_corner, math.min(width / 2, rect.height))
+            : 0,
       );
-      final color = colors[p];
+      final color = colors[part];
       paint.color = Color.lerp(ink.quiet(color), color, strength)!;
       canvas.drawRRect(
         RRect.fromRectAndCorners(
           rect,
-          topLeft: up ? round : Radius.zero,
-          topRight: up ? round : Radius.zero,
-          bottomLeft: up ? Radius.zero : round,
-          bottomRight: up ? Radius.zero : round,
+          topLeft: down ? Radius.zero : round,
+          topRight: down ? Radius.zero : round,
+          bottomLeft: down ? round : Radius.zero,
+          bottomRight: down ? round : Radius.zero,
         ),
         paint,
       );

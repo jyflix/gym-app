@@ -540,7 +540,7 @@ class FigureStyle {
           floorLine: const Color(0xFFBCC4CC),
           shadow: const Color(0x24000000),
           gap: const Color(0xFF4A515B),
-          plate: k.plate,
+          plate: k.plate == Plate.white ? Plate.steel : k.plate,
         );
 
   /// Near side of the body, and the far side.

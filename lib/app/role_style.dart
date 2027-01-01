@@ -64,7 +64,7 @@ extension RoleStyle on Role {
       ),
       (
         '/trainer/programs',
-        NavItem('Programmes', Ph.clipboardText, Ph.clipboardTextFill),
+        NavItem('Plans', Ph.clipboardText, Ph.clipboardTextFill),
       ),
       (
         '/trainer/classes',

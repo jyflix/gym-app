@@ -48,8 +48,7 @@ mixin ScheduleCommands on GymCommands {
       }
     } else {
       final membership = state.memberships[id];
-      if (membership == null ||
-          membership.stateAt(s.start) == MembershipState.expired) {
+      if (membership == null || s.start.isAfter(membership.end)) {
         throw const GymRule(
           'The plan ends before this class. Renew it to book.',
         );
@@ -71,6 +70,14 @@ mixin ScheduleCommands on GymCommands {
           s.end.isAfter(other.start)) {
         throw GymRule(
           '${state.classType(other.typeId).name} is at the same time.',
+        );
+      }
+    }
+
+    for (final a in state.appointmentsFor(id)) {
+      if (a.isOpen && s.start.isBefore(a.end) && s.end.isAfter(a.start)) {
+        throw GymRule(
+          'There is a session with ${state.person(a.staffId).firstName} at the same time.',
         );
       }
     }
@@ -139,6 +146,7 @@ mixin ScheduleCommands on GymCommands {
     _put(s.copyWith(booked: booked, waitlist: waitlist));
     final type = state.classType(s.typeId);
     if (lucky != null) {
+      if (state.person(lucky).role == Role.guest) _planTrial(lucky, s);
       tell(
         lucky,
         'You are in: ${type.name}',
@@ -386,6 +394,21 @@ mixin ScheduleCommands on GymCommands {
         '${state.person(staffId).firstName} is not free at ${Fmt.time(start)}. Pick another time.',
       );
     }
+    final end = start.add(Duration(minutes: minutes));
+    for (final s in state.bookingsOf(member)) {
+      if (s.booked.contains(member) &&
+          start.isBefore(s.end) &&
+          end.isAfter(s.start)) {
+        throw GymRule('${state.classType(s.typeId).name} is at the same time.');
+      }
+    }
+    for (final a in state.appointmentsFor(member)) {
+      if (a.isOpen && start.isBefore(a.end) && end.isAfter(a.start)) {
+        throw GymRule(
+          'There is a session with ${state.person(a.staffId).firstName} at the same time.',
+        );
+      }
+    }
     final a = Appointment(
       id: newId('a'),
       staffId: staffId,
@@ -428,6 +451,8 @@ mixin ScheduleCommands on GymCommands {
     return a;
   }
 
+  String _billFor(Appointment a) => '${a.kind.label}, ${Fmt.date(a.start)}';
+
   /// Uses a prepaid session, or writes an invoice when there is none.
   void _charge(Appointment a) {
     final p = state.profileOf(a.memberId);
@@ -446,12 +471,35 @@ mixin ScheduleCommands on GymCommands {
             id: newId('i'),
             memberId: a.memberId,
             amount: rate,
-            reason: '${a.kind.label}, ${Fmt.date(a.start)}',
+            reason: _billFor(a),
             due: a.start,
           ),
         ],
       ),
     );
+  }
+
+  /// Takes back what [_charge] did: the open bill, or the prepaid session.
+  void _giveBack(Appointment a) {
+    final bill = state.invoices
+        .where(
+          (i) =>
+              i.isOpen && i.memberId == a.memberId && i.reason == _billFor(a),
+        )
+        .firstOrNull;
+    if (bill != null) {
+      set(
+        state.copyWith(
+          invoices: [
+            for (final i in state.invoices)
+              if (i.id != bill.id) i,
+          ],
+        ),
+      );
+    } else if (a.kind == AppointmentKind.training) {
+      final p = state.profileOf(a.memberId);
+      setProfile(p.copyWith(ptCredits: p.ptCredits + 1));
+    }
   }
 
   void answerAppointment(String id, {required bool accept}) {
@@ -485,13 +533,11 @@ mixin ScheduleCommands on GymCommands {
     }
     if (!a.isOpen) return;
     _putAppointment(a.copyWith(status: AppointmentStatus.cancelled));
-    // Cancel more than four hours ahead and the session is not lost.
+    // Cancel more than four hours ahead and it costs nothing.
     final early = a.start.difference(now()).inHours >= 4;
     if (a.status == AppointmentStatus.confirmed &&
-        a.kind == AppointmentKind.training &&
         (early || me.id == a.staffId)) {
-      final p = state.profileOf(a.memberId);
-      setProfile(p.copyWith(ptCredits: p.ptCredits + 1));
+      _giveBack(a);
     }
     final other = me.id == a.staffId ? a.memberId : a.staffId;
     tell(

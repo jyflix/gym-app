@@ -14,23 +14,23 @@ class ChalkStroke {
   LineCurve? _curve;
   final List<_Laid> _layers = [for (final g in _Grain.layers) _Laid(g)];
 
-  /// Lays the grains along [curve]. Cheap enough to do on every frame.
-  void follow(LineCurve curve) {
-    if (identical(curve, _curve)) return;
-    _curve = curve;
-    _Grain.cover(curve.samples.length);
-    for (final layer in _layers) {
-      layer.follow(curve.samples);
+  /// Draws the first [share] of a stroke along [curve].
+  ///
+  /// Only lays the grains it needs, so a stroke that is being drawn costs a
+  /// little on every frame instead of a lot on the first.
+  void paint(Canvas canvas, LineCurve curve, double share, Color color) {
+    if (!identical(curve, _curve)) {
+      _curve = curve;
+      for (final layer in _layers) {
+        layer.clear();
+      }
     }
-  }
-
-  /// Draws the first [share] of the stroke.
-  void paint(Canvas canvas, double share, Color color) {
-    final curve = _curve;
-    if (curve == null) return;
     final reach = curve.samples.length * share;
+    _Grain.cover(reach);
     for (final layer in _layers) {
-      layer.paint(canvas, reach, color);
+      layer
+        ..lay(curve.samples, reach)
+        ..paint(canvas, reach, color);
     }
   }
 }
@@ -169,43 +169,42 @@ class _Laid {
   Float32List _points = Float32List(0);
   int _count = 0;
 
-  void follow(LineSamples line) {
-    final along = grain.along;
-    final end = line.length;
-    if (_points.length < along.length * 2) {
-      _points = Float32List(along.length * 2 + 512);
+  /// The piece of the line the last grain is on.
+  int _piece = 0;
+
+  void clear() => _count = _piece = 0;
+
+  /// Places every grain up to [reach] that isn't there yet.
+  void lay(LineSamples line, double reach) {
+    final end = _before(reach);
+    if (_points.length < end * 2) {
+      _points = Float32List(end * 2 + 1024)..setAll(0, _points);
     }
     // Both lists run forwards, so one pass is enough.
-    var piece = 0;
-    _count = 0;
-    for (var i = 0; i < along.length && along[i] <= end; i++) {
-      final s = along[i];
-      while (piece < line.along.length - 2 && line.along[piece + 1] < s) {
-        piece++;
+    for (; _count < end; _count++) {
+      final s = grain.along[_count];
+      while (_piece < line.along.length - 2 && line.along[_piece + 1] < s) {
+        _piece++;
       }
-      final span = math.max(
-        line.along[piece + 1] - line.along[piece],
-        double.minPositive,
-      );
-      final dx = (line.x[piece + 1] - line.x[piece]) / span;
-      final dy = (line.y[piece + 1] - line.y[piece]) / span;
-      final t = s - line.along[piece];
-      final o = grain.off[i];
-      _points[_count * 2] = line.x[piece] + dx * t - dy * o;
-      _points[_count * 2 + 1] = line.y[piece] + dy * t + dx * o;
-      _count++;
+      final from = line.along[_piece];
+      final span = math.max(line.along[_piece + 1] - from, double.minPositive);
+      final dx = (line.x[_piece + 1] - line.x[_piece]) / span;
+      final dy = (line.y[_piece + 1] - line.y[_piece]) / span;
+      final off = grain.off[_count];
+      _points[_count * 2] = line.x[_piece] + dx * (s - from) - dy * off;
+      _points[_count * 2 + 1] = line.y[_piece] + dy * (s - from) + dx * off;
     }
   }
 
   void paint(Canvas canvas, double reach, Color color) {
-    final shown = math.min(_count, _reached(reach));
+    final shown = _before(reach);
     if (shown == 0) return;
     canvas.drawRawPoints(
       PointMode.points,
       Float32List.sublistView(_points, 0, shown * 2),
       Paint()
         ..strokeWidth = grain.size
-        ..strokeCap = StrokeCap.round
+        ..strokeCap = StrokeCap.square
         ..color = Color.lerp(
           color,
           const Color(0xFFFFFFFF),
@@ -215,7 +214,7 @@ class _Laid {
   }
 
   /// How many grains lie before [reach].
-  int _reached(double reach) {
+  int _before(double reach) {
     var low = 0;
     var high = grain.along.length;
     while (low < high) {

@@ -7,8 +7,8 @@ import '../haptics.dart';
 import '../motion/rolling_number.dart';
 import '../motion/springs.dart';
 import '../theme/type.dart';
-import 'chart_axes.dart';
 import 'chart_ink.dart';
+import 'chart_scale.dart';
 
 /// Where a chart is being read, in units of the chart (mark 2, row 3), and how
 /// much of the reading shows.
@@ -121,6 +121,9 @@ class ChartTouch extends StatefulWidget {
 class _ChartTouchState extends State<ChartTouch> {
   Timer? _rest;
 
+  /// The mark [ChartTouch.onSelect] last heard about in this gesture.
+  int? _selected;
+
   void _read(Offset at, {bool select = true}) {
     final mark = widget.markAt(at);
     if (mark != null) _goTo(mark, select: select);
@@ -128,15 +131,18 @@ class _ChartTouchState extends State<ChartTouch> {
 
   void _goTo(int mark, {bool select = true}) {
     _rest?.cancel();
-    final fresh = mark != widget.reading;
-    if (fresh) {
+    if (mark != widget.reading) {
       Haptics.fire(Haptic.select);
       widget.onRead(mark);
     }
-    if (select) widget.onSelect?.call(mark);
+    if (select && mark != _selected) {
+      _selected = mark;
+      widget.onSelect?.call(mark);
+    }
   }
 
   void _letGo(Duration after) {
+    _selected = null;
     _rest?.cancel();
     _rest = Timer(after, () => widget.onRead(null));
   }
@@ -144,6 +150,7 @@ class _ChartTouchState extends State<ChartTouch> {
   void _step(int by) {
     final from = widget.reading ?? (by > 0 ? -1 : widget.count);
     _goTo((from + by).clamp(0, widget.count - 1).toInt());
+    _letGo(_afterStep);
   }
 
   @override
@@ -154,6 +161,7 @@ class _ChartTouchState extends State<ChartTouch> {
 
   static const _afterTap = Duration(milliseconds: 2600);
   static const _afterDrag = Duration(milliseconds: 1100);
+  static const _afterStep = Duration(seconds: 12);
 
   @override
   Widget build(BuildContext context) {
@@ -191,6 +199,10 @@ class _ChartTouchState extends State<ChartTouch> {
   }
 }
 
+/// A point for a value bubble to stand on. It stands on its middle when `side`
+/// is 0, on its left end when -1, and on its right end when 1.
+typedef BubbleAnchor = ({Offset at, double side}) Function(Size size);
+
 /// The value bubble: a number, and what it belongs to. Follows a [Readout] and
 /// never leaves the chart.
 class ChartBubble extends StatelessWidget {
@@ -212,8 +224,8 @@ class ChartBubble extends StatelessWidget {
   /// What the number belongs to, such as "Mar". May be empty.
   final String name;
 
-  /// Bottom centre of the bubble inside a chart of [Size], read on every frame.
-  final Offset Function(Size size) anchor;
+  /// Where the bubble stands in a chart of this size, read on every frame.
+  final BubbleAnchor anchor;
 
   static final _value = KType.label.size(13.5);
   static final _name = KType.caption.size(12.5);
@@ -272,7 +284,7 @@ class _BubbleFlow extends FlowDelegate {
   _BubbleFlow(this.readout, this.anchor) : super(repaint: readout.motion);
 
   final Readout readout;
-  final Offset Function(Size size) anchor;
+  final BubbleAnchor anchor;
 
   @override
   BoxConstraints getConstraintsForChild(int i, BoxConstraints constraints) =>
@@ -283,11 +295,9 @@ class _BubbleFlow extends FlowDelegate {
     final shown = readout.shown;
     final bubble = context.getChildSize(0);
     if (shown < .01 || bubble == null) return;
-    final at = anchor(context.size);
-    final left = (at.dx - bubble.width / 2).clamp(
-      0.0,
-      math.max(0.0, context.size.width - bubble.width),
-    );
+    final (:at, :side) = anchor(context.size);
+    final room = math.max(0.0, context.size.width - bubble.width);
+    final left = (at.dx - bubble.width * (1 + side) / 2).clamp(0.0, room);
     // Grows out of the line it stands on.
     final scale = .8 + .2 * readout.show.value;
     context.paintChild(

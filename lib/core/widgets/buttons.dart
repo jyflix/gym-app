@@ -24,6 +24,9 @@ enum KButtonKind {
 
   /// White on the dark floor.
   floor,
+
+  /// A secondary action on the dark floor.
+  floorQuiet,
 }
 
 enum KButtonSize { large, medium, small }
@@ -69,6 +72,7 @@ class KButton extends StatelessWidget {
       KButtonKind.ghost => (Colors.transparent, k.accentInk),
       KButtonKind.danger => (k.badSoft, k.bad),
       KButtonKind.floor => (k.onFloor, k.floor),
+      KButtonKind.floorQuiet => (k.floorRaised, k.onFloor),
     };
     final (height, pad, style, iconSize, radius) = switch (size) {
       KButtonSize.large => (56.0, 24.0, KType.label.size(16), 21.0, 17.0),

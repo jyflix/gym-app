@@ -4,219 +4,59 @@ import 'dart:ui';
 import 'package:flutter/animation.dart';
 
 import '../../domain/muscle.dart';
+import '../theme/plates.dart';
 import 'props.dart';
 import 'rig.dart';
 
 /// Bodyweight and cardio movements.
 final List<MotionClip> bodyweightClips = [
   _pushUp,
+  _plank,
+  _mountainClimber,
   _pullUp,
   _dip,
-  _plank,
-  _sitUp,
   _legRaise,
+  _sitUp,
   _gluteBridge,
   _jumpingJack,
-  _burpee,
-  _boxJump,
-  _mountainClimber,
-  _walkingLunge,
   _jumpRope,
+  _boxJump,
+  _burpee,
+  _walkingLunge,
   _run,
   _walk,
 ];
 
-// ---------------------------------------------------------------- Motion kit
+// ---------------------------------------------------------------------------
+// On hands and toes
+// ---------------------------------------------------------------------------
 
-/// A smooth closed curve through rows of numbers.
-///
-/// It passes each row at speed, never overshoots, turns softly where a number
-/// changes direction and rests where two rows in a line are equal. So planted
-/// feet stay planted and everything else keeps flowing.
-class _Loop {
-  const _Loop(this.rows);
+const _floorWork = Rect.fromLTRB(-55, -6, 50, 54);
 
-  /// A moment from 0 to 1, in order, and the numbers at that moment.
-  final List<(double, List<double>)> rows;
-
-  List<double> call(double t) {
-    final phase = t - t.floorToDouble();
-    var i = rows.length - 1;
-    while (i > 0 && rows[i].$1 > phase) {
-      i--;
-    }
-    final span = _span(i);
-    final u = (phase - rows[i].$1) / span;
-    final a = _at(i), b = _at(i + 1);
-    return [
-      for (var c = 0; c < a.length; c++)
-        _hermite(a[c], b[c], _speed(i, c) * span, _speed(i + 1, c) * span, u),
-    ];
-  }
-
-  List<double> _at(int i) => rows[i % rows.length].$2;
-
-  double _span(int i) {
-    final row = i % rows.length, next = (row + 1) % rows.length;
-    return rows[next].$1 - rows[row].$1 + (next == 0 ? 1 : 0);
-  }
-
-  double _slope(int i, int c) => (_at(i + 1)[c] - _at(i)[c]) / _span(i);
-
-  double _speed(int i, int c) {
-    final into = _slope(i - 1, c), out = _slope(i, c);
-    if (into * out <= 0) return 0;
-    final before = _span(i - 1), after = _span(i);
-    final mean = (into * after + out * before) / (before + after);
-    final limit = 3.0 * math.min(into.abs(), out.abs());
-    return clampDouble(mean, -limit, limit);
-  }
-
-  static double _hermite(double a, double b, double va, double vb, double u) {
-    final u2 = u * u, u3 = u2 * u;
-    return a * (2 * u3 - 3 * u2 + 1) +
-        b * (3 * u2 - 2 * u3) +
-        va * (u3 - 2 * u2 + u) +
-        vb * (u3 - u2);
-  }
-}
-
-/// Draws the in-betweens of a few hand-made poses, so the body flows through
-/// them instead of stopping at each one. See [_Loop].
-List<Key> _flow(List<Key> keys, {bool stride = false}) {
-  const between = 8;
-  final loop = _Loop([
-    for (final k in keys) (stride ? k.at / 2 : k.at, _numbers(k.pose, k)),
-    if (stride)
-      for (final k in keys) (.5 + k.at / 2, _numbers(k.pose.swapped, k)),
-  ]);
-  return [
-    for (final (i, key) in keys.indexed)
-      for (var n = 0; n < between; n++)
-        _inBetween(
-          loop,
-          key,
-          key.at +
-              ((i + 1 < keys.length ? keys[i + 1].at : 1) - key.at) *
-                  n /
-                  between,
-          stride: stride,
-          first: n == 0,
-        ),
-  ];
-}
-
-Key _inBetween(
-  _Loop loop,
-  Key from,
-  double at, {
-  required bool stride,
-  required bool first,
-}) {
-  final v = loop(stride ? at / 2 : at);
-  final p = from.pose;
-  return Key(
-    at,
-    Pose(
-      hip: Offset(v[0], v[1]),
-      lean: v[2],
-      curl: v[3],
-      nod: v[4],
-      shrug: v[5],
-      hand: _limb(p.hand, v[6], v[7]),
-      handFar: p.handFar == null ? null : _limb(p.handFar!, v[8], v[9]),
-      foot: _foot(p.foot, v[10], v[11], v[12]),
-      toe: v[12],
-      footFar: p.footFar == null
-          ? null
-          : _foot(p.footFar!, v[13], v[14], v[15]),
-      toeFar: v[15],
-    ),
-    ease: Curves.linear,
-    effort: v[16],
-    cue: first ? from.cue : null,
-  );
-}
-
-List<double> _numbers(Pose p, Key k) => [
-  p.hip.dx,
-  p.hip.dy,
-  p.lean,
-  p.curl,
-  p.nod,
-  p.shrug,
-  ..._pair(p.hand),
-  ..._pair(p.handFar ?? p.hand),
-  ..._stand(p.foot, p.toe),
-  ..._stand(p.footFar ?? p.foot, p.toeFar ?? p.toe),
-  k.effort,
-];
-
-List<double> _pair(Limb limb) => switch (limb) {
-  Reach(:final x, :final y) => [x, y],
-  Bend(:final root, :final joint) => [root, joint],
-};
-
-Limb _limb(Limb like, double a, double b) => switch (like) {
-  Reach(:final flip) => Reach(a, b, flip: flip),
-  Bend() => Bend(a, b),
-};
-
-/// A foot in the terms it is planted in: where it stands, how high it floats
-/// and its pitch. In-betweens of these can't slide or sink into the floor.
-List<double> _stand(Limb foot, double pitch) => switch (foot) {
-  Reach(:final x, :final y) => [
-    x - _overFoot(pitch).dx,
-    y - _overFoot(pitch).dy,
-    pitch,
-  ],
-  Bend(:final root, :final joint) => [root, joint, pitch],
-};
-
-Limb _foot(Limb like, double a, double b, double pitch) => switch (like) {
-  Reach() => _tiptoe(a, pitch, floor: b),
-  Bend() => Bend(a, b),
-};
-
-/// A foot standing at [x] with its heel lifted by [pitch] degrees, or its toes
-/// if that is negative. [floor] is the height of what it stands on.
-Reach _tiptoe(double x, double pitch, {double floor = 0}) {
-  final ankle = _overFoot(pitch);
-  return Reach(x + ankle.dx, floor + ankle.dy);
-}
-
-/// Where the ankle is when a foot rolls over its toes or its heel, seen from
-/// the spot on the floor that was under the ankle when the foot was flat.
-Offset _overFoot(double pitch) {
-  final pivot = Offset(pitch < 0 ? -2.7 : 8.6, -2.8);
-  final turn = _dir(-pitch);
-  return Offset(
-    pivot.dx - pivot.dx * turn.dx + pivot.dy * turn.dy,
-    1.2 - pivot.dx * turn.dy - pivot.dy * turn.dx,
-  );
-}
-
-Offset _dir(double degrees) => Offset.fromDirection(degrees * math.pi / 180);
-
-// ------------------------------------------------------- Push, pull and hold
-
-/// The ankles of someone up on their toes at the back of a push-up.
+/// The ankle of someone up on their toes at the far end of a push-up.
 const _tipped = Offset(-46.5, 10.2);
 
-/// The body as one rigid board, tipped up from the toes by [tilt] degrees.
-Pose _board(double tilt, {Limb? hand, Limb? handFar, double nod = -18}) => Pose(
+/// Hands flat on the floor, a little behind the shoulders.
+const _palm = Reach(18.4, 2.5);
+const _palmFar = Reach(22, 2.5);
+
+/// The whole body as one rigid board, raised [tilt] degrees around the toes.
+Pose _board(
+  double tilt, {
+  double nod = -18,
+  Limb hand = _palm,
+  Limb handFar = _palmFar,
+}) => Pose(
   hip: _tipped + _dir(tilt) * (Bones.thigh + Bones.shin),
   lean: 90 - tilt,
   nod: nod,
-  hand: hand ?? const Reach(18.4, 2.5),
-  handFar: handFar ?? const Reach(22, 2.5),
+  hand: hand,
+  handFar: handFar,
   foot: Bend(tilt - 90),
-  footFar: Bend(tilt - 88.8),
+  footFar: Bend(tilt - 91.2),
   toe: 74,
   toeFar: 79,
 );
-
-const _floorWork = Rect.fromLTRB(-55, -6, 50, 54);
 
 final _pushUp = MotionClip(
   id: 'push_up',
@@ -226,12 +66,20 @@ final _pushUp = MotionClip(
   keys: _flow([
     Key(0, _board(18.5), effort: .3, cue: 'One straight line'),
     Key(.06, _board(18.5), effort: .3),
-    Key(.26, _board(9), effort: .6),
+    Key(.26, _board(9.5), effort: .6),
     Key(.46, _board(.3), effort: .9),
     Key(.53, _board(.3), effort: 1, cue: 'Push the floor away'),
-    Key(.66, _board(9), effort: 1),
+    Key(.66, _board(9.5), effort: .95),
     Key(.84, _board(18.5), effort: .4),
   ]),
+);
+
+/// On the forearms. Only the breath moves.
+Pose _forearms(double tilt, double nod) => _board(
+  tilt,
+  nod: nod,
+  hand: const Reach(40, 2.5),
+  handFar: const Reach(43, 2.5),
 );
 
 final _plank = MotionClip(
@@ -240,31 +88,128 @@ final _plank = MotionClip(
   stage: _floorWork,
   muscles: const {Muscle.abs},
   keys: _flow([
-    Key(
-      0,
-      _board(6.4, hand: const Reach(40, 2.5), handFar: const Reach(43, 2.5)),
-      effort: .7,
-      cue: 'Squeeze and breathe',
-    ),
-    Key(
-      .5,
-      _board(
-        6.8,
-        nod: -15,
-        hand: const Reach(40, 2.5),
-        handFar: const Reach(43, 2.5),
-      ),
-      effort: 1,
-    ),
+    Key(0, _forearms(6.4, -18), effort: .7, cue: 'Squeeze and breathe'),
+    Key(.5, _forearms(6.8, -15), effort: 1),
   ]),
 );
 
-const _barHeight = 112.0;
+const _climberOut = Reach(-45.5, 10.2);
+
+final _mountainClimber = MotionClip(
+  id: 'mountain_climber',
+  seconds: .84,
+  stage: _floorWork,
+  muscles: const {Muscle.abs, Muscle.shoulders, Muscle.quads},
+  keys: _flow(
+    _switchLegs(const [
+      Key(
+        0,
+        Pose(
+          hip: Offset(-2.5, 28.5),
+          lean: 79,
+          nod: -24,
+          hand: _palm,
+          handFar: _palmFar,
+          foot: _climberOut,
+          footFar: Reach(-3, 12.5),
+          toe: 74,
+          toeFar: 60,
+        ),
+        effort: 1,
+        cue: 'Drive your knees in',
+      ),
+      Key(
+        .16,
+        Pose(
+          hip: Offset(-2.5, 28.8),
+          lean: 79.6,
+          nod: -24,
+          hand: _palm,
+          handFar: _palmFar,
+          foot: _climberOut,
+          footFar: Reach(-3.5, 12.5),
+          toe: 74,
+          toeFar: 60,
+        ),
+        effort: .8,
+      ),
+      // Both feet in the air. The leg that kicks back is the quicker one.
+      Key(
+        .42,
+        Pose(
+          hip: Offset(-2.5, 32.8),
+          lean: 89,
+          nod: -32,
+          hand: _palm,
+          handFar: _palmFar,
+          foot: Reach(-33, 14.5),
+          footFar: Reach(-24, 12.5),
+          toe: 70,
+          toeFar: 70,
+        ),
+        effort: .6,
+      ),
+      Key(
+        .58,
+        Pose(
+          hip: Offset(-2.5, 32.6),
+          lean: 88.5,
+          nod: -32,
+          hand: _palm,
+          handFar: _palmFar,
+          foot: Reach(-15, 15.5),
+          footFar: Reach(-38, 11.3),
+          toe: 63,
+          toeFar: 74,
+        ),
+        effort: .7,
+      ),
+      Key(
+        .84,
+        Pose(
+          hip: Offset(-2.5, 28.3),
+          lean: 78.6,
+          nod: -24,
+          hand: _palm,
+          handFar: _palmFar,
+          foot: Reach(-2.5, 12.8),
+          footFar: _climberOut,
+          toe: 58,
+          toeFar: 74,
+        ),
+        effort: .95,
+      ),
+    ]),
+  ),
+);
+
+/// A whole loop from the keys of one switch: the legs trade places and do it
+/// again. Unlike [MotionClip.stride] it leaves the hands where they are.
+List<Key> _switchLegs(List<Key> keys) => [
+  for (final k in keys) Key(k.at / 2, k.pose, effort: k.effort, cue: k.cue),
+  for (final Key(:at, :pose, :effort) in keys)
+    Key(
+      .5 + at / 2,
+      pose.copyWith(
+        foot: pose.footFar,
+        footFar: pose.foot,
+        toe: pose.toeFar,
+        toeFar: pose.toe,
+      ),
+      effort: effort,
+    ),
+];
+
+// ---------------------------------------------------------------------------
+// On the bars
+// ---------------------------------------------------------------------------
+
+const _pullUpBar = 112.0;
 
 Pose _hang(double hip, {double shrug = 0, double legs = 2}) => Pose(
   hip: Offset(0, hip),
   shrug: shrug,
-  hand: const Reach(17, _barHeight, flip: true),
+  hand: const Reach(17, _pullUpBar, flip: true),
   foot: Bend(legs),
 );
 
@@ -272,14 +217,15 @@ final _pullUp = MotionClip(
   id: 'pull_up',
   seconds: 3.2,
   view: FigureView.front,
-  stage: const Rect.fromLTRB(-42, -5, 42, 136),
+  stage: const Rect.fromLTRB(-42, -5, 42, 138),
   muscles: const {Muscle.lats, Muscle.biceps},
   behind: [_pullUpRack],
   keys: _flow([
     Key(0, _hang(54.3, shrug: 2), effort: .25, cue: 'Pull your elbows down'),
+    // The shoulder blades go first, on straight arms.
     Key(.04, _hang(55.2, shrug: 1.1), effort: .45),
     Key(.08, _hang(56.3, shrug: .2), effort: .6),
-    Key(.22, _hang(69), effort: 1),
+    Key(.22, _hang(69), effort: .95),
     Key(
       .38,
       _hang(82.6, shrug: -1, legs: 1),
@@ -293,16 +239,37 @@ final _pullUp = MotionClip(
 );
 
 void _pullUpRack(Canvas canvas, PropContext p) {
-  final post = Props.stroke(p.style.steelDark, 2.6);
   for (final x in const [-36.0, 36.0]) {
-    canvas.drawLine(Offset(x, 1.2), Offset(x, _barHeight), post);
-    canvas.drawLine(Offset(x - 4, 1.2), Offset(x + 4, 1.2), post);
+    _post(canvas, p, x, _pullUpBar);
   }
+  _bar(canvas, p, -36, 36, _pullUpBar, grips: const [-17, 17]);
+}
+
+/// An upright on a foot plate.
+void _post(Canvas canvas, PropContext p, double x, double top) {
+  final steel = Props.stroke(p.style.steelDark, 2.6);
+  canvas.drawLine(Offset(x, 1.3), Offset(x, top), steel);
+  canvas.drawLine(Offset(x - 3.8, 1.3), Offset(x + 3.8, 1.3), steel);
+}
+
+/// A level bar with tape around each of the [grips].
+void _bar(
+  Canvas canvas,
+  PropContext p,
+  double left,
+  double right,
+  double y, {
+  required List<double> grips,
+}) {
   canvas.drawLine(
-    const Offset(-36, _barHeight),
-    const Offset(36, _barHeight),
+    Offset(left, y),
+    Offset(right, y),
     Props.stroke(p.style.steel, 2.6),
   );
+  final tape = Props.fill(p.style.band);
+  for (final x in grips) {
+    canvas.drawRect(Rect.fromLTRB(x - 6, y - 1.3, x + 6, y + 1.3), tape);
+  }
 }
 
 const _dipBar = 46.0;
@@ -320,6 +287,7 @@ const _dipTop = Pose(
   toe: 120,
 );
 
+/// Upper arms level with the floor, chest forward.
 const _dipBottom = Pose(
   hip: Offset(4, 38.5),
   lean: 28,
@@ -334,9 +302,9 @@ const _dipBottom = Pose(
 final _dip = MotionClip(
   id: 'dip',
   seconds: 2.8,
-  stage: const Rect.fromLTRB(-44, -5, 44, 104),
+  stage: const Rect.fromLTRB(-46, -5, 46, 107),
   muscles: const {Muscle.triceps, Muscle.chest},
-  behind: [_dipBarFar],
+  behind: [_dipStation],
   middle: [_dipBarNear],
   keys: _flow(const [
     Key(0, _dipTop, effort: .3, cue: 'Lower with control'),
@@ -346,11 +314,10 @@ final _dip = MotionClip(
   ]),
 );
 
-void _dipBarFar(Canvas canvas, PropContext p) {
-  final post = Props.stroke(p.style.steelDark, 2.6);
+/// The posts and the far bar. The athlete is between the bars.
+void _dipStation(Canvas canvas, PropContext p) {
   for (final x in const [-39.0, 39.0]) {
-    canvas.drawLine(Offset(x, 1.2), Offset(x, _dipBar), post);
-    canvas.drawLine(Offset(x - 3.6, 1.2), Offset(x + 3.6, 1.2), post);
+    _post(canvas, p, x, _dipBar);
   }
   canvas.drawLine(
     const Offset(-37, _dipBar + 3),
@@ -359,44 +326,99 @@ void _dipBarFar(Canvas canvas, PropContext p) {
   );
 }
 
-void _dipBarNear(Canvas canvas, PropContext p) => canvas.drawLine(
-  const Offset(-39, _dipBar),
-  const Offset(39, _dipBar),
-  Props.stroke(p.style.steel, 2.6),
+void _dipBarNear(Canvas canvas, PropContext p) =>
+    _bar(canvas, p, -39, 39, _dipBar, grips: [_dipGrip.x]);
+
+const _highBar = Offset(-10, 113.5);
+
+/// Hanging on straight arms with the legs raised [legs] degrees. The hips drift
+/// back to keep the weight under the hands.
+Pose _hangingRaise(double legs) {
+  final lift = legs / 90;
+  final lean = 5 + 8 * lift;
+  final shoulder = _highBar + _dir(-92 - 5 * lift) * 30.8;
+  return Pose(
+    hip: shoulder - _dir(90 - lean) * _hipToArm,
+    lean: lean,
+    nod: 8 * lift - lean,
+    hand: Reach(_highBar.dx, _highBar.dy),
+    foot: Bend(legs, 4),
+    footFar: Bend(legs - 3, 5),
+    toe: 42 - legs,
+  );
+}
+
+final _legRaise = MotionClip(
+  id: 'leg_raise',
+  seconds: 3.2,
+  stage: const Rect.fromLTRB(-38, -5, 42, 126),
+  muscles: const {Muscle.abs},
+  behind: [_highBarArm],
+  front: [_highBarEnd],
+  keys: _flow([
+    Key(0, _hangingRaise(3), effort: .2, cue: 'Lift with your abs'),
+    Key(.05, _hangingRaise(3), effort: .4),
+    Key(.2, _hangingRaise(46), effort: .9),
+    Key(.36, _hangingRaise(90), effort: 1, cue: 'Lower without swinging'),
+    Key(.44, _hangingRaise(90), effort: 1),
+    Key(.66, _hangingRaise(48), effort: .8),
+    Key(.92, _hangingRaise(3), effort: .2),
+  ]),
 );
 
-// -------------------------------------------------------------- On the mat
+void _highBarArm(Canvas canvas, PropContext p) {
+  const x = -33.0;
+  final top = _highBar.dy;
+  _post(canvas, p, x, top);
+  canvas.drawLine(
+    Offset(x, top),
+    _highBar,
+    Props.stroke(p.style.steelDark, 2.6),
+  );
+  canvas.drawLine(
+    Offset(x, top - 13),
+    Offset(x + 12, top),
+    Props.stroke(p.style.steelDark, 1.8),
+  );
+}
 
-/// Height of the folding mat.
-const _matTop = 4.0;
+void _highBarEnd(Canvas canvas, PropContext p) {
+  canvas.drawCircle(_highBar, 2.4, Props.fill(p.style.steelDark));
+  canvas.drawCircle(_highBar, 1.6, Props.fill(p.style.steel));
+}
 
-/// A folding gym mat, thick enough to lie on.
-PropPainter _mat(double left, double right) => (canvas, p) {
-  final body = Color.lerp(p.style.band, const Color(0xFF000000), .22)!;
-  canvas.drawRRect(Props.box(left, 0, right, _matTop, 1.2), Props.fill(body));
+// ---------------------------------------------------------------------------
+// On the mat
+// ---------------------------------------------------------------------------
+
+/// Thickness of the folding mat.
+const _mat = 4.0;
+
+void _foldingMat(Canvas canvas, PropContext p) {
+  const left = -44.0, right = 44.0, panel = (right - left) / 4;
+  final side = Color.lerp(p.style.band, const Color(0xFF000000), .22)!;
+  canvas.drawRRect(Props.box(left, 0, right, _mat, 1.2), Props.fill(side));
   canvas.drawRRect(
-    Props.box(left, _matTop - 1.3, right, _matTop, .65),
+    Props.box(left, _mat - 1.3, right, _mat, .65),
     Props.fill(p.style.band),
   );
-  final seam = Props.stroke(const Color(0x40000000), .5);
-  final panel = (right - left) / 4;
-  for (var i = 1; i < 4; i++) {
-    final x = left + panel * i;
-    canvas.drawLine(Offset(x, .4), Offset(x, _matTop - .4), seam);
+  final fold = Props.stroke(const Color(0x40000000), .5);
+  for (var x = left + panel; x < right; x += panel) {
+    canvas.drawLine(Offset(x, .4), Offset(x, _mat - .4), fold);
   }
-};
+}
 
 /// A sit-up on the way: the upper back peels off the mat first, then the hips
 /// fold. The fingertips stay at the temples.
 Pose _sitting(double lean, double curl, {double nod = 4, double roll = 0}) {
   final pose = Pose(
-    hip: Offset(5 + roll, _matTop + 5.6),
+    hip: Offset(5 + roll, _mat + 5.6),
     lean: lean,
     curl: curl,
     nod: nod,
     hand: const Bend(0),
-    foot: const Reach(28, _matTop + Bones.ankle),
-    footFar: const Reach(31, _matTop + Bones.ankle),
+    foot: const Reach(28, _mat + Bones.ankle),
+    footFar: const Reach(31, _mat + Bones.ankle),
   );
   final body = Skeleton.solve(pose, FigureView.side);
   final back = Offset(-math.cos(body.headAngle), math.sin(body.headAngle));
@@ -410,12 +432,12 @@ Pose _sitting(double lean, double curl, {double nod = 4, double roll = 0}) {
 final _sitUp = MotionClip(
   id: 'sit_up',
   seconds: 2.8,
-  stage: const Rect.fromLTRB(-46, -6, 46, 66),
+  stage: const Rect.fromLTRB(-46, -6, 46, 68),
   muscles: const {Muscle.abs},
-  behind: [_mat(-44, 42)],
+  behind: [_foldingMat],
   keys: _flow([
     Key(0, _sitting(-90, 5, nod: 0), effort: .25, cue: 'Curl up'),
-    Key(.13, _sitting(-84, 34), effort: 1),
+    Key(.13, _sitting(-84, 34), effort: .95),
     Key(.27, _sitting(-48, 36), effort: 1),
     Key(.42, _sitting(-8, 20, roll: 1), effort: .5, cue: 'Roll down slowly'),
     Key(.48, _sitting(-8, 20, roll: 1), effort: .5),
@@ -426,17 +448,17 @@ final _sitUp = MotionClip(
 );
 
 /// A hip bridge: the body turns around the shoulders, which stay on the mat,
-/// until it is raised by [tilt] degrees.
+/// until it is raised [tilt] degrees.
 Pose _bridge(double tilt) {
-  const shoulder = Offset(-19, _matTop + 6.1);
+  const shoulder = Offset(-19, _mat + 6.1);
   return Pose(
-    hip: shoulder + _dir(tilt) * (Bones.torso - 3.4),
+    hip: shoulder + _dir(tilt) * _hipToArm,
     lean: -90 - tilt,
     nod: tilt * 1.3,
-    hand: const Reach(11.6, _matTop + 2.3),
-    handFar: const Reach(11.4, _matTop + 3.4),
-    foot: const Reach(25, _matTop + Bones.ankle),
-    footFar: const Reach(28, _matTop + Bones.ankle),
+    hand: const Reach(11.6, _mat + 2.3),
+    handFar: const Reach(11.4, _mat + 3.4),
+    foot: const Reach(25, _mat + Bones.ankle),
+    footFar: const Reach(28, _mat + Bones.ankle),
   );
 }
 
@@ -445,7 +467,7 @@ final _gluteBridge = MotionClip(
   seconds: 3,
   stage: const Rect.fromLTRB(-46, -6, 46, 54),
   muscles: const {Muscle.glutes, Muscle.hamstrings},
-  behind: [_mat(-44, 42)],
+  behind: [_foldingMat],
   keys: _flow([
     Key(0, _bridge(-1), effort: .2, cue: 'Drive through your heels'),
     Key(.05, _bridge(-1), effort: .35),
@@ -457,89 +479,30 @@ final _gluteBridge = MotionClip(
   ]),
 );
 
-// ------------------------------------------------------------ From the bar
+// ---------------------------------------------------------------------------
+// Jumps
+// ---------------------------------------------------------------------------
 
-const _highBar = Offset(-10, 113.5);
-
-/// Hanging with straight arms and the legs lifted by [legs] degrees. The hips
-/// drift back to keep the weight under the hands.
-Pose _hangingRaise(double legs) {
-  final lift = legs / 90;
-  final lean = 5 + 8 * lift;
-  final socket = _highBar + _dir(-92 - 5 * lift) * 30.8;
-  return Pose(
-    hip: socket - _dir(90 - lean) * (Bones.torso - 3.4),
-    lean: lean,
-    nod: -lean + 8 * lift,
-    hand: Reach(_highBar.dx, _highBar.dy),
-    foot: Bend(legs, 4),
-    footFar: Bend(legs - 3, 5),
-    toe: 42 - legs,
-  );
-}
-
-final _legRaise = MotionClip(
-  id: 'leg_raise',
-  seconds: 3.2,
-  stage: const Rect.fromLTRB(-38, -5, 42, 124),
-  muscles: const {Muscle.abs},
-  behind: [_highBarRack],
-  front: [_highBarEnd],
-  keys: _flow([
-    Key(0, _hangingRaise(3), effort: .2, cue: 'Lift with your abs'),
-    Key(.05, _hangingRaise(3), effort: .4),
-    Key(.2, _hangingRaise(46), effort: 1),
-    Key(.36, _hangingRaise(90), effort: 1, cue: 'Lower without swinging'),
-    Key(.44, _hangingRaise(90), effort: 1),
-    Key(.66, _hangingRaise(48), effort: .8),
-    Key(.92, _hangingRaise(3), effort: .2),
-  ]),
-);
-
-void _highBarRack(Canvas canvas, PropContext p) {
-  final post = Props.stroke(p.style.steelDark, 2.6);
-  canvas.drawLine(const Offset(-33, 1.2), Offset(-33, _highBar.dy), post);
-  canvas.drawLine(const Offset(-37, 1.2), const Offset(-23, 1.2), post);
-  canvas.drawLine(Offset(-33, _highBar.dy), _highBar, post);
-  canvas.drawLine(
-    Offset(-33, _highBar.dy - 14),
-    Offset(-21, _highBar.dy),
-    Props.stroke(p.style.steelDark, 1.8),
-  );
-}
-
-void _highBarEnd(Canvas canvas, PropContext p) {
-  canvas.drawCircle(_highBar, 2.4, Props.fill(p.style.steelDark));
-  canvas.drawCircle(_highBar, 1.6, Props.fill(p.style.steel));
-}
-
-// ------------------------------------------------------------------- Jumps
+const _feetTogether = Reach(5, Bones.ankle);
+const _feetApart = Reach(19.5, Bones.ankle);
 
 final _jumpingJack = MotionClip(
   id: 'jumping_jack',
   seconds: 1,
   view: FigureView.front,
-  stage: const Rect.fromLTRB(-44, -5, 44, 110),
-  muscles: const {Muscle.shoulders, Muscle.calves},
+  stage: const Rect.fromLTRB(-44, -5, 44, 117),
+  muscles: const {Muscle.calves, Muscle.shoulders},
   keys: _flow(const [
     Key(
       0,
-      Pose(
-        hip: Offset(0, 50.3),
-        hand: Bend(8, 14),
-        foot: Reach(5, Bones.ankle),
-      ),
+      Pose(hip: Offset(0, 50.6), hand: Bend(8, 14), foot: _feetTogether),
       effort: .4,
       cue: 'Land softly',
     ),
     Key(
       .12,
-      Pose(
-        hip: Offset(0, 50.8),
-        hand: Bend(26, 14),
-        foot: Reach(5, Bones.ankle),
-      ),
-      effort: 1,
+      Pose(hip: Offset(0, 50.8), hand: Bend(26, 14), foot: _feetTogether),
+      effort: .9,
     ),
     Key(
       .27,
@@ -557,7 +520,7 @@ final _jumpingJack = MotionClip(
         hip: Offset(0, 47.8),
         shrug: 1.4,
         hand: Bend(158, 36),
-        foot: Reach(19.5, Bones.ankle),
+        foot: _feetApart,
       ),
       effort: .6,
     ),
@@ -567,7 +530,7 @@ final _jumpingJack = MotionClip(
         hip: Offset(0, 46.8),
         shrug: 1.6,
         hand: Bend(165, 42),
-        foot: Reach(19.5, Bones.ankle),
+        foot: _feetApart,
       ),
       effort: .6,
     ),
@@ -577,7 +540,7 @@ final _jumpingJack = MotionClip(
         hip: Offset(0, 47.8),
         shrug: 1.4,
         hand: Bend(154, 34),
-        foot: Reach(19.5, Bones.ankle),
+        foot: _feetApart,
       ),
       effort: 1,
     ),
@@ -593,173 +556,129 @@ final _jumpingJack = MotionClip(
     ),
     Key(
       .92,
-      Pose(
-        hip: Offset(0, 50.8),
-        hand: Bend(14, 12),
-        foot: Reach(5, Bones.ankle),
-      ),
+      Pose(hip: Offset(0, 50.8), hand: Bend(14, 12), foot: _feetTogether),
       effort: .4,
     ),
   ]),
 );
 
-/// Hands on the floor in front of bent knees: on the way down to a plank and
-/// on the way back up.
-Pose _squatThrust(double heel) => Pose(
-  hip: const Offset(-7.5, 19.8),
-  lean: 64,
-  nod: -24,
-  hand: _palm,
-  handFar: _palmFar,
-  foot: _tiptoe(0, heel),
-  footFar: _tiptoe(3.5, heel),
-  toe: heel,
-);
+/// The moment in the loop when the jumper is highest and the rope passes
+/// under the feet.
+const _ropeUnder = .71;
 
-const _palm = Reach(18.4, 2.5);
-const _palmFar = Reach(22, 2.5);
-
-/// The plank of a burpee, with feet given as points so they can jump.
-Pose _burpeePlank(double tilt) => _board(tilt).copyWith(
-  foot: Reach(_tipped.dx, _tipped.dy),
-  footFar: Reach(_tipped.dx, _tipped.dy + 1),
-);
-
-const _burpeeStand = Pose(
-  hip: Offset(0, 50.4),
-  lean: 1,
-  hand: Reach(3.5, 45.8),
-  handFar: Reach(8, 46.4),
-  foot: Reach(0, Bones.ankle),
-  footFar: Reach(3.5, Bones.ankle),
-);
-
-/// Hands planted, hips high and both feet in the air on the way to or from the
-/// plank.
-const _feetFlying = Pose(
-  hip: Offset(-5, 36),
-  lean: 97,
-  nod: -34,
-  hand: _palm,
-  handFar: _palmFar,
-  foot: Reach(-24, 17),
-  footFar: Reach(-20, 18),
-  toe: 64,
-);
-
-final _burpee = MotionClip(
-  id: 'burpee',
-  seconds: 3.2,
-  stage: const Rect.fromLTRB(-54, -5, 48, 121),
-  muscles: const {Muscle.quads, Muscle.chest, Muscle.shoulders},
-  keys: _flow([
-    const Key(0, _burpeeStand, effort: .2, cue: 'Hands down, jump back'),
+final _jumpRope = MotionClip(
+  id: 'jump_rope',
+  seconds: .52,
+  view: FigureView.front,
+  stage: const Rect.fromLTRB(-44, -5, 44, 117),
+  muscles: const {Muscle.calves, Muscle.forearms},
+  behind: [(canvas, p) => _rope(canvas, p, near: false)],
+  front: [(canvas, p) => _rope(canvas, p, near: true), _ropeHandles],
+  keys: _flow(const [
     Key(
-      .05,
+      0,
       Pose(
-        hip: const Offset(-7.5, 35),
-        lean: 42,
-        nod: -14,
-        hand: const Reach(14, 26),
-        handFar: const Reach(18, 27),
-        foot: _tiptoe(0, 8),
-        footFar: _tiptoe(3.5, 8),
-        toe: 8,
+        hip: Offset(0, 50.8),
+        hand: Bend(8, 42),
+        foot: Reach(4.6, Bones.ankle),
       ),
-      effort: .5,
+      effort: .6,
+      cue: 'Small hops, quick wrists',
     ),
-    Key(.1, _squatThrust(32), effort: .7),
-    const Key(.15, _feetFlying, effort: .6),
-    Key(.2, _burpeePlank(15.5), effort: .6),
-    Key(.27, _burpeePlank(8), effort: .8),
-    Key(.34, _burpeePlank(.3), effort: .9),
-    Key(.37, _burpeePlank(.3), effort: 1),
-    Key(.42, _burpeePlank(9), effort: 1),
-    Key(.47, _burpeePlank(18.5), effort: .8, cue: 'Feet in, then jump'),
-    Key(.5, _burpeePlank(18.5), effort: .6),
-    const Key(.555, _feetFlying, effort: .7),
-    Key(.61, _squatThrust(20), effort: .9),
     Key(
-      .7,
+      .2,
       Pose(
-        hip: const Offset(3.5, 55),
-        lean: 5,
-        nod: -6,
-        hand: const Reach(29, 95),
-        handFar: const Reach(31, 93),
-        foot: _tiptoe(0, 50),
-        footFar: _tiptoe(3.5, 50),
-        toe: 50,
+        hip: Offset(0, 50.55),
+        hand: Bend(10, 36),
+        foot: Reach(4.6, Bones.ankle),
       ),
       effort: 1,
     ),
-    const Key(
-      .76,
+    Key(
+      .42,
       Pose(
-        hip: Offset(3.5, 60),
-        lean: -2,
-        nod: -4,
-        hand: Reach(7, 114.4),
-        handFar: Reach(11, 113.6),
-        foot: Reach(.5, 14.2),
-        footFar: Reach(5, 15),
-        toe: 52,
+        hip: Offset(0, 51),
+        hand: Bend(9, 44),
+        foot: Reach(4.6, Bones.ankle + .2),
       ),
-      effort: .8,
-      cue: 'Land softly',
+      effort: 1,
     ),
     Key(
-      .82,
-      Pose(
-        hip: const Offset(2, 52.5),
-        lean: 5,
-        hand: const Reach(29, 84),
-        handFar: const Reach(31, 82),
-        foot: _tiptoe(0, 16),
-        footFar: _tiptoe(3.5, 16),
-        toe: 16,
-      ),
+      _ropeUnder,
+      Pose(hip: Offset(0, 55.4), hand: Bend(6, 50), foot: Reach(4.9, 8.8)),
       effort: .5,
     ),
-    const Key(
-      .88,
-      Pose(
-        hip: Offset(-6.5, 40),
-        lean: 25,
-        nod: -12,
-        hand: Reach(16, 42),
-        handFar: Reach(20, 43),
-        foot: Reach(0, Bones.ankle),
-        footFar: Reach(3.5, Bones.ankle),
-      ),
-      effort: .6,
-    ),
-    const Key(.98, _burpeeStand, effort: .2),
   ]),
 );
 
+/// The rope, circling the line between the hands: over the head, down in front,
+/// under the feet and up behind. Two fainter copies trail after it.
+///
+/// Draws only what is in front of the jumper if [near], or else behind.
+void _rope(Canvas canvas, PropContext p, {required bool near}) {
+  final left = p.body.handFar, right = p.body.hand;
+  final color = switch (p.style.plate) {
+    Plate.white || Plate.steel => p.style.steel, // no colour of their own
+    _ => p.style.band,
+  };
+  for (final (lag, alpha) in const [(.07, .22), (.035, .45), (0.0, 1.0)]) {
+    final turn = (p.phase - _ropeUnder - lag) * 2 * math.pi;
+    final depth = -math.sin(turn); // 1 towards us, -1 away
+    if ((depth >= 0) != near) continue;
+    // A curve through the hands that peaks or dips at this height.
+    final middle = 53.6 - 53 * math.cos(turn);
+    final pull = (middle * 4 - (left.dy + right.dy) / 2) / 3;
+    final wide = 46 + 6 * depth;
+    canvas.drawPath(
+      Path()
+        ..moveTo(left.dx, left.dy)
+        ..cubicTo(-wide, pull, wide, pull, right.dx, right.dy),
+      Props.stroke(color.withValues(alpha: alpha), 1.5 + .45 * depth),
+    );
+  }
+}
+
+void _ropeHandles(Canvas canvas, PropContext p) {
+  final grip = Props.stroke(p.style.steel, 1.7);
+  for (final hand in [p.body.handFar, p.body.hand]) {
+    final out = Offset(hand.dx.sign * 2.6, .6);
+    canvas.drawLine(hand - out, hand + out, grip);
+  }
+}
+
 const _boxTop = 20.0;
+
+// Where the feet stand before the jump and after it.
+const _start = Reach(-20, Bones.ankle);
+const _startFar = Reach(-16.5, Bones.ankle);
+const _landed = Reach(13, _boxTop + Bones.ankle);
+const _landedFar = Reach(16.5, _boxTop + Bones.ankle);
+
+const _beforeBox = Pose(
+  hip: Offset(-20.5, 50.4),
+  lean: 1,
+  hand: Bend(2, 12),
+  handFar: Bend(10, 14),
+  foot: _start,
+  footFar: _startFar,
+);
+
+const _onBox = Pose(
+  hip: Offset(12.3, _boxTop + 50.5),
+  hand: Bend(0, 12),
+  handFar: Bend(8, 14),
+  foot: _landed,
+  footFar: _landedFar,
+);
 
 final _boxJump = MotionClip(
   id: 'box_jump',
   seconds: 3.4,
-  stage: const Rect.fromLTRB(-43, -5, 48, 123),
+  stage: const Rect.fromLTRB(-43, -5, 48, 126),
   muscles: const {Muscle.quads, Muscle.glutes, Muscle.calves},
   behind: [_plyoBox],
   keys: _flow([
-    const Key(
-      0,
-      Pose(
-        hip: Offset(-20.5, 50.4),
-        lean: 1,
-        hand: Bend(2, 12),
-        handFar: Bend(10, 14),
-        foot: Reach(-20, Bones.ankle),
-        footFar: Reach(-16.5, Bones.ankle),
-      ),
-      effort: .2,
-      cue: 'Swing and explode',
-    ),
+    const Key(0, _beforeBox, effort: .2, cue: 'Swing and explode'),
     const Key(
       .14,
       Pose(
@@ -768,8 +687,8 @@ final _boxJump = MotionClip(
         nod: -24,
         hand: Bend(-58, 12),
         handFar: Bend(-50, 14),
-        foot: Reach(-20, Bones.ankle),
-        footFar: Reach(-16.5, Bones.ankle),
+        foot: _start,
+        footFar: _startFar,
       ),
       effort: .9,
     ),
@@ -781,8 +700,8 @@ final _boxJump = MotionClip(
         nod: -8,
         hand: const Bend(104, 24),
         handFar: const Bend(112, 24),
-        foot: _tiptoe(-20, 52),
-        footFar: _tiptoe(-16.5, 52),
+        foot: _tiptoe(_start, 52),
+        footFar: _tiptoe(_startFar, 52),
         toe: 52,
       ),
       effort: 1,
@@ -810,8 +729,8 @@ final _boxJump = MotionClip(
         nod: -12,
         hand: Bend(58, 66),
         handFar: Bend(66, 66),
-        foot: Reach(13, _boxTop + Bones.ankle),
-        footFar: Reach(16.5, _boxTop + Bones.ankle),
+        foot: _landed,
+        footFar: _landedFar,
       ),
       effort: .7,
     ),
@@ -823,36 +742,14 @@ final _boxJump = MotionClip(
         nod: -16,
         hand: Bend(44, 74),
         handFar: Bend(52, 74),
-        foot: Reach(13, _boxTop + Bones.ankle),
-        footFar: Reach(16.5, _boxTop + Bones.ankle),
+        foot: _landed,
+        footFar: _landedFar,
       ),
-      effort: 1,
+      effort: .95,
     ),
-    const Key(
-      .51,
-      Pose(
-        hip: Offset(12.3, _boxTop + 50.5),
-        lean: 0,
-        hand: Bend(0, 12),
-        handFar: Bend(8, 14),
-        foot: Reach(13, _boxTop + Bones.ankle),
-        footFar: Reach(16.5, _boxTop + Bones.ankle),
-      ),
-      effort: .4,
-      cue: 'Step back down',
-    ),
-    const Key(
-      .58,
-      Pose(
-        hip: Offset(12.3, _boxTop + 50.5),
-        lean: 0,
-        hand: Bend(0, 12),
-        handFar: Bend(8, 14),
-        foot: Reach(13, _boxTop + Bones.ankle),
-        footFar: Reach(16.5, _boxTop + Bones.ankle),
-      ),
-      effort: .2,
-    ),
+    const Key(.51, _onBox, effort: .4, cue: 'Step back down'),
+    const Key(.58, _onBox, effort: .2),
+    // One foot goes back to the floor while the other leg lowers the body.
     const Key(
       .66,
       Pose(
@@ -862,7 +759,7 @@ final _boxJump = MotionClip(
         hand: Bend(8, 20),
         handFar: Bend(18, 22),
         foot: Reach(-1, 28),
-        footFar: Reach(16.5, _boxTop + Bones.ankle),
+        footFar: _landedFar,
         toe: 22,
         toeFar: 0,
       ),
@@ -877,7 +774,7 @@ final _boxJump = MotionClip(
         hand: Bend(14, 24),
         handFar: Bend(24, 26),
         foot: Reach(-12, 19),
-        footFar: Reach(16.5, _boxTop + Bones.ankle),
+        footFar: _landedFar,
         toe: 30,
         toeFar: 0,
       ),
@@ -891,8 +788,8 @@ final _boxJump = MotionClip(
         nod: 8,
         hand: const Bend(14, 24),
         handFar: const Bend(24, 26),
-        foot: _tiptoe(-20, 30),
-        footFar: const Reach(16.5, _boxTop + Bones.ankle),
+        foot: _tiptoe(_start, 30),
+        footFar: _landedFar,
         toe: 30,
         toeFar: 0,
       ),
@@ -906,7 +803,7 @@ final _boxJump = MotionClip(
         nod: 2,
         hand: Bend(6, 18),
         handFar: Bend(14, 20),
-        foot: Reach(-20, Bones.ankle),
+        foot: _start,
         footFar: Reach(3, 28),
         toe: 0,
         toeFar: 18,
@@ -920,123 +817,183 @@ final _boxJump = MotionClip(
         lean: 5,
         hand: Bend(3, 14),
         handFar: Bend(10, 16),
-        foot: Reach(-20, Bones.ankle),
+        foot: _start,
         footFar: Reach(-10, 17),
         toe: 0,
         toeFar: 22,
       ),
       effort: .3,
     ),
-    const Key(
-      .94,
-      Pose(
-        hip: Offset(-20.5, 50.4),
-        lean: 1,
-        hand: Bend(2, 12),
-        handFar: Bend(10, 14),
-        foot: Reach(-20, Bones.ankle),
-        footFar: Reach(-16.5, Bones.ankle),
-      ),
-      effort: .2,
-    ),
+    const Key(.94, _beforeBox, effort: .2),
   ]),
 );
 
 void _plyoBox(Canvas canvas, PropContext p) {
-  Props.block(left: 3, right: 40, top: _boxTop)(canvas, p);
+  const left = 3.0, right = 40.0;
+  Props.block(left: left, right: right, top: _boxTop)(canvas, p);
   canvas.drawRRect(
-    Props.box(16, 8.4, 27, 11.6, 1.6),
+    Props.box(left, _boxTop - 2, right, _boxTop, 1),
+    Props.fill(p.style.band),
+  );
+  canvas.drawRRect(
+    Props.box(16, 7.8, 27, 11, 1.6),
     Props.fill(const Color(0x52000000)),
   );
 }
 
-final _mountainClimber = MotionClip(
-  id: 'mountain_climber',
-  seconds: .84,
-  stage: _floorWork,
-  stride: true,
-  muscles: const {Muscle.abs, Muscle.shoulders, Muscle.quads},
-  keys: _flow(stride: true, const [
+// Where the feet stand before and after a burpee.
+const _feetIn = Reach(0, Bones.ankle);
+const _feetInFar = Reach(3.5, Bones.ankle);
+
+const _burpeeStand = Pose(
+  hip: Offset(0, 50.4),
+  lean: 1,
+  hand: Reach(3.5, 45.8),
+  handFar: Reach(8, 46.4),
+  foot: _feetIn,
+  footFar: _feetInFar,
+);
+
+/// Folded up small with the hands planted, heels lifted by [heel] degrees.
+Pose _squatThrust(double heel) => Pose(
+  hip: const Offset(-7.5, 19.8),
+  lean: 64,
+  nod: -24,
+  hand: _palm,
+  handFar: _palmFar,
+  foot: _tiptoe(_feetIn, heel),
+  footFar: _tiptoe(_feetInFar, heel),
+  toe: heel,
+);
+
+/// Hands planted, hips high, both feet on their way to or from the plank.
+const _feetFlying = Pose(
+  hip: Offset(-5, 36),
+  lean: 97,
+  nod: -34,
+  hand: _palm,
+  handFar: _palmFar,
+  foot: Reach(-24, 17),
+  footFar: Reach(-20, 18),
+  toe: 64,
+);
+
+/// The same board as in a push-up, with the feet given as points so they can
+/// jump in and out of it.
+Pose _burpeePlank(double tilt) => _board(tilt).copyWith(
+  foot: Reach(_tipped.dx, _tipped.dy),
+  footFar: Reach(_tipped.dx, _tipped.dy + 1),
+);
+
+final _burpee = MotionClip(
+  id: 'burpee',
+  seconds: 3.2,
+  stage: const Rect.fromLTRB(-54, -5, 48, 121),
+  muscles: const {Muscle.quads, Muscle.chest, Muscle.shoulders},
+  keys: _flow([
+    const Key(0, _burpeeStand, effort: .2, cue: 'Hands down, jump back'),
     Key(
-      0,
+      .05,
       Pose(
-        hip: Offset(-2.5, 28.5),
-        lean: 79,
-        nod: -24,
-        hand: _palm,
-        handFar: _palmFar,
-        foot: Reach(-45.5, 10.2),
-        footFar: Reach(-3, 12.5),
-        toe: 74,
-        toeFar: 60,
+        hip: const Offset(-7.5, 35),
+        lean: 42,
+        nod: -14,
+        hand: const Reach(14, 26),
+        handFar: const Reach(18, 27),
+        foot: _tiptoe(_feetIn, 8),
+        footFar: _tiptoe(_feetInFar, 8),
+        toe: 8,
+      ),
+      effort: .5,
+    ),
+    Key(.1, _squatThrust(32), effort: .7),
+    const Key(.15, _feetFlying, effort: .6),
+    Key(.2, _burpeePlank(15.5), effort: .6),
+    Key(.27, _burpeePlank(8), effort: .8),
+    Key(.34, _burpeePlank(.3), effort: .9),
+    Key(.37, _burpeePlank(.3), effort: .95),
+    Key(.42, _burpeePlank(9), effort: .95),
+    Key(.47, _burpeePlank(18.5), effort: .8, cue: 'Feet in, then jump'),
+    Key(.5, _burpeePlank(18.5), effort: .6),
+    const Key(.555, _feetFlying, effort: .7),
+    Key(.61, _squatThrust(20), effort: .9),
+    Key(
+      .7,
+      Pose(
+        hip: const Offset(3.5, 55),
+        lean: 5,
+        nod: -6,
+        hand: const Reach(29, 95),
+        handFar: const Reach(31, 93),
+        foot: _tiptoe(_feetIn, 50),
+        footFar: _tiptoe(_feetInFar, 50),
+        toe: 50,
       ),
       effort: 1,
-      cue: 'Drive your knees in',
     ),
-    Key(
-      .2,
+    const Key(
+      .76,
       Pose(
-        hip: Offset(-2.5, 28.7),
-        lean: 79.5,
-        nod: -24,
-        hand: _palm,
-        handFar: _palmFar,
-        foot: Reach(-45.5, 10.2),
-        footFar: Reach(-3.5, 12.5),
-        toe: 74,
-        toeFar: 60,
+        hip: Offset(3.5, 60),
+        lean: -2,
+        nod: -4,
+        hand: Reach(7, 114.4),
+        handFar: Reach(11, 113.6),
+        foot: Reach(.5, 14.2),
+        footFar: Reach(5, 15),
+        toe: 52,
       ),
       effort: .8,
+      cue: 'Land softly',
     ),
     Key(
-      .5,
+      .82,
       Pose(
-        hip: Offset(-2.5, 33.5),
-        lean: 91,
-        nod: -34,
-        hand: _palm,
-        handFar: _palmFar,
-        foot: Reach(-22, 15.5),
-        footFar: Reach(-25, 12.8),
-        toe: 66,
-        toeFar: 72,
+        hip: const Offset(2, 52.5),
+        lean: 5,
+        hand: const Reach(29, 84),
+        handFar: const Reach(31, 82),
+        foot: _tiptoe(_feetIn, 16),
+        footFar: _tiptoe(_feetInFar, 16),
+        toe: 16,
+      ),
+      effort: .5,
+    ),
+    const Key(
+      .88,
+      Pose(
+        hip: Offset(-6.5, 40),
+        lean: 25,
+        nod: -12,
+        hand: Reach(16, 42),
+        handFar: Reach(20, 43),
+        foot: _feetIn,
+        footFar: _feetInFar,
       ),
       effort: .6,
     ),
-    Key(
-      .84,
-      Pose(
-        hip: Offset(-2.5, 28.3),
-        lean: 78.6,
-        nod: -24,
-        hand: _palm,
-        handFar: _palmFar,
-        foot: Reach(-2.5, 12.8),
-        footFar: Reach(-45.5, 10.2),
-        toe: 58,
-        toeFar: 74,
-      ),
-      effort: 1,
-    ),
+    const Key(.98, _burpeeStand, effort: .2),
   ]),
 );
 
-// ------------------------------------------------------------------- Strides
+// ---------------------------------------------------------------------------
+// Strides
+// ---------------------------------------------------------------------------
 
-/// How far the floor moves under the athlete with each lunge.
+/// How far the floor passes under the athlete with each lunge.
 const _lungeStep = 57.0;
 
-/// The ankle of the planted foot at moment [t] of a lunge step.
-Reach _lungeFoot(double t, double pitch) =>
-    _tiptoe(21.5 - _lungeStep * t, pitch);
+/// A planted foot at moment [t] of a lunge. It travels back with the floor.
+Reach _lungeFoot(double t, double heel) =>
+    _tiptoe(Reach(21.5 - _lungeStep * t, Bones.ankle), heel);
 
 final _walkingLunge = MotionClip(
   id: 'walking_lunge',
   seconds: 2.8,
-  stage: const Rect.fromLTRB(-43, -5, 49, 103),
+  stage: const Rect.fromLTRB(-43, -5, 49, 104),
   stride: true,
   muscles: const {Muscle.quads, Muscle.glutes},
-  behind: [_passingFloor(_lungeStep * 2, left: -43, right: 49)],
+  behind: [_passingLane],
   keys: _flow(stride: true, [
     Key(
       0,
@@ -1113,32 +1070,48 @@ final _walkingLunge = MotionClip(
       ),
       effort: .3,
     ),
+    // The foot is already on its way back with the floor when it lands.
     Key(
-      .77,
+      .74,
       Pose(
-        hip: const Offset(3.2, 38.6),
+        hip: const Offset(2.8, 41.2),
+        lean: 6,
+        nod: -3,
+        hand: const Bend(29, 77),
+        handFar: const Bend(-32, 73),
+        foot: _lungeFoot(.74, 32),
+        footFar: const Reach(34.2, 6.9),
+        toe: 32,
+        toeFar: -13,
+      ),
+      effort: .5,
+    ),
+    Key(
+      .79,
+      Pose(
+        hip: const Offset(3.2, 37.6),
         lean: 6,
         nod: -3,
         hand: const Bend(30, 78),
         handFar: const Bend(-33, 74),
-        foot: _lungeFoot(.77, 38),
-        footFar: const Reach(34.2, 4.8),
-        toe: 38,
+        foot: _lungeFoot(.79, 42),
+        footFar: _lungeFoot(-.21, -13),
+        toe: 42,
         toeFar: -13,
       ),
-      effort: .6,
+      effort: .65,
     ),
     Key(
-      .84,
+      .85,
       Pose(
-        hip: const Offset(2.4, 34.6),
+        hip: const Offset(2.3, 34),
         lean: 6,
         nod: -3,
         hand: const Bend(31, 78),
         handFar: const Bend(-34, 74),
-        foot: _lungeFoot(.84, 50),
-        footFar: _lungeFoot(-.16, 0),
-        toe: 50,
+        foot: _lungeFoot(.85, 52),
+        footFar: _lungeFoot(-.15, 0),
+        toe: 52,
         toeFar: 0,
       ),
       effort: .8,
@@ -1146,97 +1119,19 @@ final _walkingLunge = MotionClip(
   ]),
 );
 
-/// Lane marks that slide back by [travel] over one loop, so the camera seems to
-/// follow the athlete. They fade out towards the edges of the picture.
-PropPainter _passingFloor(
-  double travel, {
-  required double left,
-  required double right,
-  int marks = 4,
-}) => (canvas, p) {
-  final gap = travel / marks;
-  final shift = (p.phase * travel) % gap;
-  for (var x = left + gap - shift; x < right - 7; x += gap) {
-    final edge = math.min(x - left, right - 7 - x) / 14;
+/// Lane marks that pass with the floor, so the camera seems to follow the
+/// athlete. They fade out towards the edges of the picture.
+void _passingLane(Canvas canvas, PropContext p) {
+  const left = -43.0, right = 49.0, length = 7.0, gap = _lungeStep / 2;
+  final shift = p.phase * 2 * _lungeStep % gap;
+  for (var x = left + gap - shift; x < right - length; x += gap) {
+    final edge = math.min(x - left, right - length - x) / 14;
     canvas.drawRRect(
-      Props.box(x, -2.9, x + 7, -1.9, .5),
+      Props.box(x, -2.9, x + length, -1.9, .5),
       Props.fill(
-        p.style.steelDark.withValues(alpha: .7 * edge.clamp(0.0, 1.0)),
+        p.style.steelDark.withValues(alpha: .7 * clampDouble(edge, 0, 1)),
       ),
     );
-  }
-};
-
-/// Jump rope: two small hops a second, turned from the wrists.
-final _jumpRope = MotionClip(
-  id: 'jump_rope',
-  seconds: .52,
-  view: FigureView.front,
-  stage: const Rect.fromLTRB(-44, -5, 44, 110),
-  muscles: const {Muscle.calves, Muscle.forearms},
-  behind: [(canvas, p) => _rope(canvas, p, behind: true)],
-  front: [(canvas, p) => _rope(canvas, p, behind: false)],
-  keys: _flow(const [
-    Key(
-      0,
-      Pose(
-        hip: Offset(0, 50.8),
-        hand: Bend(8, 42),
-        foot: Reach(4.6, Bones.ankle),
-      ),
-      effort: .6,
-      cue: 'Small hops, quick wrists',
-    ),
-    Key(
-      .2,
-      Pose(
-        hip: Offset(0, 50.55),
-        hand: Bend(10, 36),
-        foot: Reach(4.6, Bones.ankle),
-      ),
-      effort: 1,
-    ),
-    Key(
-      .42,
-      Pose(
-        hip: Offset(0, 51),
-        hand: Bend(9, 44),
-        foot: Reach(4.6, Bones.ankle + .2),
-      ),
-      effort: 1,
-    ),
-    Key(
-      .71,
-      Pose(hip: Offset(0, 55.4), hand: Bend(6, 50), foot: Reach(4.9, 8.8)),
-      effort: .5,
-    ),
-  ]),
-);
-
-/// The rope, seen from the front. It circles the line between the hands: over
-/// the head, down in front, under the feet at the top of the hop and up behind.
-/// Two fainter copies trail after it.
-void _rope(Canvas canvas, PropContext p, {required bool behind}) {
-  final hands = [p.body.handFar, p.body.hand];
-  for (final (lag, alpha) in const [(.07, .22), (.035, .45), (0.0, 1.0)]) {
-    final turn = (p.phase - .71 - lag) * 2 * math.pi;
-    final depth = -math.sin(turn); // 1 towards us, -1 away
-    if ((depth < 0) != behind) continue;
-    final apex = 53.6 - 53 * math.cos(turn);
-    final grip = (hands[0].dy + hands[1].dy) / 2;
-    final pull = (apex - grip / 4) * 4 / 3;
-    final wide = 46 + 6 * depth;
-    canvas.drawPath(
-      Path()
-        ..moveTo(hands[0].dx, hands[0].dy)
-        ..cubicTo(-wide, pull, wide, pull, hands[1].dx, hands[1].dy),
-      Props.stroke(p.style.band.withValues(alpha: alpha), 1.5 + .45 * depth),
-    );
-  }
-  if (behind) return;
-  for (final hand in hands) {
-    final out = Offset(hand.dx.sign * 2.6, .6);
-    canvas.drawLine(hand - out, hand + out, Props.stroke(p.style.steel, 1.7));
   }
 }
 
@@ -1282,10 +1177,10 @@ class _Gait {
       Offset(reach - stride * t, floor) + _overFoot(leg(t)[2]);
 
   Offset _swung(double t) {
-    final angles = leg(t);
+    final [thigh, knee, _] = leg(t);
     return _hip(t) +
-        _dir(angles[0] - 90) * Bones.thigh +
-        _dir(angles[0] - angles[1] - 90) * Bones.shin;
+        _dir(thigh - 90) * Bones.thigh +
+        _dir(thigh - knee - 90) * Bones.shin;
   }
 
   Reach _ankle(double t) {
@@ -1296,9 +1191,9 @@ class _Gait {
     return Reach(at.dx, at.dy);
   }
 
-  Limb _arm(double t) {
-    final angles = arm(t);
-    return Bend(angles[0], angles[1]);
+  Bend _swingArm(double t) {
+    final [upper, elbow] = arm(t);
+    return Bend(upper, elbow);
   }
 
   /// The keys of one step, for a clip with [MotionClip.stride].
@@ -1318,8 +1213,8 @@ class _Gait {
         hip: _hip(near),
         lean: lean,
         nod: -lean * .8,
-        hand: _arm(near),
-        handFar: _arm(far),
+        hand: _swingArm(near),
+        handFar: _swingArm(far),
         foot: _ankle(near),
         footFar: _ankle(far),
         toe: leg(near)[2],
@@ -1332,34 +1227,39 @@ class _Gait {
   }
 }
 
+/// How far the ground passes in one loop of the `run` and `walk` clips, in rig
+/// units. Move the figure on by this much per loop and its feet don't slide.
+const runStride = 116.0;
+const walkStride = 82.0;
+
 /// Height of the treadmill's belt.
-const _deck = 6.0;
+const _belt = 6.0;
 
 final _running = _Gait(
-  stride: 116,
+  stride: runStride,
   contact: .36,
   reach: 12,
-  floor: _deck,
+  floor: _belt,
   leg: const _Loop([
     (0, [23.5, 18, -6]), // contact, on a soft knee
     (.05, [24.3, 32, 0]),
     (.12, [18.5, 43, 0]), // down: the knee takes the landing
     (.19, [8, 43, 3]),
-    (.25, [-2, 38, 16]), // passing, heel comes up
+    (.25, [-2, 38, 16]), // passing, the heel comes up
     (.31, [-11, 31, 40]),
     (.36, [-20.5, 20, 58]), // toe-off
-    (.42, [-22.5, 34, 77]),
+    (.42, [-22.5, 34, 77]), // up: both feet in the air
     (.48, [-16, 58, 92]),
-    (.55, [-2, 83, 99]), // heel folds up behind
+    (.55, [-2, 83, 99]), // the heel folds up behind
     (.63, [15, 98, 92]),
     (.71, [30, 92, 66]),
-    (.79, [39, 70, 30]), // knee drives through
+    (.79, [39, 70, 30]), // the knee drives through
     (.85, [39.5, 48, 8]),
     (.91, [35, 28, -7]), // reaching
     (.96, [28.5, 18, -10]), // already pulling back
   ]),
   arm: const _Loop([
-    (0, [-54, 80]),
+    (0, [-54, 78]),
     (.25, [-20, 80]),
     (.5, [20, 108]),
     (.75, [-16, 90]),
@@ -1382,45 +1282,49 @@ final _run = MotionClip(
   seconds: .72,
   stage: const Rect.fromLTRB(-50, -5, 48, 110),
   stride: true,
-  muscles: const {Muscle.quads, Muscle.glutes, Muscle.calves},
+  muscles: const {Muscle.quads, Muscle.calves, Muscle.glutes},
   behind: [_treadmill],
   keys: _running.keys(cue: 'Quick, light steps'),
 );
 
 void _treadmill(Canvas canvas, PropContext p) {
   final style = p.style;
-  final frame = Props.stroke(style.steelDark, 2.8);
-  canvas.drawLine(const Offset(41, 6), const Offset(36, 62), frame);
+  // Mast, handle and a console that faces the runner.
   canvas.drawLine(
-    const Offset(37, 52),
-    const Offset(25, 52),
+    const Offset(41, 6),
+    const Offset(36, 61),
+    Props.stroke(style.steelDark, 2.8),
+  );
+  canvas.drawLine(
+    const Offset(37, 51),
+    const Offset(25, 51),
     Props.stroke(style.steelDark, 2.2),
   );
   canvas.save();
-  canvas.translate(35, 65);
+  canvas.translate(35, 64);
   canvas.rotate(.5);
   canvas.drawRRect(Props.box(-3, -6, 3, 6, 1.6), Props.fill(style.steelDark));
   canvas.drawRRect(Props.box(-3.4, -4, -1.6, 4, .8), Props.fill(style.band));
   canvas.restore();
 
-  canvas.drawRRect(Props.box(-46, 1.4, 44, 5.8, 2), Props.fill(style.pad));
-  canvas.drawRRect(Props.box(33, 1.4, 46, 10, 3), Props.fill(style.pad));
+  // Deck, motor and the belt with its passing marks.
+  final body = Props.fill(style.pad);
+  canvas.drawRRect(Props.box(-46, 1, 44, _belt - 1.2, 1.8), body);
+  canvas.drawRRect(Props.box(33, 1, 46, _belt + 3, 3), body);
+  final belt = Props.box(-46, _belt - 1.8, 34, _belt, .9);
+  canvas.drawRRect(belt, Props.fill(style.steelDark));
   canvas.save();
-  canvas.clipRRect(Props.box(-46, _deck - 1.8, 34, _deck, .9));
-  canvas.drawColor(style.steelDark, BlendMode.src);
-  const gap = 116 / 5;
-  final shift = (p.phase * 116) % gap;
-  for (var x = -46.0 - shift; x < 34; x += gap) {
-    canvas.drawRect(
-      Rect.fromLTRB(x, _deck - 1.8, x + 8, _deck),
-      Props.fill(style.steel),
-    );
+  canvas.clipRRect(belt);
+  const gap = runStride / 5;
+  final mark = Props.fill(style.steel);
+  for (var x = -46 - p.phase * runStride % gap; x < 34; x += gap) {
+    canvas.drawRect(Rect.fromLTRB(x, _belt - 1.8, x + 8, _belt), mark);
   }
   canvas.restore();
 }
 
 final _walking = _Gait(
-  stride: 82,
+  stride: walkStride,
   contact: .6,
   reach: 17.2,
   leg: const _Loop([
@@ -1466,3 +1370,180 @@ final _walk = MotionClip(
   muscles: const {Muscle.calves, Muscle.glutes},
   keys: _walking.keys(cue: 'Tall and relaxed'),
 );
+
+// ---------------------------------------------------------------------------
+// In-betweens
+// ---------------------------------------------------------------------------
+
+/// From the hips to where the arms attach, on a straight back.
+const _hipToArm = Bones.torso - 3.4;
+
+/// Unit vector at [degrees] above straight ahead.
+Offset _dir(double degrees) => Offset.fromDirection(degrees * math.pi / 180);
+
+/// Draws the in-betweens of a few hand-made poses, so the body flows through
+/// them instead of stopping at each one. See [_Loop].
+List<Key> _flow(List<Key> keys, {bool stride = false}) {
+  // At most two frames apart, even in the longest clip.
+  const perLoop = 120;
+  // The keys of a stride are half a loop. Their mirror image is the rest.
+  final share = stride ? .5 : 1.0;
+  final loop = _Loop([
+    for (final k in keys) (k.at * share, _numbers(k.pose, k.effort)),
+    if (stride)
+      for (final k in keys)
+        (k.at * share + .5, _numbers(k.pose.swapped, k.effort)),
+  ]);
+  final flowing = <Key>[];
+  for (final (i, key) in keys.indexed) {
+    final span = (i + 1 < keys.length ? keys[i + 1].at : 1) - key.at;
+    final count = (span * share * perLoop).ceil();
+    for (var n = 0; n < count; n++) {
+      final at = key.at + span * n / count;
+      final cue = n == 0 ? key.cue : null;
+      flowing.add(_keyFrom(loop(at * share), at, like: key.pose, cue: cue));
+    }
+  }
+  return flowing;
+}
+
+/// A pose as numbers that can be blended one by one.
+List<double> _numbers(Pose p, double effort) => [
+  p.hip.dx,
+  p.hip.dy,
+  p.lean,
+  p.curl,
+  p.nod,
+  p.shrug,
+  ..._limbNumbers(p.hand),
+  ..._limbNumbers(p.handFar ?? p.hand),
+  ..._footNumbers(p.foot, p.toe),
+  ..._footNumbers(p.footFar ?? p.foot, p.toeFar ?? p.toe),
+  effort,
+];
+
+/// The way back from [_numbers], with the kind of limbs that [like] has.
+Key _keyFrom(List<double> v, double at, {required Pose like, String? cue}) {
+  final Pose(:hand, :handFar, :foot, :footFar) = like;
+  return Key(
+    at,
+    Pose(
+      hip: Offset(v[0], v[1]),
+      lean: v[2],
+      curl: v[3],
+      nod: v[4],
+      shrug: v[5],
+      hand: _limb(hand, v[6], v[7]),
+      handFar: handFar == null ? null : _limb(handFar, v[8], v[9]),
+      foot: _foot(foot, v[10], v[11], v[12]),
+      toe: v[12],
+      footFar: footFar == null ? null : _foot(footFar, v[13], v[14], v[15]),
+      toeFar: v[15],
+    ),
+    ease: Curves.linear,
+    effort: v[16],
+    cue: cue,
+  );
+}
+
+List<double> _limbNumbers(Limb limb) => switch (limb) {
+  Reach(:final x, :final y) => [x, y],
+  Bend(:final root, :final joint) => [root, joint],
+};
+
+Limb _limb(Limb like, double a, double b) => switch (like) {
+  Reach(:final flip) => Reach(a, b, flip: flip),
+  Bend() => Bend(a, b),
+};
+
+/// A foot in the terms it is planted in: the spot it stands on, its height and
+/// its pitch. In-betweens of these can't slip or sink into the floor.
+List<double> _footNumbers(Limb foot, double pitch) {
+  final ankle = _overFoot(pitch);
+  return switch (foot) {
+    Reach(:final x, :final y) => [x - ankle.dx, y - ankle.dy, pitch],
+    Bend(:final root, :final joint) => [root, joint, pitch],
+  };
+}
+
+Limb _foot(Limb like, double a, double b, double pitch) {
+  final ankle = _overFoot(pitch);
+  return switch (like) {
+    Reach() => Reach(a + ankle.dx, b + ankle.dy),
+    Bend() => Bend(a, b),
+  };
+}
+
+/// The [flat] foot with its heel lifted by [pitch] degrees, or its toes if that
+/// is negative. What touches the floor stays where it is.
+Reach _tiptoe(Reach flat, double pitch) {
+  final ankle = _overFoot(pitch);
+  return Reach(flat.x + ankle.dx, flat.y - Bones.ankle + ankle.dy);
+}
+
+/// Where the ankle is over a foot that rolls on its toe cap or its heel. Zero
+/// is the spot on the floor right under the ankle of the flat foot.
+Offset _overFoot(double pitch) {
+  const round = 1.2; // radius of toe cap and heel
+  final pivot = Offset(pitch < 0 ? -2.7 : 8.6, round - Bones.ankle);
+  final turn = _dir(-pitch);
+  return Offset(
+    pivot.dx - pivot.dx * turn.dx + pivot.dy * turn.dy,
+    round - pivot.dx * turn.dy - pivot.dy * turn.dx,
+  );
+}
+
+/// A smooth closed curve through rows of numbers.
+///
+/// It passes each row at speed, never overshoots, turns softly where a number
+/// changes direction and rests where two rows in a line are equal. So planted
+/// hands and feet stay put while everything else keeps flowing.
+class _Loop {
+  const _Loop(this.rows);
+
+  /// Moments from 0 to 1, in order, and the numbers at that moment.
+  final List<(double, List<double>)> rows;
+
+  List<double> call(double t) {
+    final phase = t - t.floorToDouble();
+    var i = rows.length - 1;
+    while (i > 0 && rows[i].$1 > phase) {
+      i--;
+    }
+    final span = _span(i);
+    final u = (phase - rows[i].$1) / span;
+    final a = _row(i), b = _row(i + 1);
+    return [
+      for (var c = 0; c < a.length; c++)
+        _hermite(a[c], b[c], _speed(i, c) * span, _speed(i + 1, c) * span, u),
+    ];
+  }
+
+  List<double> _row(int i) => rows[i % rows.length].$2;
+
+  double _span(int i) {
+    final row = i % rows.length, next = (row + 1) % rows.length;
+    return rows[next].$1 - rows[row].$1 + (next == 0 ? 1 : 0);
+  }
+
+  double _slope(int i, int c) => (_row(i + 1)[c] - _row(i)[c]) / _span(i);
+
+  /// Speed of number [c] through row [i]: a mean of the slopes on both sides,
+  /// held back so the curve stays between the rows.
+  double _speed(int i, int c) {
+    final into = _slope(i - 1, c), out = _slope(i, c);
+    if (into * out <= 0) return 0;
+    final before = _span(i - 1), after = _span(i);
+    final mean = (into * after + out * before) / (before + after);
+    final limit = 3.0 * math.min(into.abs(), out.abs());
+    return clampDouble(mean, -limit, limit);
+  }
+
+  static double _hermite(double a, double b, double va, double vb, double u) {
+    final u2 = u * u, u3 = u2 * u;
+    return a * (2 * u3 - 3 * u2 + 1) +
+        b * (3 * u2 - 2 * u3) +
+        va * (u3 - 2 * u2 + u) +
+        vb * (u3 - u2);
+  }
+}

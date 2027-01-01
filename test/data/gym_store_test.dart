@@ -1,9 +1,10 @@
 import 'dart:convert';
 
-import 'package:clock/clock.dart';
+import 'package:clock/clock.dart' show Clock, withClock;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knurl/core/figure/clips.dart';
+import 'package:knurl/core/format.dart';
 import 'package:knurl/data/boot.dart';
 import 'package:knurl/data/data.dart';
 import 'package:knurl/data/gym_state.dart';
@@ -62,7 +63,7 @@ void main() {
       for (final e in exerciseLibrary) {
         expect(motionClips, contains(e.motion), reason: e.id);
       }
-    }, skip: 'enabled once all clips are in');
+    });
 
     test(
       'programmes and classes only use things that exist',
@@ -295,6 +296,25 @@ void main() {
         expect(c.read(gymProvider).isInside('m_leo'), isTrue);
       }),
     );
+
+    test(
+      'a free visit is for its day, and once',
+      () => club(Persona.guest, (c, store) async {
+        expect(() => store.checkIn(Persona.guest), throwsRule('Book'));
+        final tomorrow = evening.add(const Duration(days: 1));
+        store.requestVisit(tomorrow);
+        expect(() => store.checkIn(Persona.guest), throwsRule('11 Mar'));
+        await withClock(Clock.fixed(tomorrow), () async {
+          store
+            ..checkIn(Persona.guest)
+            ..checkOut(Persona.guest);
+          expect(
+            () => store.checkIn(Persona.guest),
+            throwsRule('had your free visit'),
+          );
+        });
+      }),
+    );
   });
 
   group('classes', () {
@@ -326,6 +346,93 @@ void main() {
         expect(
           c.read(gymProvider).noticesFor(waiting).first.title,
           startsWith('You are in'),
+        );
+      }),
+    );
+
+    test(
+      'a new user who waited gets their trial planned',
+      () => club(Persona.member, (c, store) async {
+        final g = c.read(gymProvider);
+        final s = g
+            .bookingsOf(Persona.member)
+            .firstWhere((s) => s.isOpenAt(evening));
+        // Nobody else waits, and every spot is taken.
+        store.set(
+          g.copyWith(
+            sessions: [
+              for (final x in g.sessions)
+                x.id == s.id
+                    ? x.copyWith(
+                        waitlist: [],
+                        booked: [
+                          Persona.member,
+                          for (final p in g.members.take(x.capacity + 1))
+                            if (p.id != Persona.member) p.id,
+                        ].take(x.capacity).toList(),
+                      )
+                    : x,
+            ],
+          ),
+        );
+        c.read(sessionProvider.notifier).enter(Persona.guest);
+        expect(store.bookClass(s.id), BookingResult.waitlisted);
+        c.read(sessionProvider.notifier).enter(Persona.member);
+        store.cancelBooking(s.id);
+        final lead = c.read(gymProvider).leadOf(Persona.guest)!;
+        expect(lead.stage, LeadStage.trial);
+        expect(lead.sessionId, s.id);
+        expect(lead.trialAt, s.start);
+      }),
+    );
+
+    test(
+      'nobody can be in two places at once',
+      () => club(Persona.reception, (c, store) async {
+        final g = c.read(gymProvider);
+        const who = 'm_priya';
+        ClassSession? klass;
+        DateTime? clash;
+        for (final s in g.sessions) {
+          if (!s.isOpenAt(evening) || s.isFull || s.booked.contains(who)) {
+            continue;
+          }
+          clash = g
+              .freeTimes(Persona.trainer, s.start)
+              .where(
+                (f) =>
+                    f.isBefore(s.end) &&
+                    s.start.isBefore(f.add(const Duration(hours: 1))),
+              )
+              .firstOrNull;
+          if (clash == null) continue;
+          try {
+            store.bookClass(s.id, memberId: who);
+          } on GymRule {
+            continue;
+          }
+          klass = s;
+          break;
+        }
+        expect(klass, isNotNull, reason: 'a class while the coach is free');
+        expect(
+          () => store.planAppointment(
+            staffId: Persona.trainer,
+            memberId: who,
+            start: clash!,
+          ),
+          throwsRule('at the same time'),
+        );
+        store
+          ..cancelBooking(klass!.id, memberId: who)
+          ..planAppointment(
+            staffId: Persona.trainer,
+            memberId: who,
+            start: clash!,
+          );
+        expect(
+          () => store.bookClass(klass!.id, memberId: who),
+          throwsRule('at the same time'),
         );
       }),
     );
@@ -425,6 +532,48 @@ void main() {
   );
 
   test(
+    'a consult that is cancelled in time costs nothing',
+    () => club(Persona.member, (c, store) async {
+      List<Invoice> open() => [
+        for (final i in c.read(gymProvider).invoices)
+          if (i.memberId == Persona.member && i.isOpen) i,
+      ];
+      final before = open().length;
+      final credits = c.read(gymProvider).profileOf(Persona.member).ptCredits;
+      final day = evening.add(const Duration(days: 1));
+      final a = store.planAppointment(
+        staffId: Persona.nutritionist,
+        kind: AppointmentKind.nutrition,
+        start: c.read(gymProvider).freeTimes(Persona.nutritionist, day).first,
+      );
+      c.read(sessionProvider.notifier).enter(Persona.nutritionist);
+      store.answerAppointment(a.id, accept: true);
+      expect(open(), hasLength(before + 1));
+      c.read(sessionProvider.notifier).enter(Persona.member);
+      store.cancelAppointment(a.id);
+      expect(open(), hasLength(before));
+      expect(c.read(gymProvider).profileOf(Persona.member).ptCredits, credits);
+    }),
+  );
+
+  test(
+    'a notice that was cleared can come back',
+    () => club(Persona.member, (c, store) async {
+      final all = c.read(gymProvider).noticesFor(Persona.member);
+      store.clearNotice(all[1].id);
+      expect(
+        c.read(gymProvider).noticesFor(Persona.member),
+        hasLength(all.length - 1),
+      );
+      store.restoreNotice(all[1]);
+      expect(
+        [for (final n in c.read(gymProvider).noticesFor(Persona.member)) n.id],
+        [for (final n in all) n.id],
+      );
+    }),
+  );
+
+  test(
     'a repair goes from report to fixed',
     () => club(Persona.member, (c, store) async {
       final t = store.reportIssue(
@@ -472,6 +621,59 @@ void main() {
       expect(c.read(gymProvider).product('belt')!.stock, before);
     }),
   );
+
+  group('renewing', () {
+    test(
+      'keeps what is paid, also after cancelling',
+      () => club(Persona.member, (c, store) async {
+        final end = c.read(gymProvider).memberships[Persona.member]!.end;
+        store
+          ..cancelPlan()
+          ..buyPlan('halfyear', PayMethod.upi);
+        final m = c.read(gymProvider).memberships[Persona.member]!;
+        final plan = c.read(gymProvider).planById('halfyear')!;
+        expect(m.cancelled, isFalse);
+        expect(dayOf(m.end), dayOf(addMonths(end, plan.months)));
+      }),
+    );
+
+    test(
+      'gives paused days back first',
+      () => club(Persona.member, (c, store) async {
+        final end = c.read(gymProvider).memberships[Persona.member]!.end;
+        store.pausePlan(7);
+        await withClock(
+          Clock.fixed(evening.add(const Duration(days: 4))),
+          () async {
+            store.buyPlan('halfyear', PayMethod.upi);
+            final m = c.read(gymProvider).memberships[Persona.member]!;
+            final plan = c.read(gymProvider).planById('halfyear')!;
+            final back = DateTime(end.year, end.month, end.day + 4);
+            expect(m.stateAt(now()).canEnter, isTrue);
+            expect(dayOf(m.end), addMonths(back, plan.months));
+          },
+        );
+      }),
+    );
+
+    test('a month later never spills over', () {
+      expect(addMonths(DateTime(2027, 1, 31), 1), DateTime(2027, 2, 28));
+      expect(addMonths(DateTime(2027, 11, 30), 3), DateTime(2028, 2, 29));
+      expect(addMonths(DateTime(2027, 12, 15), 1), DateTime(2028, 1, 15));
+    });
+
+    test('a paused plan stays paused after its old end date', () {
+      final m = Membership(
+        memberId: 'x',
+        planId: 'monthly',
+        start: DateTime(2027, 2, 12),
+        end: DateTime(2027, 3, 12, 23, 59),
+      ).freeze(evening, evening.add(const Duration(days: 7)));
+      final late = evening.add(const Duration(days: 5));
+      expect(m.stateAt(late), MembershipState.frozen);
+      expect(m.thaw(late).stateAt(late), MembershipState.endingSoon);
+    });
+  });
 
   test(
     'pausing gives the days back',

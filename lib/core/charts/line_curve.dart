@@ -84,6 +84,19 @@ class LineCurve {
   late final LineSamples samples = LineSamples._of(this);
 }
 
+/// The heights along a smooth line through [values], evenly spaced and close
+/// together. Every value is one of them.
+///
+/// Charts move these instead of the values themselves. That way a line can bend
+/// into one with more or fewer points without a jump.
+List<double> trace(List<double> values, {int atLeast = 96}) {
+  if (values.length < 2) return values;
+  final curve = LineCurve(left: 0, step: 1, heights: values);
+  final pieces = values.length - 1;
+  final each = (atLeast / pieces).ceil();
+  return [for (var i = 0; i <= pieces * each; i++) curve.at(i / each).dy];
+}
+
 /// Points along a [LineCurve] every couple of pixels.
 class LineSamples {
   LineSamples._(this.x, this.y, this.along);

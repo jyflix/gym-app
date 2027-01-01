@@ -202,7 +202,8 @@ double staggerFor(int count, {double total = .42, double most = .05}) =>
 /// Holds a chart's entrance back until it is on screen, so nobody scrolls down
 /// to a chart that has already played.
 mixin ChartEntrance<T extends StatefulWidget> on State<T> {
-  ScrollPosition? _scroll;
+  ScrollableState? _page;
+  bool _watching = false;
   bool _entered = false;
 
   /// Whether [enter] has run.
@@ -215,36 +216,32 @@ mixin ChartEntrance<T extends StatefulWidget> on State<T> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_entered) return;
-    _scroll?.removeListener(_look);
-    _scroll = Scrollable.maybeOf(context, axis: Axis.vertical)?.position;
-    if (_scroll == null || Motion.reduced(context)) return _enter();
-    _scroll!.addListener(_look);
-    WidgetsBinding.instance.addPostFrameCallback((_) => _look());
+    _page = Scrollable.maybeOf(context, axis: Axis.vertical);
+    if (_page == null || Motion.reduced(context)) {
+      _enter();
+    } else if (!_watching) {
+      _watching = true;
+      _watch();
+    }
   }
 
-  void _look() {
-    if (_entered || !mounted) return;
+  /// Looks again after every frame that is drawn anyway. That catches scrolling
+  /// as well as anything above the chart that changes size.
+  void _watch() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted || _entered) return;
+    _onScreen ? _enter() : _watch();
+  });
+
+  bool get _onScreen {
     final box = context.findRenderObject();
-    final viewport = Scrollable.maybeOf(
-      context,
-      axis: Axis.vertical,
-    )?.context.findRenderObject();
-    if (box is! RenderBox || viewport is! RenderBox || !box.hasSize) return;
-    final top = box.localToGlobal(Offset.zero, ancestor: viewport).dy;
-    if (top < viewport.size.height - math.min(box.size.height * .35, 80)) {
-      _enter();
-    }
+    final page = _page?.context.findRenderObject();
+    if (box is! RenderBox || page is! RenderBox || !box.hasSize) return false;
+    final top = box.localToGlobal(Offset.zero, ancestor: page).dy;
+    return top < page.size.height - math.min(box.size.height * .35, 80);
   }
 
   void _enter() {
     _entered = true;
-    _scroll?.removeListener(_look);
     enter(still: Motion.reduced(context));
-  }
-
-  @override
-  void dispose() {
-    _scroll?.removeListener(_look);
-    super.dispose();
   }
 }

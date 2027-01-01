@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -7,10 +6,12 @@ import 'package:flutter/widgets.dart';
 import '../motion/springs.dart';
 import 'chalk_stroke.dart';
 import 'chart_axes.dart';
+import 'chart_data.dart';
 import 'chart_empty.dart';
 import 'chart_ink.dart';
 import 'chart_motion.dart';
 import 'chart_reading.dart';
+import 'chart_scale.dart';
 import 'chart_words.dart';
 import 'line_curve.dart';
 import 'plate_bead.dart';
@@ -20,7 +21,7 @@ import 'plate_bead.dart';
 /// A small plate rolls in from the left and leaves the line behind it. Touch
 /// the chart and the plate rolls to your finger. On the dark floor the line is
 /// chalk.
-class LineChart extends StatefulWidget {
+class LineChart extends StatelessWidget {
   const LineChart({
     super.key,
     required this.values,
@@ -66,29 +67,60 @@ class LineChart extends StatefulWidget {
   /// What the chart is about, for screen readers.
   final String semanticLabel;
 
+  String _name(int i) =>
+      nameOf?.call(i) ?? (i < labels.length ? labels[i] : '');
+
+  ({String text, double value})? get _goal => switch (drawableOrNull(goal)) {
+    null => null,
+    final value => (
+      text: goalText(goalLabel, (format ?? chartNumber)(value)),
+      value: value,
+    ),
+  };
+
   @override
-  State<LineChart> createState() => _LineChartState();
+  Widget build(BuildContext context) => values.isEmpty
+      ? EmptyChart(
+          height: height,
+          semanticLabel: semanticLabel,
+          text: emptyText,
+          onFloor: onFloor,
+        )
+      : _Line(this);
 }
 
-class _LineChartState extends State<LineChart>
+/// A [LineChart] with something to show.
+class _Line extends StatefulWidget {
+  const _Line(this.chart);
+
+  final LineChart chart;
+
+  @override
+  State<_Line> createState() => _LineState();
+}
+
+class _LineState extends State<_Line>
     with TickerProviderStateMixin, ChartEntrance {
-  /// Height of every point, and then of the goal, as shares of the plot.
+  /// The height of the line all along the way, and then of the goal, as shares
+  /// of the plot.
   late final _heights = SpringSet(this);
 
   /// How much of the line is drawn.
   late final _pen = AnimationController.unbounded(vsync: this, value: 0)
     ..addListener(_arrive);
+
+  /// Whether the plate has reached the end of the line.
   bool _home = false;
 
-  /// The plate: 0 is not there, 1 is at rest, 2 is big and rolling.
+  /// Size of the plate: 0 is not there, 1 is at rest, 2 is big and rolling.
   late final _plate = AnimationController.unbounded(vsync: this, value: 0);
 
   /// The point the plate is at. Goes through fractions as it rolls.
   late final _roll = AnimationController.unbounded(vsync: this, value: 0);
-  ChalkCrumbs? _crumbs;
   late final _readout = Readout(this);
   late final _axes = ChartAxes(this);
   final _trace = _LineTrace();
+  ChalkCrumbs? _crumbs;
 
   late ChartInk _ink;
   late List<double> _values;
@@ -98,12 +130,9 @@ class _LineChartState extends State<LineChart>
   /// What the bubble says. Stays while the bubble fades.
   int _said = 0;
 
+  LineChart get _chart => widget.chart;
+  ChartFormat get _format => _chart.format ?? chartNumber;
   int get _last => _values.length - 1;
-  ChartFormat get _format => widget.format ?? chartNumber;
-
-  String _nameOf(int i) =>
-      widget.nameOf?.call(i) ??
-      (i < widget.labels.length ? widget.labels[i] : '');
 
   @override
   void didChangeDependencies() {
@@ -112,25 +141,28 @@ class _LineChartState extends State<LineChart>
   }
 
   @override
-  void didUpdateWidget(LineChart old) {
+  void didUpdateWidget(_Line old) {
     super.didUpdateWidget(old);
-    final had = _values.length;
-    final moved =
-        !listEquals(old.values, widget.values) ||
-        old.goal != widget.goal ||
-        old.minY != widget.minY;
-    _prepare(crossFade: moved);
-    if (!moved || !entered) return;
+    final was = old.chart;
     final still = Motion.reduced(context);
-    if (had == 0) return enter(still: still);
-    _reshape(had, still: still);
+    final moved =
+        !listEquals(was.values, _chart.values) ||
+        was._goal?.value != _chart._goal?.value ||
+        was.minY != _chart.minY;
+    _prepare(crossFade: moved && !still);
+    if (moved && entered) {
+      _bend(had: _heights.length - (was._goal == null ? 0 : 1), still: still);
+    }
   }
 
   void _prepare({bool crossFade = false}) {
-    final goal = widget.goal;
-    _ink = ChartInk.of(context, onFloor: widget.onFloor);
-    _values = drawable(widget.values);
-    _scale = ChartScale.fit([..._values, ?goal], low: widget.minY);
+    _ink = ChartInk.of(context, onFloor: _chart.onFloor);
+    _values = drawable(_chart.values);
+    final goal = _chart._goal;
+    _scale = ChartScale.fit([
+      ..._values,
+      ?goal?.value,
+    ], low: drawableOrNull(_chart.minY));
     final scaler = MediaQuery.textScalerOf(context);
     _axes.renew(
       (size) => ChartFrame(
@@ -139,63 +171,65 @@ class _LineChartState extends State<LineChart>
         ink: _ink,
         bands: false,
         tops: [for (final v in _values) _scale.share(v)],
-        labels: widget.labels,
+        labels: _chart.labels,
         format: _format,
         scaler: scaler,
-        lane: ChartBubble.heightOf(scaler) + 5,
-        goal: goal == null
-            ? null
-            : '${widget.goalLabel ?? 'Goal'} ${_format(goal)}',
-        goalAt: goal ?? 0,
+        lane: ChartBubble.heightOf(scaler),
+        goal: goal,
       ),
       crossFade: crossFade,
     );
   }
 
   List<double> get _targets => [
-    for (final v in _values) _scale.share(v),
-    if (widget.goal case final goal?) _scale.share(goal),
+    ...trace([for (final v in _values) _scale.share(v)]),
+    if (_chart._goal case final goal?) _scale.share(goal.value),
   ];
 
   @override
   void enter({required bool still}) {
-    if (_values.isEmpty) return;
     _heights.place(_targets);
     _roll.value = _last.toDouble();
     if (still || _last == 0) {
+      // Nothing to draw: the plate is home from the start.
+      _home = true;
       _pen.value = 1;
       still ? _plate.value = 1 : _plate.springTo(1);
       return;
     }
-    final pen = PenStroke(
-      delay: .16,
-      tail: widget.onFloor ? ChalkCrumbs.longest : 0,
-    );
-    _crumbs = widget.onFloor ? ChalkCrumbs(pen) : null;
+    final chalk = _chart.onFloor;
+    final pen = PenStroke(delay: .16, tail: chalk ? ChalkCrumbs.longest : 0);
+    _crumbs = chalk ? ChalkCrumbs(pen) : null;
     _pen.animateWith(pen);
     _plate.springTo(2);
   }
 
   /// The plate gets to the end of the line and settles.
   void _arrive() {
-    if (_pen.value < 1 || _home) return;
+    if (_home || _pen.value < 1) return;
     _home = true;
     if (_reading == null) _plate.springTo(1);
   }
 
-  /// Bends the line that is on screen into the new one.
-  void _reshape(int had, {required bool still}) {
+  /// Bends the line that is on screen, which has [had] heights, into the new
+  /// one.
+  void _bend({required int had, required bool still}) {
     final targets = _targets;
     if (_heights.length != targets.length) {
+      final line = [for (var i = 0; i < had; i++) _heights[i]];
       final goal = _heights.length > had ? _heights[had] : targets.last;
+      final goals = _chart._goal == null ? 0 : 1;
       _heights.place([
-        ...resample([for (var i = 0; i < had; i++) _heights[i]], _last + 1),
-        if (widget.goal != null) goal,
+        ...resample(line, targets.length - goals),
+        if (goals > 0) goal,
       ]);
-      _said = math.min(_said, _last);
-      _roll.value = _last.toDouble();
-      if (_reading != null) _read(null);
     }
+    if (_said > _last) _said = _last;
+    if (_reading case final reading? when reading > _last) {
+      _reading = null;
+      _readout.close(still: still);
+    }
+    if (_reading == null) _roll.value = _last.toDouble();
     still ? _heights.place(targets) : _heights.aim(targets);
   }
 
@@ -234,67 +268,45 @@ class _LineChartState extends State<LineChart>
 
   @override
   Widget build(BuildContext context) {
-    if (_values.isEmpty) {
-      return EmptyChart(
-        height: widget.height,
-        semanticLabel: widget.semanticLabel,
-        text: widget.emptyText,
-        onFloor: widget.onFloor,
-      );
-    }
-    String say(int i) => named(_format(_values[i]), _nameOf(i));
-    final goal = widget.goal;
+    final lane = ChartBubble.heightOf(MediaQuery.textScalerOf(context));
     return ChartTouch(
       count: _values.length,
       reading: _reading,
       markAt: (at) => _axes.frame(context.size!).nearest(at.dx),
       onRead: _read,
-      label: widget.semanticLabel,
+      label: _chart.semanticLabel,
       summary: [
-        summarise(_values, format: _format, nameOf: _nameOf),
-        if (goal != null) '${widget.goalLabel ?? 'Goal'} ${_format(goal)}.',
+        summarise(_values, format: _format, nameOf: _chart._name),
+        if (_chart._goal case final goal?) '${goal.text}.',
       ].join(' '),
-      describe: say,
-      child: SizedBox(
-        height: widget.height,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
-          clipBehavior: Clip.none,
-          children: [
-            CustomPaint(painter: AxisTextPainter(_axes)),
-            RepaintBoundary(
-              child: CustomPaint(
-                painter: _LinePainter(
-                  axes: _axes,
-                  trace: _trace,
-                  ink: _ink,
-                  chalk: widget.onFloor,
-                  count: _values.length,
-                  heights: _heights,
-                  pen: _pen,
-                  plate: _plate,
-                  roll: _roll,
-                  readout: _readout,
-                  crumbs: _crumbs,
-                ),
-              ),
-            ),
-            ChartBubble(
-              readout: _readout,
-              ink: _ink,
-              value: _values[_said],
-              format: _format,
-              name: _nameOf(_said),
-              anchor: (size) {
-                final frame = _axes.frame(size);
-                return Offset(
-                  frame.x(_readout.x.value),
-                  ChartBubble.heightOf(MediaQuery.textScalerOf(context)),
-                );
-              },
-            ),
-          ],
+      describe: (i) => named(_format(_values[i]), _chart._name(i)),
+      child: ChartStack(
+        height: _chart.height,
+        axes: _axes,
+        marks: _LinePainter(
+          axes: _axes,
+          trace: _trace,
+          ink: _ink,
+          chalk: _chart.onFloor,
+          last: _last,
+          goal: _chart._goal != null,
+          heights: _heights,
+          pen: _pen,
+          plate: _plate,
+          roll: _roll,
+          readout: _readout,
+          crumbs: _crumbs,
+        ),
+        bubble: ChartBubble(
+          readout: _readout,
+          ink: _ink,
+          value: _values[_said],
+          format: _format,
+          name: _chart._name(_said),
+          anchor: (size) => (
+            at: Offset(_axes.frame(size).x(_readout.x.value), lane),
+            side: 0,
+          ),
         ),
       ),
     );
@@ -310,16 +322,25 @@ class _LineTrace {
   late LineCurve curve;
   late Path wash;
 
-  void follow(ChartFrame frame, SpringSet heights, int count) {
+  /// Heights per point.
+  double _each = 1;
+
+  /// The line at [point], which may be a fraction between two points.
+  Offset at(double point) => curve.at(point * _each);
+
+  /// [count] is how many of the [heights] belong to the line, and [last] is the
+  /// index of the last point.
+  void follow(ChartFrame frame, SpringSet heights, int count, int last) {
     if (identical(frame, _frame) && heights.stamp == _stamp) return;
     _frame = frame;
     _stamp = heights.stamp;
+    _each = last == 0 ? 1 : (count - 1) / last;
     curve = LineCurve(
       left: frame.x(0),
-      step: frame.step,
+      step: frame.step / _each,
       heights: [for (var i = 0; i < count; i++) frame.y(heights[i])],
     );
-    wash = curve.area(frame.y(frame.scale.share(0)));
+    wash = curve.area(frame.zero);
   }
 }
 
@@ -329,7 +350,8 @@ class _LinePainter extends CustomPainter {
     required this.trace,
     required this.ink,
     required this.chalk,
-    required this.count,
+    required this.last,
+    required this.goal,
     required this.heights,
     required this.pen,
     required this.plate,
@@ -337,14 +359,26 @@ class _LinePainter extends CustomPainter {
     required this.readout,
     required this.crumbs,
   }) : super(
-         repaint: Listenable.merge([heights, pen, plate, roll, readout.motion]),
+         repaint: Listenable.merge([
+           heights,
+           pen,
+           plate,
+           roll,
+           axes.fade,
+           readout.motion,
+         ]),
        );
 
   final ChartAxes axes;
   final _LineTrace trace;
   final ChartInk ink;
   final bool chalk;
-  final int count;
+
+  /// Index of the last point.
+  final int last;
+
+  /// Whether the last of the [heights] is the goal's.
+  final bool goal;
   final SpringSet heights;
   final AnimationController pen;
   final Animation<double> plate;
@@ -356,26 +390,32 @@ class _LinePainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final frame = axes.frame(size);
     if (heights.isEmpty) return frame.paintGrid(canvas);
-    trace.follow(frame, heights, count);
+    final count = heights.length - (this.goal ? 1 : 0);
+    trace.follow(frame, heights, count, last);
     final curve = trace.curve;
     final drawn = pen.value.clamp(0.0, 1.0);
 
-    final goal = heights.length > count ? heights[count] : null;
-    frame.paintGrid(canvas, goal: goal);
-    if (goal != null) frame.paintGoal(canvas, goal, drawn);
+    final (words, alpha) = axes.words(size);
+    final goal = this.goal ? heights[count] : null;
+    final note = goal == null ? Rect.zero : words.goalRect(goal, drawn: drawn);
+    frame.paintGrid(canvas, gaps: [note]);
+    if (goal != null) {
+      frame.paintGoalLine(canvas, goal, drawn: drawn);
+      words.paintGoalText(canvas, goal, drawn: drawn, alpha: alpha);
+    }
     if (readout.shown > 0) {
       frame.paintPole(
         canvas,
         frame.x(readout.x.value),
         frame.plot.bottom,
         alpha: readout.shown,
-        goal: goal,
+        gap: note,
       );
     }
 
     // The plate is where it wants to be, but never ahead of the line.
     final tip = curve.samples.at(curve.samples.length * drawn);
-    final home = curve.at(roll.value.clamp(0, count - 1));
+    final home = trace.at(roll.value.clamp(0, last).toDouble());
     final leads = drawn < 1 && home.dx > tip.dx;
     final at = leads ? tip : home;
     final grown = plate.value;
@@ -393,7 +433,7 @@ class _LinePainter extends CustomPainter {
           ..addOval(Rect.fromCircle(center: at, radius: radius + 2)),
       );
     }
-    if (drawn > 0 && count > 1) _paintLine(canvas, frame, curve, drawn, tip.dx);
+    if (drawn > 0 && last > 0) _paintLine(canvas, frame, curve, drawn, tip.dx);
     canvas.restore();
 
     final since = pen.lastElapsedDuration;
@@ -430,12 +470,7 @@ class _LinePainter extends CustomPainter {
     canvas.drawPath(trace.wash, Paint()..shader = _washShader(frame));
     canvas.restore();
 
-    if (chalk) {
-      trace.chalk
-        ..follow(curve)
-        ..paint(canvas, drawn, ink.line);
-      return;
-    }
+    if (chalk) return trace.chalk.paint(canvas, curve, drawn, ink.line);
     final stroke = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5

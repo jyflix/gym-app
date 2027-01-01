@@ -104,7 +104,6 @@ class FigurePainter extends CustomPainter {
     final n = Offset(-d.dy, d.dx) / len;
     final quad = [a + n * ra, b + n * rb, b - n * rb, a - n * ra];
     // Keep every contour turning the same way, or the overlaps cancel out.
-    path.addPath(Path()..addPolygon(quad, true), Offset.zero);
     path.addPath(Path()..addPolygon(quad.reversed.toList(), true), Offset.zero);
     return path;
   }
@@ -411,6 +410,14 @@ class FigurePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeCap = StrokeCap.round
       ..strokeWidth = 1.5;
+    // They sink with gravity: back over the nape when the face points down, flat
+    // on the mat when it points up.
+    const knot = Offset(-r * .88, 2);
+    final sink = math.sin(b.headAngle) * (b.headAngle < 0 ? 1.45 : .75);
+    canvas.save();
+    canvas.translate(knot.dx, knot.dy);
+    canvas.rotate(sink);
+    canvas.translate(-knot.dx, -knot.dy);
     for (final (dy, k) in const [(0.0, 1.0), (-1.6, .6)]) {
       canvas.drawPath(
         Path()
@@ -424,6 +431,7 @@ class FigurePainter extends CustomPainter {
         tail,
       );
     }
+    canvas.restore();
     final head = Path()
       ..addOval(Rect.fromCircle(center: Offset.zero, radius: r));
     canvas.drawPath(head, _fill(style.near));

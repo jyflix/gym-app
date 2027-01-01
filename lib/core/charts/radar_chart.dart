@@ -3,22 +3,24 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
+import '../format.dart';
 import '../motion/springs.dart';
 import '../theme/tokens.dart';
-import 'chart_axes.dart';
+import 'chart_data.dart';
 import 'chart_empty.dart';
+import 'chart_fade.dart';
 import 'chart_ink.dart';
 import 'chart_legend.dart';
 import 'chart_motion.dart';
 import 'chart_reading.dart';
-import 'chart_words.dart';
+import 'chart_scale.dart';
 import 'plate_bead.dart';
 
 /// Balance between a handful of things, such as muscles or skills.
 ///
 /// The shape grows from the middle and flexes when its values change. Touch it
 /// and a plate rolls around its edge to the corner you want to read.
-class RadarChart extends StatefulWidget {
+class RadarChart extends StatelessWidget {
   const RadarChart({
     super.key,
     required this.axes,
@@ -45,6 +47,8 @@ class RadarChart extends StatefulWidget {
   /// The value at the rim. Defaults to 1 when every value is 1 or less, and to
   /// the highest value otherwise.
   final double? max;
+
+  /// Defaults to percentages when the rim is 1, and to plain numbers otherwise.
   final ChartFormat? format;
 
   /// What the shape and the outline are called in the legend.
@@ -59,28 +63,106 @@ class RadarChart extends StatefulWidget {
   final String semanticLabel;
 
   @override
-  State<RadarChart> createState() => _RadarChartState();
+  Widget build(BuildContext context) => axes.length < 3
+      ? EmptyChart(
+          height: size * .6,
+          semanticLabel: semanticLabel,
+          text: emptyText,
+          onFloor: onFloor,
+        )
+      : _Radar(this);
 }
 
-class _RadarChartState extends State<RadarChart>
+/// A [RadarChart] with enough axes to make a shape.
+class _Radar extends StatefulWidget {
+  const _Radar(this.chart);
+
+  final RadarChart chart;
+
+  @override
+  State<_Radar> createState() => _RadarState();
+}
+
+class _RadarState extends State<_Radar>
     with TickerProviderStateMixin, ChartEntrance {
   /// Distance of every corner from the middle, as a share of the radius.
   late final _reach = SpringSet(this, mass: Mass.kg25);
-  late final _past = SpringSet(this, mass: Mass.kg25);
+  late final _pastReach = SpringSet(this, mass: Mass.kg25);
   late final _readout = Readout(this);
 
   late ChartInk _ink;
+  late List<double> _values;
+
+  /// The values to compare with, if any.
+  List<double>? _past;
   List<TextPainter> _names = const [];
   int? _reading;
+
+  /// The axis in the bubble. Stays while the bubble fades.
   int _said = 0;
 
-  int get _count => widget.axes.length;
-  ChartFormat get _format => widget.format ?? chartNumber;
-  List<double> get _values => drawable([for (final (_, v) in widget.axes) v]);
+  RadarChart get _chart => widget.chart;
+  int get _count => _values.length;
 
+  /// Up to 1 is a share. People read those as percentages.
+  String _format(double v) =>
+      (_chart.format ?? (_rim <= 1 ? Fmt.percent : chartNumber))(v);
+
+  @override
+  void didChangeDependencies() {
+    _prepare();
+    super.didChangeDependencies();
+  }
+
+  @override
+  void didUpdateWidget(_Radar old) {
+    super.didUpdateWidget(old);
+    _prepare();
+    final was = old.chart;
+    final moved =
+        !listEquals(was.axes, _chart.axes) ||
+        !listEquals(was.compare, _chart.compare) ||
+        was.max != _chart.max;
+    if (!entered || !moved) return;
+    final still = Motion.reduced(context);
+    if (_reach.length != _count) {
+      // Another set of axes is another chart.
+      _said = 0;
+      _reading = null;
+      _readout.close(still: still);
+      return enter(still: still);
+    }
+    _send(_reach, _sharesOf(_values), still: still);
+    _send(_pastReach, _sharesOf(_past), still: still);
+  }
+
+  void _prepare() {
+    _ink = ChartInk.of(context, onFloor: _chart.onFloor);
+    _values = drawable([for (final (_, v) in _chart.axes) v]);
+    _past = switch (_chart.compare) {
+      null => null,
+      final past => drawable(past),
+    };
+    for (final name in _names) {
+      name.dispose();
+    }
+    // Names grow less than other text, or there is no room left for the web.
+    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15);
+    _names = [
+      for (final (name, _) in _chart.axes)
+        TextPainter(
+          text: TextSpan(text: name, style: _ink.axisStyle),
+          textDirection: TextDirection.ltr,
+          textScaler: scaler,
+          maxLines: 1,
+        )..layout(),
+    ];
+  }
+
+  /// The value at the rim.
   double get _rim {
-    if (widget.max case final max?) return max;
-    final most = [..._values, ...?widget.compare].fold(0.0, math.max);
+    if (_chart.max case final max? when max > 0) return max;
+    final most = [..._values, ...?_past].fold(0.0, math.max);
     return most <= 1 ? 1 : most;
   }
 
@@ -92,54 +174,11 @@ class _RadarChartState extends State<RadarChart>
   ];
 
   @override
-  void didChangeDependencies() {
-    _prepare();
-    super.didChangeDependencies();
-  }
-
-  @override
-  void didUpdateWidget(RadarChart old) {
-    super.didUpdateWidget(old);
-    _prepare();
-    final moved =
-        !listEquals(old.axes, widget.axes) ||
-        !listEquals(old.compare, widget.compare) ||
-        old.max != widget.max;
-    if (!entered || !moved) return;
-    final still = Motion.reduced(context);
-    if (_reach.length != _count) {
-      _said = 0;
-      if (_reading != null) _read(null);
-      return enter(still: still);
-    }
-    _send(_reach, _sharesOf(_values), still: still);
-    _send(_past, _sharesOf(widget.compare), still: still);
-  }
-
-  void _prepare() {
-    _ink = ChartInk.of(context, onFloor: widget.onFloor);
-    for (final n in _names) {
-      n.dispose();
-    }
-    // Names grow less than other text, or there is no room left for the web.
-    final scaler = MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.15);
-    _names = [
-      for (final (name, _) in widget.axes)
-        TextPainter(
-          text: TextSpan(text: name, style: _ink.axisStyle),
-          textDirection: TextDirection.ltr,
-          textScaler: scaler,
-          maxLines: 1,
-        )..layout(),
-    ];
-  }
-
-  @override
   void enter({required bool still}) {
     _reach.place(List.filled(_count, 0));
-    _past.place(List.filled(_count, 0));
+    _pastReach.place(List.filled(_count, 0));
     double around(int i) => .1 + .045 * i;
-    _send(_past, _sharesOf(widget.compare), still: still, delay: around);
+    _send(_pastReach, _sharesOf(_past), still: still, delay: around);
     _send(_reach, _sharesOf(_values), still: still, delay: around);
   }
 
@@ -166,59 +205,51 @@ class _RadarChartState extends State<RadarChart>
     });
   }
 
+  String _say(int i) => [
+    '${_chart.axes[i].$1} ${_format(_values[i])}',
+    if (_past case final past? when i < past.length)
+      '${_chart.compareName} ${_format(past[i])}',
+  ].join(', ');
+
+  String get _summary {
+    var top = 0;
+    for (final (i, v) in _values.indexed) {
+      if (v > _values[top]) top = i;
+    }
+    return [
+      'Highest ${_say(top)}',
+      for (var i = 0; i < _count; i++) _say(i),
+    ].join('. ');
+  }
+
   @override
   void dispose() {
     _reach.dispose();
-    _past.dispose();
+    _pastReach.dispose();
     _readout.dispose();
-    for (final n in _names) {
-      n.dispose();
+    for (final name in _names) {
+      name.dispose();
     }
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_count < 3) {
-      return EmptyChart(
-        height: widget.size * .6,
-        semanticLabel: widget.semanticLabel,
-        text: widget.emptyText,
-        onFloor: widget.onFloor,
-      );
-    }
-    final values = _values;
-    final compare = widget.compare;
-    String say(int i) => [
-      '${widget.axes[i].$1} ${_format(values[i])}',
-      if (compare != null && i < compare.length)
-        '${widget.compareName} ${_format(compare[i])}',
-    ].join(', ');
-    var top = 0;
-    for (final (i, v) in values.indexed) {
-      if (v > values[top]) top = i;
-    }
-    _RadarPlan plan(Size size) => _RadarPlan(size, _names);
-    final half = ChartBubble.heightOf(MediaQuery.textScalerOf(context)) / 2;
-
-    final chart = ChartTouch(
+    final height = ChartBubble.heightOf(MediaQuery.textScalerOf(context));
+    final web = ChartTouch(
       count: _count,
       reading: _reading,
       markAt: (at) {
         final width = context.size!.width;
-        return plan(
-          Size(width, _RadarPlan.heightFor(width, widget.size, _names)),
-        ).nearest(at);
+        final height = _RadarPlan.heightFor(width, _chart.size, _names);
+        return _RadarPlan(Size(width, height), _names).nearest(at);
       },
       onRead: _read,
-      label: widget.semanticLabel,
-      summary: [
-        'Highest ${say(top)}',
-        for (var i = 0; i < _count; i++) say(i),
-      ].join('. '),
-      describe: say,
+      label: _chart.semanticLabel,
+      summary: _summary,
+      describe: _say,
       child: CustomSingleChildLayout(
-        delegate: _RadarSize(widget.size, _names),
+        delegate: _RadarSize(_chart.size, _names),
         child: Stack(
           fit: StackFit.expand,
           clipBehavior: Clip.none,
@@ -230,7 +261,7 @@ class _RadarChartState extends State<RadarChart>
                   names: _names,
                   ink: _ink,
                   reach: _reach,
-                  past: compare == null ? null : _past,
+                  past: _past == null ? null : _pastReach,
                   readout: _readout,
                 ),
               ),
@@ -238,30 +269,29 @@ class _RadarChartState extends State<RadarChart>
             ChartBubble(
               readout: _readout,
               ink: _ink,
-              value: values[_said],
+              value: _values[_said],
               format: _format,
-              name: widget.axes[_said].$1,
-              // Takes the place of the name, which it repeats.
+              name: _chart.axes[_said].$1,
               anchor: (size) =>
-                  plan(size).nameAt(_readout.x.value) + Offset(0, half),
+                  _RadarPlan(size, _names).bubbleAt(_readout.x.value, height),
             ),
           ],
         ),
       ),
     );
-    if (compare == null) return chart;
+    if (_past == null) return web;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        chart,
+        web,
         const V(Gap.md),
         ExcludeSemantics(
           child: ChartLegend(
-            onFloor: widget.onFloor,
+            onFloor: _chart.onFloor,
             items: [
-              LegendItem(widget.name, color: _ink.line),
+              LegendItem(_chart.name, color: _ink.line),
               LegendItem(
-                widget.compareName,
+                _chart.compareName,
                 color: _ink.text,
                 mark: LegendMark.line,
               ),
@@ -355,14 +385,25 @@ class _RadarPlan {
     return anchor + Offset(dx, dy) & name.size;
   }
 
-  /// The middle of the name on [axis], or a place between two names.
-  Offset nameAt(double axis) {
+  /// Where a value bubble takes the place of the name on [axis], which it
+  /// repeats. It grows away from the web. [axis] may be between two names.
+  ({Offset at, double side}) bubbleAt(double axis, double height) {
+    ({Offset at, double side}) stand(int axis) {
+      final name = nameRect(axis);
+      final dx = direction(axis.toDouble()).dx;
+      final side = dx.abs() <= .1 ? 0.0 : -dx.sign;
+      final edge = name.center.dx + side * (name.width / 2 + _air);
+      return (at: Offset(edge, name.center.dy + height / 2), side: side);
+    }
+
     final low = axis.floor();
-    return Offset.lerp(
-      nameRect(low).center,
-      nameRect(low + 1).center,
-      axis - low,
-    )!;
+    final from = stand(low);
+    final to = stand(low + 1);
+    final t = axis - low;
+    return (
+      at: Offset.lerp(from.at, to.at, t)!,
+      side: from.side + (to.side - from.side) * t,
+    );
   }
 }
 
@@ -386,7 +427,7 @@ class _RadarSize extends SingleChildLayoutDelegate {
   bool shouldRelayout(_RadarSize old) => old.most != most || old.names != names;
 }
 
-/// Three rings, the spokes, and the names.
+/// Three rings and the spokes.
 class _WebPainter extends CustomPainter {
   _WebPainter(this.names, this.ink);
 
@@ -406,12 +447,11 @@ class _WebPainter extends CustomPainter {
         for (var i = 0; i < plan.count; i++) plan.at(i.toDouble(), ring / 3),
       ], true);
     }
-    for (final (i, name) in names.indexed) {
+    for (var i = 0; i < plan.count; i++) {
       final end = plan.at(i.toDouble(), 1);
       web
         ..moveTo(plan.middle.dx, plan.middle.dy)
         ..lineTo(end.dx, end.dy);
-      name.paint(canvas, plan.nameRect(i).topLeft);
     }
     canvas.drawPath(web, line);
   }
@@ -420,6 +460,7 @@ class _WebPainter extends CustomPainter {
   bool shouldRepaint(_WebPainter old) => old.names != names || old.ink != ink;
 }
 
+/// The shape, its corners, and the names around it.
 class _ShapePainter extends CustomPainter {
   _ShapePainter({
     required this.names,
@@ -435,10 +476,26 @@ class _ShapePainter extends CustomPainter {
   final SpringSet? past;
   final Readout readout;
 
+  /// The value bubble repeats the name it covers, so that name goes first.
+  void _paintNames(Canvas canvas, _RadarPlan plan) {
+    for (final (i, name) in names.indexed) {
+      final off = (readout.x.value - i) % plan.count;
+      final near = math.max(0.0, 1 - math.min(off, plan.count - off));
+      final spot = plan.nameRect(i);
+      paintFaded(
+        canvas,
+        spot.inflate(2),
+        1 - 2 * near * readout.shown,
+        () => name.paint(canvas, spot.topLeft),
+      );
+    }
+  }
+
   @override
   void paint(Canvas canvas, Size size) {
-    if (reach.isEmpty) return;
     final plan = _RadarPlan(size, names);
+    _paintNames(canvas, plan);
+    if (reach.isEmpty) return;
     final edge = Paint()
       ..style = PaintingStyle.stroke
       ..strokeJoin = StrokeJoin.round;

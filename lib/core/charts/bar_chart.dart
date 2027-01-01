@@ -1,6 +1,8 @@
 import 'package:flutter/widgets.dart';
 
-import 'chart_axes.dart';
+import 'chart_data.dart';
+import 'chart_empty.dart';
+import 'chart_scale.dart';
 import 'chart_words.dart';
 import 'column_chart.dart';
 
@@ -58,8 +60,17 @@ class BarChart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (this.values.isEmpty) {
+      return EmptyChart(
+        height: height,
+        semanticLabel: semanticLabel,
+        text: emptyText,
+        onFloor: onFloor,
+      );
+    }
     final format = this.format ?? chartNumber;
     final values = drawable(this.values);
+    final goal = drawableOrNull(this.goal);
     String name(int i) =>
         nameOf?.call(i) ?? (i < labels.length ? labels[i] : '');
     return ColumnChart(
@@ -73,10 +84,9 @@ class BarChart extends StatelessWidget {
       describe: (i) => named(format(values[i]), name(i)),
       summary: [
         summarise(values, format: format, nameOf: name),
-        if (goal != null) '${goalLabel ?? 'Goal'} ${format(goal!)}.',
+        if (goal != null) '${goalText(goalLabel, format(goal))}.',
       ].join(' '),
       onFloor: onFloor,
-      emptyText: emptyText,
       semanticLabel: semanticLabel,
       highlight: highlight,
       goal: goal,

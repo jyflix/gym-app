@@ -32,7 +32,7 @@ attempt(context, () => ref.read(gymProvider.notifier).bookClass(id), done: 'You 
 ```
 
 - **Questions** are extensions in `data/gym_queries.dart` (`weekStreak`, `freeTimes`, `muscleHeat`, `standings`…). Add one there when two screens need it.
-- **Commands** live in `data/commands/`. They check permissions (`need(Permission.x)`) and rules, update everything that is affected, tell the people concerned and write the owner's activity log. When something is not possible they throw a `GymRule` whose message can be shown as it is. `attempt()` in `app/actions.dart` does that.
+- **Commands** live in `data/commands/`. They check permissions (`need(Permission.x)`) and rules, update everything that is affected, tell the people concerned and write the owner's activity log. When something is not possible they throw a `GymRule` whose message can be shown as it is. `attempt()` in `app/actions.dart` does that, and its `done`, `action` and `onAction` show what happened with a way back ("Undo").
 - **Who is signed in**: `meProvider` (the person), `roleProvider`, `canProvider(Permission.x)`. Wrap staff tools in `Needs(Permission.x, child: ...)`.
 - **Saving**: `GymSaver` writes only the collections that changed, a moment after they did. To go online, replace `Vault` and the command bodies. Screens don't change.
 
@@ -52,7 +52,7 @@ Tabs are defined per role in `app/role_style.dart`. Everything else opens on top
 | Owner | `/owner/pulse` `/owner/people` `/owner/money` `/owner/schedule` `/owner/control` | `/owner/staff/:id` `/owner/member/:id` `/owner/hire` `/owner/plans` `/owner/access` `/owner/announce` `/owner/audit` `/owner/building` `/owner/stock` `/owner/club` `/owner/busy` |
 | Anyone signed in | | `/me` `/me/edit` `/settings` `/notices` `/inbox` `/chat/:personId` `/exercise/:id` `/class/:id` `/report` |
 
-`guardRoute` in `app/router.dart` keeps every role in its own part, also for links from notifications.
+`guardRoute` in `app/router.dart` keeps every role in its own part. Open a link that comes from data, such as `notice.route`, with `openRoute(context, ref, route)` from `app/actions.dart`: it jumps to tabs, opens other screens on top and ignores what belongs to another role. Never `push` the route of a tab.
 
 Full-screen scenes (player, pass, scanner) use `pageBuilder: (context, state) => scene(state, const PassScreen())` from `app/scene.dart`.
 
@@ -82,4 +82,6 @@ testWidgets('booking takes a spot', (tester) async {
 
 - `expectFits(tester, screen, as: ...)` scrolls through a screen on four sizes, from 320 px to a tablet, with larger text, and fails on any overflow.
 - `filmScreen(tester, 'name', screen, as: ..., at: [0, 120, 300, 700])` writes a filmstrip PNG, to look at motion.
+- `tester.beat(800)` plays 800 ms in real frames. One long `pump` gives a spring a single frame, so nothing arrives.
+- Icon buttons are found with `find.bySemanticsLabel('Notifications')`.
 - `test/support/app.dart` runs the whole app with its router.

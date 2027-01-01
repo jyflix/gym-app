@@ -1,24 +1,27 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 import '../format.dart';
+import '../motion/rolling_number.dart';
 import '../motion/springs.dart';
 import '../theme/tokens.dart';
 import '../theme/type.dart';
-import 'chart_axes.dart';
+import 'chart_data.dart';
 import 'chart_empty.dart';
 import 'chart_ink.dart';
 import 'chart_legend.dart';
 import 'chart_motion.dart';
 import 'chart_reading.dart';
-import 'chart_words.dart';
+import 'chart_scale.dart';
+import 'rolling_text.dart';
 
 /// One whole, split into parts.
 ///
 /// The parts slide on from the right and stop against each other, like plates
 /// on a bar. Each shows its share if it has the room. Tap one to read it.
-class SegmentedBar extends StatefulWidget {
+class SegmentedBar extends StatelessWidget {
   const SegmentedBar({
     super.key,
     required this.parts,
@@ -45,10 +48,27 @@ class SegmentedBar extends StatefulWidget {
   final String semanticLabel;
 
   @override
-  State<SegmentedBar> createState() => _SegmentedBarState();
+  Widget build(BuildContext context) => parts.isEmpty
+      ? EmptyChart(
+          height: 72,
+          semanticLabel: semanticLabel,
+          text: emptyText,
+          onFloor: onFloor,
+        )
+      : _Segments(this);
 }
 
-class _SegmentedBarState extends State<SegmentedBar>
+/// A [SegmentedBar] with at least one part.
+class _Segments extends StatefulWidget {
+  const _Segments(this.chart);
+
+  final SegmentedBar chart;
+
+  @override
+  State<_Segments> createState() => _SegmentsState();
+}
+
+class _SegmentsState extends State<_Segments>
     with TickerProviderStateMixin, ChartEntrance {
   /// Share of the whole, per part.
   late final _shares = SpringSet(this);
@@ -60,13 +80,18 @@ class _SegmentedBarState extends State<SegmentedBar>
   late ChartInk _ink;
   late List<String> _names;
   late List<double> _values;
-  List<TextPainter> _labels = const [];
+  late double _total;
+
+  _ShareLabels? _labels;
   int? _reading;
+
+  /// The part in the bubble. Stays while the bubble fades.
   int _said = 0;
 
-  double get _total => _values.fold(0, (s, v) => s + v);
+  int get _count => _values.length;
   double _share(int i) => _total == 0 ? 0 : _values[i] / _total;
-  ChartFormat get _format => widget.format ?? chartNumber;
+  List<double> get _targets => [for (var i = 0; i < _count; i++) _share(i)];
+  String _format(double v) => (widget.chart.format ?? chartNumber)(v);
 
   @override
   void didChangeDependencies() {
@@ -75,118 +100,96 @@ class _SegmentedBarState extends State<SegmentedBar>
   }
 
   @override
-  void didUpdateWidget(SegmentedBar old) {
+  void didUpdateWidget(_Segments old) {
     super.didUpdateWidget(old);
     _prepare();
-    if (!entered) return;
+    if (!entered || listEquals(old.chart.parts, widget.chart.parts)) return;
     final still = Motion.reduced(context);
-    final targets = [for (var i = 0; i < _values.length; i++) _share(i)];
-    if (_shares.isEmpty) return enter(still: still);
-    if (_shares.length != targets.length) {
+    if (_shares.length != _count) {
+      // New parts grow from nothing at the end.
       _shares.place([
-        for (var i = 0; i < targets.length; i++)
-          i < _shares.length ? _shares[i] : 0,
+        for (var i = 0; i < _count; i++) i < _shares.length ? _shares[i] : 0,
       ]);
-      _slides.place(List.filled(targets.length, 1));
-      _said = 0;
-      if (_reading != null) _read(null);
+      _slides.place(List.filled(_count, 1));
     }
-    still ? _shares.place(targets) : _shares.aim(targets);
+    if (_said >= _count) _said = _count - 1;
+    if (_reading case final reading? when reading >= _count) {
+      _reading = null;
+      _readout.close(still: still);
+    }
+    still ? _shares.place(_targets) : _shares.aim(_targets);
   }
 
   void _prepare() {
-    _ink = ChartInk.of(context, onFloor: widget.onFloor);
+    _ink = ChartInk.of(context, onFloor: widget.chart.onFloor);
+    final parts = widget.chart.parts;
     final most = _ink.series.length;
-    _names = foldNames([for (final (name, _) in widget.parts) name], most);
+    _names = foldNames([for (final (name, _) in parts) name], most);
     _values = foldTail([
-      for (final (_, v) in widget.parts) v.isFinite ? math.max(0, v) : 0,
+      for (final (_, v) in parts) v.isFinite ? math.max(0, v) : 0,
     ], most);
-    for (final l in _labels) {
-      l.dispose();
-    }
-    final scaler = MediaQuery.textScalerOf(context);
-    _labels = [
-      for (var i = 0; i < _values.length; i++)
-        TextPainter(
-          text: TextSpan(
-            text: Fmt.percent(_share(i)),
-            style: KType.micro
-                .size(12)
-                .weight(700)
-                .tint(ChartInk.on(_ink.series[i])),
-          ),
-          textDirection: TextDirection.ltr,
-          textScaler: scaler,
-          maxLines: 1,
-        )..layout(),
-    ];
+    _total = _values.fold(0, (sum, v) => sum + v);
+
+    _labels?.dispose();
+    _labels = _ShareLabels(_ink, MediaQuery.textScalerOf(context));
   }
 
   @override
   void enter({required bool still}) {
-    if (_values.isEmpty) return;
-    _shares.place([for (var i = 0; i < _values.length; i++) _share(i)]);
-    _slides.place(List.filled(_values.length, still ? 1 : 0));
-    if (!still) {
-      _slides.aim(List.filled(_values.length, 1), delay: (i) => .1 + .085 * i);
-    }
+    _shares.place(_targets);
+    final on = List.filled(_count, 1.0);
+    if (still) return _slides.place(on);
+    _slides
+      ..place(List.filled(_count, 0))
+      ..aim(on, delay: (i) => .1 + .085 * i);
   }
 
-  void _read(int? mark) {
+  void _read(int? part) {
     final still = Motion.reduced(context);
-    mark == null
+    part == null
         ? _readout.close(still: still)
-        : _readout.open(mark.toDouble(), still: still);
+        : _readout.open(part.toDouble(), still: still);
     setState(() {
-      _reading = mark;
-      _said = mark ?? _said;
+      _reading = part;
+      _said = part ?? _said;
     });
   }
+
+  String _say(int i) =>
+      '${_names[i]} ${_format(_values[i])}, ${Fmt.percent(_share(i))}';
 
   @override
   void dispose() {
     _shares.dispose();
     _slides.dispose();
     _readout.dispose();
-    for (final l in _labels) {
-      l.dispose();
-    }
+    _labels?.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    if (_values.isEmpty) {
-      return EmptyChart(
-        height: 72,
-        semanticLabel: widget.semanticLabel,
-        text: widget.emptyText,
-        onFloor: widget.onFloor,
-      );
-    }
-    final lane = ChartBubble.heightOf(MediaQuery.textScalerOf(context)) + 7;
-    String say(int i) =>
-        '${_names[i]} ${_format(_values[i])}, ${Fmt.percent(_share(i))}';
+    final bubble = ChartBubble.heightOf(MediaQuery.textScalerOf(context));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       mainAxisSize: MainAxisSize.min,
       children: [
         ChartTouch(
-          count: _values.length,
+          count: _count,
           reading: _reading,
           markAt: (at) => _SegmentPainter.partAt(at.dx, context.size!, _shares),
           onRead: _read,
-          label: widget.semanticLabel,
-          summary: [for (var i = 0; i < _values.length; i++) say(i)].join('. '),
-          describe: say,
+          label: widget.chart.semanticLabel,
+          summary: [for (var i = 0; i < _count; i++) _say(i)].join('. '),
+          describe: _say,
           child: SizedBox(
-            height: lane + _SegmentPainter.tall,
+            height: bubble + _SegmentPainter.lift + _SegmentPainter.tall,
             child: Stack(
               fit: StackFit.expand,
               clipBehavior: Clip.none,
               children: [
                 _Caption(
-                  widget.caption ?? '${_format(_total)} in total',
+                  widget.chart.caption ?? '${_format(_total)} in total',
                   readout: _readout,
                   style: KType.caption.tint(_ink.text),
                 ),
@@ -196,9 +199,8 @@ class _SegmentedBarState extends State<SegmentedBar>
                       ink: _ink,
                       shares: _shares,
                       slides: _slides,
-                      labels: _labels,
+                      labels: _labels!,
                       readout: _readout,
-                      lane: lane,
                     ),
                   ),
                 ),
@@ -208,9 +210,12 @@ class _SegmentedBarState extends State<SegmentedBar>
                   value: _values[_said],
                   format: _format,
                   name: '${_names[_said]}, ${Fmt.percent(_share(_said))}',
-                  anchor: (size) => Offset(
-                    _SegmentPainter.middleOf(_readout.x.value, size, _shares),
-                    lane - 7,
+                  anchor: (size) => (
+                    at: Offset(
+                      _SegmentPainter.middleOf(_readout.x.value, size, _shares),
+                      bubble,
+                    ),
+                    side: 0,
                   ),
                 ),
               ],
@@ -220,15 +225,54 @@ class _SegmentedBarState extends State<SegmentedBar>
         const V(Gap.md),
         ExcludeSemantics(
           child: ChartLegend(
-            onFloor: widget.onFloor,
+            onFloor: widget.chart.onFloor,
             items: [
-              for (var i = 0; i < _values.length; i++)
-                LegendItem(_names[i], figure: Text(_format(_values[i]))),
+              for (var i = 0; i < _count; i++)
+                LegendItem(
+                  _names[i],
+                  figure: RollingNumber(
+                    _values[i],
+                    format: (v) => _format(v.toDouble()),
+                    style: const TextStyle(),
+                    rollIn: false,
+                  ),
+                ),
             ],
           ),
         ),
       ],
     );
+  }
+}
+
+/// Shares as text, to go inside the parts. A share passes many others on its way
+/// to a new one, so each is laid out once, the first time it shows.
+class _ShareLabels {
+  _ShareLabels(this._ink, this._scaler);
+
+  final ChartInk _ink;
+  final TextScaler _scaler;
+  final _laid = <(int part, String text), TextPainter>{};
+
+  static final _style = KType.micro.size(12).weight(700);
+
+  TextPainter of(int part, double share) {
+    final text = Fmt.percent(share);
+    return _laid[(part, text)] ??= TextPainter(
+      text: TextSpan(
+        text: text,
+        style: _style.tint(ChartInk.on(_ink.series[part])),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: _scaler,
+      maxLines: 1,
+    )..layout();
+  }
+
+  void dispose() {
+    for (final label in _laid.values) {
+      label.dispose();
+    }
   }
 }
 
@@ -247,11 +291,9 @@ class _Caption extends StatelessWidget {
       opacity: ReverseAnimation(readout.opacity),
       child: Padding(
         padding: const EdgeInsets.only(top: 5),
-        child: Text(
-          text,
-          style: style,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: RollingText(text, style: style),
         ),
       ),
     ),
@@ -265,17 +307,19 @@ class _SegmentPainter extends CustomPainter {
     required this.slides,
     required this.labels,
     required this.readout,
-    required this.lane,
   }) : super(repaint: Listenable.merge([shares, slides, readout.motion]));
 
   final ChartInk ink;
   final SpringSet shares;
   final SpringSet slides;
-  final List<TextPainter> labels;
+  final _ShareLabels labels;
   final Readout readout;
-  final double lane;
 
+  /// Height of the bar. It stands on the bottom of its box.
   static const tall = 28.0;
+
+  /// Space between the bar and the value bubble.
+  static const lift = 7.0;
   static const _gap = 2.0;
 
   /// A part this small still shows.
@@ -336,14 +380,15 @@ class _SegmentPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final bar = Rect.fromLTWH(0, lane, size.width, tall);
+    final bar = Rect.fromLTWH(0, size.height - tall, size.width, tall);
     final paint = Paint()..color = ink.well;
     const round = Radius.circular(4);
     final spans = _spans(size, shares);
-    if (spans.isEmpty) {
+    // An empty bar, until the last part is on.
+    if (spans.isEmpty || slides[slides.length - 1] < .999) {
       canvas.drawRRect(RRect.fromRectAndRadius(bar, round), paint);
-      return;
     }
+    if (spans.isEmpty) return;
     final read = readout.shown;
     canvas.save();
     canvas.clipRect(
@@ -362,7 +407,8 @@ class _SegmentPainter extends CustomPainter {
       final box = Rect.fromLTWH(x, bar.top - 3 * near, width, tall + 6 * near);
       paint.color = ink.series[i];
       canvas.drawRRect(RRect.fromRectAndRadius(box, round), paint);
-      final label = labels[i];
+      // Counts along while the part grows or shrinks.
+      final label = labels.of(i, shares[i].clamp(0.0, 1.0));
       if (width >= label.width + 13) {
         label.paint(
           canvas,

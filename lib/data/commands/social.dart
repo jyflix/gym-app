@@ -58,9 +58,10 @@ mixin SocialCommands on GymCommands {
     );
   }
 
-  /// Marks everything from [other] as read.
-  void readThread(String other) {
-    final id = meId;
+  /// Marks everything from [other] as read. The demo club passes [reader] when
+  /// someone else opens your message.
+  void readThread(String other, {String? reader}) {
+    final id = reader ?? meId;
     if (id == null ||
         !state.messages.any((m) => m.from == other && m.to == id && !m.seen)) {
       return;
@@ -91,6 +92,22 @@ mixin SocialCommands on GymCommands {
       ),
     );
   }
+
+  void clearNotice(String id) => set(
+    state.copyWith(
+      notices: [
+        for (final n in state.notices)
+          if (n.id != id) n,
+      ],
+    ),
+  );
+
+  /// Puts back a notice that was cleared, in its old place.
+  void restoreNotice(Notice notice) => set(
+    state.copyWith(
+      notices: [...state.notices, notice]..sort((a, b) => b.at.compareTo(a.at)),
+    ),
+  );
 
   void clearNotices() {
     final id = me.id;

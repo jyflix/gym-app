@@ -62,10 +62,12 @@ class ChartInk {
       onBubble: k.bg,
       ground: k.surface,
       series: k.series,
-      // Without a hue the first step needs more weight, or it looks empty.
       heat: k.accent == k.accentInk
+          // Without a hue the first step needs more weight, or it looks empty.
           ? [mix(.12), mix(.64), k.accent]
-          : [k.surface, k.accent, k.accentInk],
+          // Past the plate colour it goes on towards the ink: darker on light
+          // cards, brighter on dark ones.
+          : [k.surface, k.accent, Color.lerp(k.accentInk, k.ink, .3)!],
     );
   }
 

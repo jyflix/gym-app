@@ -81,7 +81,7 @@ class _FloorMapState extends State<FloorMap>
   late final Ticker _ticker = createTicker(_tick);
   Duration _last = Duration.zero;
   FloorScene? _scene;
-  final MapTags _tags = MapTags();
+  final _Tags _tags = _Tags();
 
   /// What the scene shows now. Maps from outside may be changed in place.
   Map<Zone, int> _people = const {};
@@ -97,6 +97,9 @@ class _FloorMapState extends State<FloorMap>
     super.didUpdateWidget(old);
     _sync();
   }
+
+  TextScaler get _textScaler =>
+      MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4);
 
   void _sync() {
     final k = context.k;
@@ -114,18 +117,14 @@ class _FloorMapState extends State<FloorMap>
       ..select(widget.selected);
     if (!mapEquals(_people, widget.people)) {
       _people = Map.of(widget.people);
-      scene.people(_people);
+      scene.match(_people);
     }
     _tags.update(
       people: widget.showLabels ? _people : const {},
       alerts: widget.alerts,
       selected: widget.selected,
       named: widget.showLabels,
-      style: TagStyle.of(
-        k,
-        onFloor: widget.onFloor,
-        scaler: MediaQuery.textScalerOf(context).clamp(maxScaleFactor: 1.4),
-      ),
+      style: _TagStyle.of(k, onFloor: widget.onFloor, scaler: _textScaler),
     );
     if (reduced) {
       _ticker.stop();
@@ -139,6 +138,8 @@ class _FloorMapState extends State<FloorMap>
 
   void _tick(Duration now) {
     final scene = _scene!;
+    // People walking around don't need 120 frames a second.
+    if (scene.calm && now - _last < const Duration(milliseconds: 14)) return;
     final dt = ((now - _last).inMicroseconds / 1e6).clamp(0.0, .05);
     _last = now;
     _tags.tick(dt, built: scene.clock - FloorScene.built);
@@ -174,10 +175,15 @@ class _FloorMapState extends State<FloorMap>
       width: double.infinity,
       child: LayoutBuilder(
         builder: (context, box) {
-          final fit = MapFit(box.biggest, tags: widget.showLabels);
+          final fit = _Fit(
+            box.biggest,
+            tagSize: widget.showLabels ? _textScaler.scale(10) / 10 : 0,
+            ratio: MediaQuery.devicePixelRatioOf(context),
+          );
           final map = RepaintBoundary(
             child: CustomPaint(
               size: Size.infinite,
+              willChange: true,
               painter: _FloorMapPainter(
                 scene: _scene!,
                 tags: _tags,
@@ -220,19 +226,27 @@ class _FloorMapState extends State<FloorMap>
 }
 
 /// Places the model inside a box.
-class MapFit {
-  MapFit(this.size, {required bool tags}) {
-    const width = ClubPlan.width + ClubPlan.depth + .3;
-    final room = tags ? 26.0 : 4.0;
+class _Fit {
+  _Fit(this.size, {required double tagSize, required double ratio}) {
+    const width = ClubPlan.width + ClubPlan.depth + 1.1;
+    // The counts need some room above and a little less below.
+    final above = 4 + 22 * tagSize;
+    final below = 4 + 10 * tagSize;
     scale = math.min(
       size.width / width,
-      math.max(1, size.height - room) / (_bottom - _top),
+      math.max(1, size.height - above - below) / (_bottom - _top),
     );
     final spare = size.height - (_bottom - _top) * scale;
-    origin = Offset(
+    final corner = Offset(
       (size.width - (ClubPlan.width - ClubPlan.depth) * scale) / 2,
-      math.max(spare * .62, math.min(room, spare)) - _top * scale,
+      spare * above / (above + below) - _top * scale,
     );
+    // On whole pixels, so that the model is drawn sharp.
+    origin = Offset(
+      (corner.dx * ratio).roundToDouble() / ratio,
+      (corner.dy * ratio).roundToDouble() / ratio,
+    );
+    density = math.min(40, scale * (ratio < 1.5 ? 3 : ratio));
   }
 
   static const _top = -ClubPlan.wallHeight * Iso.rise;
@@ -240,7 +254,13 @@ class MapFit {
       (ClubPlan.width + ClubPlan.depth) / 2 + ClubPlan.slab * Iso.rise;
 
   final Size size;
+
+  /// Logical pixels per picture unit.
   late final double scale;
+
+  /// Pixels per picture unit that the model is rendered with: those of the
+  /// screen, but enough for a phone in any case and not too many on a big one.
+  late final double density;
 
   /// Where the back corner of the building is.
   late final Offset origin;
@@ -254,7 +274,8 @@ class MapFit {
       final up = Iso.floor(picture, ClubPlan.tile + FloorScene.liftHeight);
       if (ClubPlan.areas[lifted]!.contains(up)) return lifted;
     }
-    final floor = Iso.floor(picture, ClubPlan.tile);
+    // Things stand up from the floor, so fingers land a little above it.
+    final floor = Iso.floor(picture, ClubPlan.tile + .4);
     Zone? best;
     var gap = 1.2;
     for (final MapEntry(key: zone, value: area) in ClubPlan.areas.entries) {
@@ -298,19 +319,20 @@ class _FloorMapPainter extends CustomPainter {
   }) : super(repaint: scene);
 
   final FloorScene scene;
-  final MapTags tags;
-  final MapFit fit;
+  final _Tags tags;
+  final _Fit fit;
   final Map<Zone, String> labels;
   final Zone? selected;
   final ValueChanged<Zone>? onTap;
 
   @override
   void paint(Canvas canvas, Size size) {
+    if (size.isEmpty) return;
     canvas.save();
     canvas.clipRect(Offset.zero & size);
     canvas.translate(fit.origin.dx, fit.origin.dy);
     canvas.scale(fit.scale);
-    scene.paint(canvas);
+    scene.paint(canvas, fit.density);
     canvas.restore();
     tags.paint(canvas, fit, scene);
   }
@@ -319,6 +341,7 @@ class _FloorMapPainter extends CustomPainter {
   bool shouldRepaint(_FloorMapPainter old) =>
       old.scene != scene ||
       old.fit.size != fit.size ||
+      old.fit.density != fit.density ||
       old.selected != selected;
 
   @override
@@ -348,8 +371,8 @@ class _FloorMapPainter extends CustomPainter {
 
 /// Colours and type of the tags.
 @immutable
-class TagStyle {
-  const TagStyle({
+class _TagStyle {
+  const _TagStyle({
     required this.quiet,
     required this.onQuiet,
     required this.loud,
@@ -358,11 +381,11 @@ class TagStyle {
     required this.scaler,
   });
 
-  factory TagStyle.of(
+  factory _TagStyle.of(
     KPalette k, {
     required bool onFloor,
     required TextScaler scaler,
-  }) => TagStyle(
+  }) => _TagStyle(
     quiet: onFloor
         ? k.floorRaised
         : k.isDark
@@ -389,7 +412,7 @@ class TagStyle {
 
   @override
   bool operator ==(Object other) =>
-      other is TagStyle &&
+      other is _TagStyle &&
       other.quiet == quiet &&
       other.onQuiet == onQuiet &&
       other.loud == loud &&
@@ -399,6 +422,59 @@ class TagStyle {
 
   @override
   int get hashCode => Object.hash(quiet, onQuiet, loud, onLoud, ground, scaler);
+}
+
+/// A count that rolls over to the next one when it changes.
+class _Count {
+  _Count(this._style, this._scaler, int value) {
+    _now = _lay(value);
+  }
+
+  final TextStyle _style;
+  final TextScaler _scaler;
+  late TextPainter _now;
+  TextPainter? _before;
+
+  double get width => _now.width;
+  double get height => _now.height;
+
+  TextPainter _lay(int value) => TextPainter(
+    text: TextSpan(text: '$value', style: _style),
+    textDirection: TextDirection.ltr,
+    textScaler: _scaler,
+  )..layout();
+
+  void change(int value) {
+    _before?.dispose();
+    _before = _now;
+    _now = _lay(value);
+  }
+
+  /// Draws it around [centre], [roll] of the way from the last count to this.
+  void paint(Canvas canvas, Offset centre, double roll) {
+    final before = _before;
+    Offset corner(TextPainter p) => centre - Offset(p.width / 2, p.height / 2);
+    if (before == null || roll >= 1) {
+      _now.paint(canvas, corner(_now));
+      return;
+    }
+    canvas.save();
+    canvas.clipRect(
+      Rect.fromCenter(
+        center: centre,
+        width: math.max(_now.width, before.width),
+        height: height,
+      ),
+    );
+    before.paint(canvas, corner(before) - Offset(0, height * roll));
+    _now.paint(canvas, corner(_now) + Offset(0, height * (1 - roll)));
+    canvas.restore();
+  }
+
+  void dispose() {
+    _now.dispose();
+    _before?.dispose();
+  }
 }
 
 /// The count, the name and the problems of one zone.
@@ -418,15 +494,15 @@ class _Tag {
   /// The marker for problems.
   final StepSpring marker = StepSpring(Mass.kg5);
 
-  /// Rolls from the old count to the new one.
+  /// Progress from the last count to this one.
   final StepSpring roll = StepSpring(Mass.kg15, 1);
 
+  _Count? pinCount;
+  _Count? labelCount;
   TextPainter? name;
-  TextPainter? number;
-  TextPainter? oldNumber;
   TextPainter? problems;
 
-  /// Where each part was drawn last, for taps.
+  /// Where each part was drawn last.
   Rect pinRect = Rect.zero;
   Rect labelRect = Rect.zero;
   Rect markerRect = Rect.zero;
@@ -436,19 +512,22 @@ class _Tag {
 
   List<StepSpring> get springs => [pin, label, marker, roll];
 
+  /// Forgets the laid out text, for a new style.
   void dispose() {
-    for (final p in [name, number, oldNumber, problems]) {
-      p?.dispose();
-    }
-    name = number = oldNumber = problems = null;
+    pinCount?.dispose();
+    labelCount?.dispose();
+    name?.dispose();
+    problems?.dispose();
+    pinCount = labelCount = null;
+    name = problems = null;
   }
 }
 
 /// Everything written on the map: counts beside the building, the name of the
 /// selected zone over it, and markers where something is broken.
-class MapTags {
+class _Tags {
   final List<_Tag> _tags = [for (final z in Zone.values) _Tag(z)];
-  TagStyle? _style;
+  _TagStyle? _style;
   Zone? _selected;
   bool _named = true;
   double _clock = 0;
@@ -480,39 +559,55 @@ class MapTags {
     required Map<Zone, int> alerts,
     required Zone? selected,
     required bool named,
-    required TagStyle style,
+    required _TagStyle style,
   }) {
     _selected = selected;
     _named = named;
-    final restyled = style != _style;
-    _style = style;
+    if (style != _style) {
+      _style = style;
+      for (final t in _tags) {
+        t.dispose();
+      }
+    }
     for (final t in _tags) {
-      if (restyled) t.dispose();
-      final count = people[t.zone] ?? 0;
-      if (t.number == null || t.count != count) {
-        t.oldNumber?.dispose();
-        t.oldNumber = t.number;
-        t.number = _lay('$count', KType.micro.weight(760).tabular);
-        t.count = count;
-        t.roll
-          ..value = t.oldNumber == null ? 1 : 0
-          ..target = 1;
-      }
-      final problems = alerts[t.zone] ?? 0;
-      if (t.problems == null || t.alerts != problems) {
-        // The last number stays while the marker shrinks away.
-        if (problems > 0 || t.problems == null) {
-          t.problems?.dispose();
-          t.problems = _lay('$problems', KType.micro.weight(800));
-        }
-        t.alerts = problems;
-      }
-      t.name ??= _lay(t.zone.label, KType.label);
+      _write(t, people[t.zone] ?? 0, alerts[t.zone] ?? 0, style);
     }
   }
 
+  void _write(_Tag t, int count, int alerts, _TagStyle style) {
+    if (t.pinCount != null && t.count != count) {
+      t.pinCount!.change(count);
+      t.labelCount!.change(count);
+      t.roll
+        ..value = 0
+        ..target = 1;
+    }
+    t
+      ..count = count
+      ..pinCount ??= _Count(
+        KType.micro.weight(760).tabular.tint(style.onQuiet),
+        style.scaler,
+        count,
+      )
+      ..labelCount ??= _Count(
+        KType.label.weight(820).tabular.tint(style.onLoud),
+        style.scaler,
+        count,
+      )
+      ..name ??= _lay(t.zone.label, KType.label.tint(style.onLoud));
+    if (t.problems == null || t.alerts != alerts && alerts > 0) {
+      // The last number stays while the marker shrinks away.
+      t.problems?.dispose();
+      t.problems = _lay(
+        '$alerts',
+        KType.micro.weight(800).tint(Plate.orange.onFill),
+      );
+    }
+    t.alerts = alerts;
+  }
+
   TextPainter _lay(String text, TextStyle style) => TextPainter(
-    text: TextSpan(text: text, style: style.tint(const Color(0xFFFFFFFF))),
+    text: TextSpan(text: text, style: style),
     textDirection: TextDirection.ltr,
     textScaler: _style!.scaler,
   )..layout();
@@ -549,9 +644,12 @@ class MapTags {
   /// The zone whose tag is at [p].
   Zone? at(Offset p) {
     for (final t in _tags) {
-      if (t.pin.target > 0 && t.pinRect.inflate(8).contains(p) ||
-          t.label.target > 0 && t.labelRect.inflate(4).contains(p) ||
-          t.marker.target > 0 && t.markerRect.inflate(8).contains(p)) {
+      final parts = [
+        (t.pin, t.pinRect),
+        (t.label, t.labelRect),
+        (t.marker, t.markerRect),
+      ];
+      if (parts.any((e) => e.$1.target > 0 && e.$2.inflate(3).contains(p))) {
         return t.zone;
       }
     }
@@ -569,7 +667,7 @@ class MapTags {
   static const _tail = 4.0;
   static const _margin = 3.0;
 
-  void paint(Canvas canvas, MapFit fit, FloorScene scene) {
+  void paint(Canvas canvas, _Fit fit, FloorScene scene) {
     _Tag? chosen;
     for (final t in _tags) {
       if (t.pin.value > .01) _paintPin(canvas, t, fit, scene);
@@ -586,13 +684,13 @@ class MapTags {
     }
   }
 
-  void _paintPin(Canvas canvas, _Tag t, MapFit fit, FloorScene scene) {
+  void _paintPin(Canvas canvas, _Tag t, _Fit fit, FloorScene scene) {
     final anchor = _anchors[t.zone]!;
     final tip =
         fit.toScreen(anchor.at + scene.sway) + Offset(0, anchor.below ? 3 : -3);
-    final n = t.number!;
-    final height = n.height + 3;
-    final width = math.max(height, n.width + 10);
+    final count = t.pinCount!;
+    final height = count.height + 3;
+    final width = math.max(height, count.width + 10);
     final rect = _inside(
       Rect.fromLTWH(
         tip.dx - width / 2,
@@ -605,36 +703,15 @@ class MapTags {
     t.pinRect = rect;
     _grown(canvas, tip, t.pin.value, () {
       _bubble(canvas, rect, tip, _style!.quiet, 6);
-      _number(canvas, t, rect.center, _style!.onQuiet);
-    });
-  }
-
-  void _paintLabel(Canvas canvas, _Tag t) {
-    final rect = t.labelRect;
-    final name = t.name!;
-    final n = t.number!;
-    _grown(canvas, t.labelTip, t.label.value, () {
-      _bubble(canvas, rect, t.labelTip, _style!.loud, 9);
-      _text(
-        canvas,
-        name,
-        Offset(rect.left + 11, rect.center.dy - name.height / 2),
-        _style!.onLoud,
-      );
-      _number(
-        canvas,
-        t,
-        Offset(rect.right - 11 - n.width / 2, rect.center.dy),
-        _style!.onLoud,
-      );
+      count.paint(canvas, rect.center, t.roll.value);
     });
   }
 
   /// Hangs the label over the far edge of its zone, clear of what stands there.
-  void _placeLabel(_Tag t, MapFit fit, FloorScene scene) {
+  void _placeLabel(_Tag t, _Fit fit, FloorScene scene) {
     final height = t.name!.height + 9;
-    final width = t.name!.width + 7 + t.number!.width + 22;
-    final spare = t.alerts > 0 ? t.number!.height + 10 : 0.0;
+    final width = t.name!.width + 8 + t.labelCount!.width + 22;
+    final spare = t.alerts > 0 ? t.problems!.height + 10 : 0.0;
     final area = ClubPlan.areas[t.zone]!;
     final x = fit.toScreen(Offset(area.center.dx - area.center.dy, 0)).dx;
     final left = clampDouble(
@@ -656,58 +733,81 @@ class MapTags {
       ..labelTip = Offset(x, bottom + _tail);
   }
 
+  void _paintLabel(Canvas canvas, _Tag t) {
+    final rect = t.labelRect;
+    _grown(canvas, t.labelTip, t.label.value, () {
+      _bubble(canvas, rect, t.labelTip, _style!.loud, 9);
+      t.name!.paint(
+        canvas,
+        Offset(rect.left + 11, rect.center.dy - t.name!.height / 2),
+      );
+      t.labelCount!.paint(
+        canvas,
+        Offset(rect.right - 11 - t.labelCount!.width / 2, rect.center.dy),
+        t.roll.value,
+      );
+    });
+  }
+
+  /// [chosen] is the tag whose label shows, if any.
   void _paintMarker(
     Canvas canvas,
     _Tag t,
-    MapFit fit,
+    _Fit fit,
     FloorScene scene,
     _Tag? chosen,
   ) {
     final n = t.problems!;
     final size = n.height + 6;
-    final tip = fit.toScreen(scene.above(t.zone, 1.9));
+    final tip = fit.toScreen(scene.above(t.zone));
     final bob = math.sin(_clock * 3.4 + t.zone.index * 1.7) * 2;
-    final over = Rect.fromLTWH(
-      tip.dx - size / 2,
-      tip.dy - _tail - size - 2 + bob,
+    final over = _besidePins(
+      Rect.fromLTWH(tip.dx - size / 2, tip.dy - _tail - size - 2, size, size),
+    ).shift(Offset(0, bob));
+    // It moves aside for the name of its own zone, and makes room for others.
+    final aside = clampDouble(t.label.value, 0, 1);
+    final beside = Rect.fromLTWH(
+      t.labelRect.right + 4,
+      t.labelRect.center.dy - size / 2 + bob,
       size,
       size,
     );
-    // It moves aside for the name of its own zone, and makes room for others.
-    final aside = t.label.value.clamp(0.0, 1.0);
-    final rect = Rect.lerp(
-      over,
-      Rect.fromLTWH(
-        t.labelRect.right + 4,
-        t.labelRect.center.dy - size / 2 + bob,
-        size,
-        size,
-      ),
-      aside,
-    )!;
+    final rect = Rect.lerp(over, beside, aside)!;
     t.markerRect = rect;
     final covered =
         chosen != null &&
         !identical(chosen, t) &&
         chosen.labelRect.inflate(5).overlaps(over);
-    final room = covered ? 1 - chosen.label.value.clamp(0.0, 1.0) : 1.0;
-    final faded = scene.dimOf(t.zone) * .7;
-    Color tone(Color c) => Color.lerp(c, _style!.ground, faded)!;
+    final room = covered ? 1 - clampDouble(chosen.label.value, 0, 1) : 1.0;
     _grown(canvas, rect.bottomCenter, t.marker.value * room, () {
       _bubble(
         canvas,
         rect,
         aside > .5 ? null : rect.bottomCenter,
-        tone(Plate.orange.fill),
+        Color.lerp(
+          Plate.orange.fill,
+          _style!.ground,
+          scene.dimOf(t.zone) * .7,
+        )!,
         size / 2,
       );
-      _text(
-        canvas,
-        n,
-        rect.center - Offset(n.width / 2, n.height / 2),
-        tone(Plate.orange.onFill),
-      );
+      n.paint(canvas, rect.center - Offset(n.width / 2, n.height / 2));
     });
+  }
+
+  /// Moves [r] sideways when a count is in the way.
+  Rect _besidePins(Rect r) {
+    for (final t in _tags) {
+      final pin = t.pinRect.inflate(3);
+      if (t.pin.target == 0 || !pin.overlaps(r)) continue;
+      r = r.shift(
+        Offset(
+          r.center.dx < pin.center.dx ? pin.left - r.right : pin.right - r.left,
+          0,
+        ),
+      );
+    }
+    return r;
   }
 
   /// Moves [r] so that it stays in the picture.
@@ -773,38 +873,5 @@ class MapTags {
       );
     }
     canvas.drawPath(path, Paint()..color = color);
-  }
-
-  /// The count, centred on [at].
-  void _number(Canvas canvas, _Tag t, Offset at, Color ink) {
-    final n = t.number!;
-    final old = t.oldNumber;
-    final roll = t.roll.value.clamp(0.0, 1.0);
-    Offset corner(TextPainter p) => at - Offset(p.width / 2, p.height / 2);
-    if (old == null || roll >= 1) {
-      _text(canvas, n, corner(n), ink);
-      return;
-    }
-    canvas.save();
-    canvas.clipRect(
-      Rect.fromCenter(
-        center: at,
-        width: math.max(n.width, old.width),
-        height: n.height,
-      ),
-    );
-    _text(canvas, old, corner(old) - Offset(0, n.height * roll), ink);
-    _text(canvas, n, corner(n) + Offset(0, n.height * (1 - roll)), ink);
-    canvas.restore();
-  }
-
-  void _text(Canvas canvas, TextPainter p, Offset at, Color color) {
-    final span = p.text! as TextSpan;
-    if (span.style?.color != color) {
-      p
-        ..text = TextSpan(text: span.text, style: span.style?.tint(color))
-        ..layout();
-    }
-    p.paint(canvas, at);
   }
 }

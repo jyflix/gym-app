@@ -197,10 +197,9 @@ class KSegmented<T> extends StatelessWidget {
                                       ? (onFloor ? k.floor : k.ink)
                                       : (onFloor ? k.onFloorMuted : k.muted),
                                 ),
-                                child: Text(
-                                  labelOf(o),
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  child: Text(labelOf(o), maxLines: 1),
                                 ),
                               ),
                             ),

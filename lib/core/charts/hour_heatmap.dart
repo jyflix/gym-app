@@ -4,8 +4,9 @@ import 'package:flutter/widgets.dart';
 
 import '../format.dart';
 import 'cell_grid.dart';
-import 'chart_axes.dart';
+import 'cell_layout.dart';
 import 'chart_empty.dart';
+import 'chart_scale.dart';
 
 /// The busy hours of a week: a row per day, a column per hour.
 ///
@@ -73,16 +74,13 @@ class HourHeatmap extends StatelessWidget {
       if (v < cells[quietest]) quietest = i;
     }
     return CellGrid(
-      rows: values.length,
-      columns: hours,
+      shape: CellShape.table(rows: values.length, columns: hours),
       values: cells,
-      byColumn: false,
       rowNames: [
         for (var d = 0; d < values.length; d++)
           Fmt.shortWeekday(DateTime(2024, 1, 1 + d)),
       ],
       columnNames: [for (var h = 0; h < hours; h += 3) (h, Fmt.time(slot(h)))],
-      square: false,
       wave: (row, column) => (row + column).toDouble(),
       format: format,
       nameOf: name,

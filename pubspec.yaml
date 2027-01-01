@@ -29,6 +29,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  assets:
+    - assets/fonts/Archivo-OFL.txt
+    - assets/fonts/Phosphor-LICENSE.txt
   fonts:
     - family: Archivo
       fonts:
