@@ -86,6 +86,21 @@ jobs:
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           script: python3 tool/try_on_android.py app-release.apk
+      # Only while this is new: a look at the emulator through the log.
+      - name: Small pictures in the log
+        if: always()
+        run: |
+          pip3 install -q --break-system-packages pillow || pip3 install -q pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('build/phone/*.png')):
+              im = Image.open(f).convert('RGB')
+              im.thumbnail((300, 660))
+              b = io.BytesIO()
+              im.save(b, 'JPEG', quality=62)
+              print('PIC', f, base64.b64encode(b.getvalue()).decode())
+          PY
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -126,3 +141,27 @@ jobs:
           xcrun simctl bootstatus "$phone" -b
           echo "PHONE=$phone" >> "$GITHUB_ENV"
       - run: flutter test integration_test -d "$PHONE" --dart-define=KNURL_NOW=2027-03-10T17:20
+      # Only while this is new: a look at the simulator through the log.
+      - name: Small pictures in the log
+        if: always()
+        run: |
+          flutter build ios --simulator --debug --dart-define=KNURL_NOW=2027-03-10T17:20
+          xcrun simctl install "$PHONE" build/ios/iphonesimulator/Runner.app
+          mkdir -p build/phone
+          xcrun simctl launch "$PHONE" club.knurl.app
+          sleep 15
+          xcrun simctl io "$PHONE" screenshot build/phone/1.png
+          xcrun simctl ui "$PHONE" appearance dark
+          sleep 4
+          xcrun simctl io "$PHONE" screenshot build/phone/2.png
+          pip3 install -q --break-system-packages pillow || pip3 install -q pillow
+          python3 - <<'PY'
+          import base64, glob, io
+          from PIL import Image
+          for f in sorted(glob.glob('build/phone/*.png')):
+              im = Image.open(f).convert('RGB')
+              im.thumbnail((300, 660))
+              b = io.BytesIO()
+              im.save(b, 'JPEG', quality=62)
+              print('PIC', f, base64.b64encode(b.getvalue()).decode())
+          PY
