@@ -16,6 +16,8 @@ class WearDial extends StatelessWidget {
     this.size = 44,
     this.onFloor = false,
     this.delay = Duration.zero,
+    this.swingsIn = true,
+    this.tag,
     this.child,
   });
 
@@ -26,6 +28,13 @@ class WearDial extends StatelessWidget {
   /// Colours for the dark floor.
   final bool onFloor;
   final Duration delay;
+
+  /// The needle comes up from its pin when the dial appears. Otherwise it is
+  /// there already.
+  final bool swingsIn;
+
+  /// Carries the dial over to the dial with the same tag on the next screen.
+  final String? tag;
 
   /// Sits in the gap at the bottom.
   final Widget? child;
@@ -38,33 +47,27 @@ class WearDial extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final k = context.k;
+    final face = _Face(
+      wear: wear,
+      onFloor: onFloor,
+      from: swingsIn ? 0 : null,
+      delay: delay,
+    );
     return SizedBox.square(
       dimension: size,
       child: Stack(
         alignment: Alignment.center,
         children: [
           Positioned.fill(
-            child: RepaintBoundary(
-              child: SpringBuilder(
-                from: 0,
-                to: wear.clamp(0, full),
-                mass: Mass.kg25,
-                delay: delay,
-                builder: (context, v, _) => CustomPaint(
-                  painter: DialPainter(
-                    // It can't go below zero: it bounces off the pin.
-                    value: v < 0 ? -v * .6 : math.min(v, full),
-                    ground: onFloor ? k.floor : k.surface,
-                    ink: onFloor ? k.onFloor : k.ink,
-                    track: onFloor ? k.onFloor.withValues(alpha: .2) : k.sunken,
-                    calm: onFloor ? k.onFloorMuted : k.faint,
-                    warn: onFloor ? Plate.yellow.inkOnDark : k.warn,
-                    bad: onFloor ? Plate.red.inkOnDark : k.bad,
+            child: tag == null
+                ? face
+                : Hero(
+                    tag: 'dial-$tag',
+                    // The needle keeps its place on the way.
+                    flightShuttleBuilder: (_, _, _, _, _) =>
+                        _Face(wear: wear, onFloor: onFloor),
+                    child: face,
                   ),
-                ),
-              ),
-            ),
           ),
           if (child != null)
             Positioned(
@@ -74,6 +77,47 @@ class WearDial extends StatelessWidget {
               child: child!,
             ),
         ],
+      ),
+    );
+  }
+}
+
+/// The scale and the needle, as big as there is room.
+class _Face extends StatelessWidget {
+  const _Face({
+    required this.wear,
+    required this.onFloor,
+    this.from,
+    this.delay = Duration.zero,
+  });
+
+  final double wear;
+  final bool onFloor;
+  final double? from;
+  final Duration delay;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.k;
+    return RepaintBoundary(
+      child: SpringBuilder(
+        from: from,
+        to: wear.clamp(0, WearDial.full),
+        mass: Mass.kg25,
+        delay: delay,
+        builder: (context, v, _) => CustomPaint(
+          size: Size.infinite,
+          painter: DialPainter(
+            // It can't go below zero: it bounces off the pin.
+            value: v < 0 ? -v * .6 : math.min(v, WearDial.full),
+            ground: onFloor ? k.floor : k.surface,
+            ink: onFloor ? k.onFloor : k.ink,
+            track: onFloor ? k.onFloor.withValues(alpha: .2) : k.sunken,
+            calm: onFloor ? k.onFloorMuted : k.faint,
+            warn: onFloor ? Plate.yellow.inkOnDark : k.warn,
+            bad: onFloor ? Plate.red.inkOnDark : k.bad,
+          ),
+        ),
       ),
     );
   }

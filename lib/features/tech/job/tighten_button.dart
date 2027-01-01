@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
@@ -87,10 +88,20 @@ class _TightenButtonState extends State<TightenButton>
       hint: 'Double tap and hold to confirm',
       onLongPress: () => _hold.value = 1,
       excludeSemantics: true,
-      child: GestureDetector(
-        onTapDown: (_) => _down(),
-        onTapUp: (_) => _up(),
-        onTapCancel: _up,
+      child: RawGestureDetector(
+        gestures: {
+          // A long press keeps going when the thumb slips a little.
+          LongPressGestureRecognizer:
+              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+                () => LongPressGestureRecognizer(
+                  duration: const Duration(milliseconds: 80),
+                ),
+                (press) => press
+                  ..onLongPressDown = ((_) => _down())
+                  ..onLongPressUp = _up
+                  ..onLongPressCancel = _up,
+              ),
+        },
         child: AnimatedBuilder(
           animation: _hold,
           builder: (context, _) {

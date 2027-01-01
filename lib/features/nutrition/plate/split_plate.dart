@@ -122,6 +122,7 @@ class SplitPainter extends CustomPainter {
     this.start = 0,
     this.type,
     this.words = const [],
+    this.margin = 10,
   });
 
   /// Where protein starts, in turns from the top.
@@ -134,6 +135,9 @@ class SplitPainter extends CustomPainter {
   /// Needed for [words].
   final RimType? type;
   final List<String> words;
+
+  /// Room on a part that its words leave free.
+  final double margin;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -176,6 +180,7 @@ class SplitPainter extends CustomPainter {
         mid: mid,
         at: at + sweep / 2,
         sweep: sweep,
+        margin: margin,
       );
     }
     canvas.restore();
@@ -200,6 +205,7 @@ void paintRimWords(
   required double mid,
   required double at,
   required double sweep,
+  double margin = 10,
 }) {
   final style = KType.make(
     math.max(11.5, r * .1),
@@ -208,7 +214,7 @@ void paintRimWords(
     height: 1,
   ).tint(color);
   for (final text in options) {
-    if (type.widthOf(text, style) > sweep * mid - 10) continue;
+    if (type.widthOf(text, style) > sweep * mid - margin) continue;
     type.paint(canvas, text, style, radius: mid, angle: at);
     return;
   }

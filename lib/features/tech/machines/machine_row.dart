@@ -37,10 +37,7 @@ class MachineRow extends StatelessWidget {
           children: [
             HeroMode(
               enabled: fly,
-              child: Hero(
-                tag: 'dial-${m.id}',
-                child: WearDial(wear: m.wearAt(now())),
-              ),
+              child: WearDial(wear: m.wearAt(now()), tag: m.id),
             ),
             const H(14),
             Expanded(

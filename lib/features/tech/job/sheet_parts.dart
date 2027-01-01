@@ -54,43 +54,54 @@ class CostField extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    children: [
-      KField(
-        label: label,
-        controller: controller,
-        prefixText: '${Fmt.currency} ',
-        hint: '0',
-        helper: helper,
-        keyboardType: TextInputType.number,
-        textInputAction: TextInputAction.done,
-        inputFormatters: [
-          TextInputFormatter.withFunction((before, after) {
-            final digits = after.text.replaceAll(RegExp('[^0-9]'), '');
-            if (digits.length > 7) return before;
-            return _written(int.tryParse(digits) ?? 0);
-          }),
-        ],
-      ),
-      const V(Gap.sm),
-      Row(
-        spacing: Gap.sm,
-        children: [
-          for (final sum in _sums)
-            Expanded(
-              child: KButton(
-                '+ ${Fmt.number(sum)}',
-                kind: KButtonKind.tonal,
-                size: KButtonSize.medium,
-                expand: true,
-                haptic: Haptic.select,
-                onPressed: () =>
-                    controller.value = _written(amountIn(controller) + sum),
-              ),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Theme(
+          // Without this the currency stays hidden until somebody types.
+          data: theme.copyWith(
+            inputDecorationTheme: theme.inputDecorationTheme.copyWith(
+              floatingLabelBehavior: FloatingLabelBehavior.always,
             ),
-        ],
-      ),
-    ],
-  );
+          ),
+          child: KField(
+            label: label,
+            controller: controller,
+            prefixText: '${Fmt.currency} ',
+            hint: '0',
+            helper: helper,
+            keyboardType: TextInputType.number,
+            textInputAction: TextInputAction.done,
+            inputFormatters: [
+              TextInputFormatter.withFunction((before, after) {
+                final digits = after.text.replaceAll(RegExp('[^0-9]'), '');
+                if (digits.length > 7) return before;
+                return _written(int.tryParse(digits) ?? 0);
+              }),
+            ],
+          ),
+        ),
+        const V(Gap.sm),
+        Row(
+          spacing: Gap.sm,
+          children: [
+            for (final sum in _sums)
+              Expanded(
+                child: KButton(
+                  '+ ${Fmt.number(sum)}',
+                  kind: KButtonKind.tonal,
+                  size: KButtonSize.medium,
+                  expand: true,
+                  haptic: Haptic.select,
+                  onPressed: () =>
+                      controller.value = _written(amountIn(controller) + sum),
+                ),
+              ),
+          ],
+        ),
+      ],
+    );
+  }
 }

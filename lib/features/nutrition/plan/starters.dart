@@ -45,10 +45,7 @@ double weeklyChange(double kcal, double upkeep) => (kcal - upkeep) * 7 / 7700;
 }) {
   final week = weeklyChange(kcal, upkeep);
   if (kcal < 1200) {
-    return (
-      text: 'Nobody gets enough of everything below 1,200 kcal',
-      wise: false,
-    );
+    return (text: 'Too little to get enough of everything', wise: false);
   }
   final by = Fmt.kg(math.max(.1, (week.abs() * 10).round() / 10));
   if (week.abs() < .05) {
@@ -56,7 +53,7 @@ double weeklyChange(double kcal, double upkeep) => (kcal - upkeep) * 7 / 7700;
   }
   if (week < 0) {
     return week < -kg * .01
-        ? (text: 'Takes off $by a week, too fast to last', wise: false)
+        ? (text: 'Takes off $by a week, too fast', wise: false)
         : (text: 'Takes off about $by a week', wise: true);
   }
   return week > kg * .0075
@@ -141,6 +138,17 @@ PlanDraft startFrom(
     ),
   };
 }
+
+/// What the starters suggest for one meal, for someone who eats [e].
+List<PlannedMeal> ideasFor(MealSlot slot, Eating e) => [
+  for (final s in const [
+    Starter.balanced,
+    Starter.leaner,
+    Starter.muscle,
+    Starter.plants,
+  ])
+    ?_ideas(s, e)[slot],
+];
 
 /// Something with protein that fits how a client eats, for the middle of a
 /// sentence.

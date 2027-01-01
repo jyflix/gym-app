@@ -176,10 +176,8 @@ class _ReportFormState extends State<_ReportForm> {
           labelOf: (p) => p == Priority.low ? 'Later' : p.label,
           onChanged: (p) => setState(() => _soon = p),
         ),
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.base,
-          curve: Motion.move,
-          alignment: Alignment.topCenter,
           child: _machine == null
               ? const SizedBox(width: double.infinity)
               : Padding(

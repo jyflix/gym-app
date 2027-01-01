@@ -225,32 +225,30 @@ class _Gauge extends StatelessWidget {
           children: [
             HeroMode(
               enabled: flies,
-              child: Hero(
-                tag: 'dial-${machine.id}',
-                child: WearDial(
-                  wear: machine.wearAt(now()),
-                  size: size,
-                  onFloor: true,
-                  delay: delay,
-                  child: MediaQuery.withNoTextScaling(
-                    child: Column(
-                      children: [
-                        Text(
-                          '${days.abs()}',
-                          style: KType.figure
-                              .size(size * .23)
-                              .tint(days < 0 ? Plate.red.inkOnDark : k.onFloor),
-                        ),
-                        Text(
-                          days < 0
-                              ? 'late'
-                              : days == 1
-                              ? 'day'
-                              : 'days',
-                          style: KType.micro.tint(k.onFloorMuted),
-                        ),
-                      ],
-                    ),
+              child: WearDial(
+                tag: machine.id,
+                wear: machine.wearAt(now()),
+                size: size,
+                onFloor: true,
+                delay: delay,
+                child: MediaQuery.withNoTextScaling(
+                  child: Column(
+                    children: [
+                      Text(
+                        '${days.abs()}',
+                        style: KType.figure
+                            .size(size * .23)
+                            .tint(days < 0 ? Plate.red.inkOnDark : k.onFloor),
+                      ),
+                      Text(
+                        days < 0
+                            ? 'late'
+                            : days == 1
+                            ? 'day'
+                            : 'days',
+                        style: KType.micro.tint(k.onFloorMuted),
+                      ),
+                    ],
                   ),
                 ),
               ),

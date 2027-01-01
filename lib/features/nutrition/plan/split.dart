@@ -39,6 +39,30 @@ class Split {
 
   double of(Macro m) => shares[m.index];
 
+  /// Whole percent that always add up to 100.
+  int percentOf(Macro m) {
+    final protein = (shares[0] * 100).round();
+    final fat = (shares[2] * 100).round();
+    return switch (m) {
+      Macro.protein => protein,
+      Macro.carbs => 100 - protein - fat,
+      Macro.fat => fat,
+    };
+  }
+
+  /// Whether [m] can't give anything more.
+  bool isLeast(Macro m) => of(m) <= least[m.index] + .0005;
+
+  /// The fewest and the most grams of [m] in a day of [kcal].
+  (double, double) rangeOf(Macro m, double kcal) {
+    final others = 1 - least.fold(0.0, (a, b) => a + b) + least[m.index];
+    final per = kcal / m.kcalPerGram;
+    return (
+      (least[m.index] * per).ceilToDouble(),
+      (others * per).floorToDouble(),
+    );
+  }
+
   /// Where each part ends, in turns from the top.
   List<double> get ends => [
     start + shares[0],

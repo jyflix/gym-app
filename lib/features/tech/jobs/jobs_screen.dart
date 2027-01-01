@@ -139,11 +139,7 @@ class _AtHand extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const V(22),
-        AnimatedSize(
-          duration: Motion.slow,
-          curve: Motion.move,
-          alignment: Alignment.topCenter,
-          clipBehavior: Clip.none,
+        _RailSize(
           child: WorkshopRail(
             key: spots.rail,
             pushes: spots.pushes,
@@ -183,6 +179,24 @@ class _AtHand extends ConsumerWidget {
       ],
     );
   }
+}
+
+/// Follows the height of the tag without cutting off what swings out of it.
+class _RailSize extends StatelessWidget {
+  const _RailSize({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Motion.reduced(context)
+      ? child
+      : AnimatedSize(
+          duration: Motion.slow,
+          curve: Motion.move,
+          alignment: Alignment.topCenter,
+          clipBehavior: Clip.none,
+          child: child,
+        );
 }
 
 /// The tag on the rail. Opens the whole job.

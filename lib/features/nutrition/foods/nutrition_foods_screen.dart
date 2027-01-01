@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
-import '../log/glide.dart';
 import 'food_facts.dart';
 import 'food_row.dart';
 import 'food_sheet.dart';

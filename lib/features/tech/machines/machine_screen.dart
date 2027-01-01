@@ -93,31 +93,33 @@ class _Service extends ConsumerWidget {
       padding: KScreen.pagePadding(context).copyWith(top: 18),
       child: Column(
         children: [
-          Hero(
-            tag: 'dial-${m.id}',
-            child: WearDial(
-              wear: m.wearAt(t),
-              size: size,
-              onFloor: true,
-              delay: const Duration(milliseconds: 160),
-              child: MediaQuery.withClampedTextScaling(
-                maxScaleFactor: 1.2,
-                child: Column(
-                  children: [
-                    RollingNumber(
+          WearDial(
+            tag: m.id,
+            wear: m.wearAt(t),
+            size: size,
+            onFloor: true,
+            swingsIn: false,
+            child: MediaQuery.withClampedTextScaling(
+              maxScaleFactor: 1.2,
+              child: Column(
+                children: [
+                  // Half a year has three wide digits.
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: RollingNumber(
                       days.abs(),
                       style: KType.hero
                           .size(size * .22)
                           .tint(late ? Plate.red.inkOnDark : k.onFloor),
                       mass: Mass.kg25,
                     ),
-                    Text(
-                      '${days.abs() == 1 ? 'day' : 'days'} ${late ? 'late' : 'to service'}',
-                      maxLines: 1,
-                      style: KType.caption.tint(k.onFloorMuted),
-                    ),
-                  ],
-                ),
+                  ),
+                  Text(
+                    '${days.abs() == 1 ? 'day' : 'days'} ${late ? 'late' : 'to service'}',
+                    maxLines: 1,
+                    style: KType.caption.tint(k.onFloorMuted),
+                  ),
+                ],
               ),
             ),
           ),

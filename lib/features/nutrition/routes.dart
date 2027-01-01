@@ -1,11 +1,11 @@
 import 'package:flutter/widgets.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../app/stub.dart';
 import '../common/inbox_screen.dart';
 import 'client/nutrition_client_screen.dart';
 import 'clients/nutrition_clients_screen.dart';
 import 'foods/nutrition_foods_screen.dart';
+import 'plan/nutrition_plan_screen.dart';
 import 'today/nutrition_today_screen.dart';
 
 /// Tab roots, in the order of the role's tab bar.
@@ -32,6 +32,9 @@ final List<RouteBase> nutritionRoutes = [
   ),
   GoRoute(
     path: '/nutrition/plan/:id',
-    builder: (_, _) => const Stub('/nutrition/plan/:id'),
+    builder: (_, state) => NutritionPlanScreen(
+      key: ValueKey(state.pathParameters['id']),
+      id: state.pathParameters['id'] ?? '',
+    ),
   ),
 ];

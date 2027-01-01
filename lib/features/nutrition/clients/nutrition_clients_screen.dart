@@ -7,7 +7,6 @@ import '../../../data/data.dart';
 import '../../shared/person_picker.dart';
 import '../log/client_log.dart';
 import '../log/day_dots.dart';
-import '../log/glide.dart';
 import '../log/open_client.dart';
 import '../log/words.dart';
 import 'client_row.dart';
