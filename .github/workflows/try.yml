@@ -1,0 +1,59 @@
+name: Try
+# Temporary: looks for a setup in which the emulator survives.
+on:
+  push:
+    paths: ['.github/workflows/try.yml']
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: try-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  walk:
+    name: Try ${{ matrix.how.name }} (${{ matrix.who.name }})
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        who:
+          - { name: front desk, walk: "Explore '^Front desk' 'Step in' '^Members$' '^Sign-ups' '^Till$' '^Lockers$'" }
+          - { name: long, walk: "" }
+        how:
+          - { name: host headless, options: -no-window -gpu host }
+          - { name: host window, options: -gpu host }
+          - { name: auto, options: -no-window -gpu auto }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: knurl-android
+          run-id: 53130022334
+          github-token: ${{ github.token }}
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: A screen without a screen
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -qy xvfb mesa-utils libgl1-mesa-dri libegl1 libegl-mesa0 mesa-vulkan-drivers libxcb-cursor0 libxkbcommon-x11-0 libpulse0 > /dev/null
+          Xvfb :99 -screen 0 1400x2600x24 +extension GLX > /tmp/xvfb.log 2>&1 &
+          sleep 3
+          echo "DISPLAY=:99" >> "$GITHUB_ENV"
+          DISPLAY=:99 glxinfo -B | head -20
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-snapshot -noaudio -no-boot-anim -camera-back emulated ${{ matrix.how.options }}
+          script: bash tool/_deathwatch.sh app-release.apk ${{ matrix.who.walk }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: try-${{ strategy.job-index }}
+          path: build/phone
