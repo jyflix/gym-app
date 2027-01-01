@@ -214,6 +214,9 @@ void main() {
           as: as,
           at: DateTime(2027, 3, 10, 3),
           then: (stage) async {
+            // The last one goes home.
+            stage.store.set(stage.gym.copyWith(visits: const []));
+            await pass(tester);
             expect(find.textContaining('in right now'), findsOneWidget);
             expect(tester.takeException(), isNull);
           },
