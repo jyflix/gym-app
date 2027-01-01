@@ -521,7 +521,7 @@ class FigureStyle {
     padTop: const Color(0xFF4A515B),
     floorLine: const Color(0xFF4A515B),
     shadow: const Color(0x73000000),
-    gap: k.floor,
+    gap: const Color(0xFFBCC3CB),
     plate: k.plate,
   );
 
@@ -539,7 +539,7 @@ class FigureStyle {
           padTop: const Color(0xFFD9DEE3),
           floorLine: const Color(0xFFBCC4CC),
           shadow: const Color(0x24000000),
-          gap: k.surface,
+          gap: const Color(0xFF4A515B),
           plate: k.plate,
         );
 
@@ -563,7 +563,7 @@ class FigureStyle {
   final Color floorLine;
   final Color shadow;
 
-  /// Thin outline that separates a limb from the body behind it.
+  /// Shade a limb casts on the body behind it.
   final Color gap;
 
   /// Colour of the weights.

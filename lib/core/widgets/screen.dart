@@ -193,7 +193,7 @@ class _KScreenState extends State<KScreen> {
                 ? _hero(context, heading, top)
                 : Padding(
                     padding: EdgeInsets.only(
-                      top: top + _barHeight + (leading == null ? 0 : 4),
+                      top: top + _barHeight + (leading == null ? 0 : 8),
                       bottom: heading == null ? 0 : 20,
                     ),
                     child: heading,
@@ -315,7 +315,7 @@ class _KScreenState extends State<KScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(height: top + _barHeight),
+          SizedBox(height: top + _barHeight + 8),
           AnimatedBuilder(
             animation: _offset,
             builder: (context, child) {

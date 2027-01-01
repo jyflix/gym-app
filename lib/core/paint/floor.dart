@@ -112,15 +112,15 @@ class FleckPainter extends CustomPainter {
     final paints = [
       Paint()
         ..color = Color.alphaBlend(
-          const Color(0xFFFFFFFF).withValues(alpha: .14),
+          const Color(0xFFFFFFFF).withValues(alpha: .1),
           ground,
         ),
       Paint()
         ..color = Color.alphaBlend(
-          const Color(0xFFFFFFFF).withValues(alpha: .27),
+          const Color(0xFFFFFFFF).withValues(alpha: .19),
           ground,
         ),
-      Paint()..color = Color.lerp(ground, accent, .78)!,
+      Paint()..color = Color.lerp(ground, accent, .56)!,
     ];
     for (var y = 0.0; y < size.height; y += _tile) {
       for (var x = 0.0; x < size.width; x += _tile) {

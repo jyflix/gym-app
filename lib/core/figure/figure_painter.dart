@@ -263,13 +263,13 @@ class FigurePainter extends CustomPainter {
       );
     }
 
-    // Near leg, with a hairline gap where it crosses the body.
+    // Near leg, with a line of shade where it crosses the body.
     canvas.save();
     canvas.clipPath(torso);
     final gap = _fill(style.gap);
     final d = b.knee - b.hipNear;
     final start = b.hipNear + d * .34;
-    canvas.drawPath(_bone(start, b.knee, 5.4, 4.6), gap..color = style.gap);
+    canvas.drawPath(_bone(start, b.knee, 4.6, 4.7), gap);
     canvas.restore();
     _drawBone(canvas, b.hipNear, b.knee, 5.4, 3.9, style.near);
     _drawBone(canvas, b.knee, b.ankle, 3.8, 2.4, style.near);
@@ -332,7 +332,7 @@ class FigurePainter extends CustomPainter {
         ..addOval(Rect.fromCircle(center: b.head, radius: Bones.head)),
     );
     canvas.drawPath(
-      _bone(Offset.lerp(b.shoulderNear, b.elbow, .34)!, b.elbow, 3.9, 3.8),
+      _bone(Offset.lerp(b.shoulderNear, b.elbow, .12)!, b.elbow, 3.2, 3.8),
       gap,
     );
     canvas.drawPath(_bone(b.elbow, b.hand, 3.8, 3.2), gap);
@@ -626,7 +626,7 @@ class FigurePainter extends CustomPainter {
           ..addOval(Rect.fromCircle(center: b.head, radius: Bones.head)),
       );
       canvas.drawPath(
-        _bone(Offset.lerp(shoulder, elbow, .3)!, elbow, 4, 3.8),
+        _bone(Offset.lerp(shoulder, elbow, .12)!, elbow, 3.2, 3.8),
         _fill(style.gap),
       );
       canvas.drawPath(_bone(elbow, hand, 3.6, 3.2), _fill(style.gap));
