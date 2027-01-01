@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/rendering.dart' show OverflowBoxFit;
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
@@ -177,6 +178,7 @@ class _Number extends StatelessWidget {
           );
           final aside = beside == 0 ? 0.0 : beside + 7;
           final row = Row(
+            mainAxisSize: MainAxisSize.min,
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               // Keeps the digits exactly in the middle.
@@ -211,11 +213,18 @@ class _Number extends StatelessWidget {
               ),
             ],
           );
-          if (!stacked) return row;
+          // A digit on its way out can need more room for a moment, when the next
+          // number is shorter.
+          final number = OverflowBox(
+            maxWidth: double.infinity,
+            fit: OverflowBoxFit.deferToChild,
+            child: row,
+          );
+          if (!stacked) return number;
           return Column(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              row,
+              number,
               Text(unit, style: name.tint(k.onFloorMuted)),
             ],
           );

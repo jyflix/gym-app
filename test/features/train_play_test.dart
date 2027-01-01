@@ -1,5 +1,4 @@
 import 'package:clock/clock.dart' hide now;
-import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
@@ -12,6 +11,7 @@ import 'package:knurl/features/train/active_workout.dart';
 import 'package:knurl/features/train/done/comparison.dart';
 import 'package:knurl/features/train/done/done_screen.dart';
 import 'package:knurl/features/train/plates/plates_screen.dart';
+import 'package:knurl/features/train/play/dial.dart';
 import 'package:knurl/features/train/play/night.dart';
 import 'package:knurl/features/train/play/plan_row.dart';
 import 'package:knurl/features/train/play/slab.dart';
@@ -19,6 +19,7 @@ import 'package:knurl/features/train/play/workout_player.dart';
 import 'package:knurl/features/train/routes.dart';
 import 'package:knurl/features/train/train_screen.dart';
 import 'package:knurl/features/train/workout_screen.dart';
+import 'package:material_ui/material_ui.dart';
 
 import '../support/stage.dart';
 
@@ -464,6 +465,45 @@ void main() {
         expect(kg(), held);
       }),
     );
+  });
+
+  testWidgets('a number that gets shorter stays in the middle', (tester) async {
+    Future<void> show(num kg) => tester.pumpWidget(
+      MaterialApp(
+        theme: buildKTheme(Plate.green, Brightness.dark),
+        home: Center(
+          child: SizedBox(
+            width: 358,
+            child: Dial(
+              value: kg,
+              format: Fmt.plain,
+              unit: 'kg',
+              label: 'Weight',
+              widest: kg < 100 ? '88' : '188',
+              widestPart: '.5',
+              less: kg - 2.5,
+              more: kg + 2.5,
+              onStep: (_) {},
+            ),
+          ),
+        ),
+      ),
+    );
+    await show(100);
+    await tester.beat(900);
+    final middle = tester.getCenter(find.byType(Dial)).dx;
+    for (final kg in [97.5, 100, 97.5, 8, 102.5]) {
+      await show(kg);
+      for (var i = 0; i < 24; i++) {
+        await tester.pump(const Duration(milliseconds: 30));
+        expect(tester.takeException(), isNull, reason: '$kg kg');
+        expect(
+          tester.getCenter(find.byType(RollingNumber)).dx,
+          closeTo(middle, .1),
+          reason: '$kg kg',
+        );
+      }
+    }
   });
 
   testWidgets('leaving keeps it, and the training tab leads back', (
