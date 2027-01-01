@@ -106,6 +106,11 @@ class PlanRail extends StatelessWidget {
                           '${plan.name}, ${Fmt.money(plan.perMonth)} a month',
                       excludeSemantics: true,
                       child: GestureDetector(
+                        // Little of the next plate shows, so the room around
+                        // it counts as well.
+                        behavior: i == current
+                            ? HitTestBehavior.deferToChild
+                            : HitTestBehavior.opaque,
                         onTap: () => i == current
                             ? onTap()
                             : controller.animateToPage(

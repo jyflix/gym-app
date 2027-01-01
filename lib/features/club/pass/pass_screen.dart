@@ -32,6 +32,7 @@ class _PassScreenState extends ConsumerState<PassScreen> with MinuteClock {
   final _stage = GlobalKey();
   final _card = GlobalKey();
   final _foot = GlobalKey();
+  final _plate = GlobalKey();
 
   /// Shows the badge instead of the code.
   late bool _badge;
@@ -200,6 +201,7 @@ class _PassScreenState extends ConsumerState<PassScreen> with MinuteClock {
                               child: AspectRatio(
                                 aspectRatio: PassCard.size.aspectRatio,
                                 child: _Card(
+                                  plateKey: _plate,
                                   me: me,
                                   badge: _badge,
                                   onTurn: () =>
@@ -381,8 +383,14 @@ class _WordsState extends ConsumerState<_Words> {
 }
 
 class _Card extends ConsumerWidget {
-  const _Card({required this.me, required this.badge, required this.onTurn});
+  const _Card({
+    required this.plateKey,
+    required this.me,
+    required this.badge,
+    required this.onTurn,
+  });
 
+  final GlobalKey plateKey;
   final Person me;
   final bool badge;
   final VoidCallback onTurn;
@@ -405,8 +413,14 @@ class _Card extends ConsumerWidget {
     final since =
         '${guest ? 'New here since' : 'Member since'} ${Fmt.month(me.joined)} ${me.joined.year}';
     return PassCard(
-      front: CodeFace(person: me, note: note),
-      back: BadgeFace(person: me, club: club, headline: name, since: since),
+      front: CodeFace(plateKey: plateKey, person: me, note: note),
+      back: BadgeFace(
+        plateKey: plateKey,
+        person: me,
+        club: club,
+        headline: name,
+        since: since,
+      ),
       showBack: badge,
       onTurn: onTurn,
       label: badge

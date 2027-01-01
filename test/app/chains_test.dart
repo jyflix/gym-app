@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knurl/app/router.dart';
 import 'package:knurl/core/core.dart';
 import 'package:knurl/data/data.dart';
+import 'package:knurl/features/club/pass/pass_screen.dart';
 
 import '../support/app.dart';
 import '../support/stage.dart';
@@ -317,5 +318,40 @@ void main() {
         hasLength(greaterThanOrEqualTo(8)),
       );
     });
+  });
+
+  testWidgets('the pass can turn while its plate is still flying', (
+    tester,
+  ) async {
+    await onApp(
+      tester,
+      as: Persona.member,
+      route: '/member/today',
+      body: (c, app) async {
+        await tester.pumpWidget(app);
+        await tester.beat(1500);
+        for (final wait in [60, 140, 240]) {
+          await tester.tap(find.text('Your pass'));
+          await tester.beat(wait);
+          expect(find.byType(PassScreen), findsOneWidget);
+          await tester.tapAt(tester.getCenter(find.byType(WidgetsApp)));
+          await tester.beat(wait);
+          await tester.binding.handlePopRoute();
+          await tester.beat(1500);
+          expect(tester.takeException(), isNull, reason: 'after $wait ms');
+          expect(find.byType(PassScreen), findsNothing);
+        }
+        // And without hurry: over, and back to where it came from.
+        await tester.tap(find.text('Your pass'));
+        await tester.beat(1500);
+        await tester.tapAt(tester.getCenter(find.byType(WidgetsApp)));
+        await tester.beat(1500);
+        expect(find.textContaining('Member since'), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.beat(1500);
+        expect(tester.takeException(), isNull);
+        expect(find.text('Your pass'), findsOneWidget);
+      },
+    );
   });
 }

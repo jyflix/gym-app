@@ -55,10 +55,10 @@ class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
   Future<void> get ready => _ready;
 
   Future<void> _load() async {
-    final saved = await ref.read(bootProvider).vault.readAll();
+    final saved = await ref.read(bootProvider).vault.readAll(_key);
     _loaded = true;
     for (final MapEntry(:key, :value) in saved.entries) {
-      if (!key.startsWith(_key) || value.isEmpty) continue;
+      if (value.isEmpty) continue;
       try {
         _kept.putIfAbsent(
           key.substring(_key.length),

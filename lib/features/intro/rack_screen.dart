@@ -216,6 +216,11 @@ class _Rail extends StatelessWidget {
                     selected: i == current,
                     label: '${role.label}. ${role.blurb}',
                     child: GestureDetector(
+                      // Little of the next plate shows, so the room around it
+                      // counts as well.
+                      behavior: i == current
+                          ? HitTestBehavior.deferToChild
+                          : HitTestBehavior.opaque,
                       onTap: () => onTap(i),
                       child: Opacity(
                         opacity: .35 + .65 * near,

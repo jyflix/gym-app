@@ -6,8 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// Where the app keeps its data between starts. Swap this for a server-backed
 /// version to go live: nothing else in the app talks to storage.
 abstract interface class Vault {
-  /// Everything that was saved, by key.
-  Future<Map<String, String>> readAll();
+  /// Everything that was saved under keys that start with [prefix].
+  Future<Map<String, String>> readAll([String prefix = '']);
   Future<void> write(String key, String value);
   Future<void> clear();
 }
@@ -18,14 +18,19 @@ class DeviceVault implements Vault {
 
   final _prefs = SharedPreferencesAsync();
 
+  Future<Set<String>> _keys([String prefix = '']) async => {
+    for (final k in await _prefs.getKeys())
+      if (k.startsWith('$_prefix$prefix')) k,
+  };
+
   @override
-  Future<Map<String, String>> readAll() async {
+  Future<Map<String, String>> readAll([String prefix = '']) async {
     try {
-      final all = await _prefs.getAll();
+      final all = await _prefs.getAll(allowList: await _keys(prefix));
       return {
         for (final e in all.entries)
-          if (e.key.startsWith(_prefix) && e.value is String)
-            e.key.substring(_prefix.length): e.value! as String,
+          if (e.value case final String value)
+            e.key.substring(_prefix.length): value,
       };
     } catch (e) {
       // Storage can be blocked, for example in a private browser window.
@@ -46,13 +51,7 @@ class DeviceVault implements Vault {
   @override
   Future<void> clear() async {
     try {
-      final keys = await _prefs.getKeys();
-      await _prefs.clear(
-        allowList: {
-          for (final k in keys)
-            if (k.startsWith(_prefix)) k,
-        },
-      );
+      await _prefs.clear(allowList: await _keys());
     } catch (e) {
       debugPrint('KNURL could not clear saved data: $e');
     }
@@ -66,7 +65,10 @@ class MemoryVault implements Vault {
   final Map<String, String> data;
 
   @override
-  Future<Map<String, String>> readAll() async => {...data};
+  Future<Map<String, String>> readAll([String prefix = '']) async => {
+    for (final e in data.entries)
+      if (e.key.startsWith(prefix)) e.key: e.value,
+  };
 
   @override
   Future<void> write(String key, String value) async => data[key] = value;

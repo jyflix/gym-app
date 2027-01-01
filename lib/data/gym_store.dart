@@ -383,6 +383,8 @@ final gymProvider = NotifierProvider<GymStore, GymState>(GymStore.new);
 class GymSaver {
   GymSaver(this._ref) {
     final boot = _ref.read(bootProvider);
+    _saved = {...boot.onDevice};
+    _marked = _saved.isNotEmpty;
     _subscriptions = [
       _ref.listen<GymState>(
         gymProvider,
@@ -410,21 +412,52 @@ class GymSaver {
   Timer? _timer;
 
   /// What is on the device, by shelf.
-  final Map<String, Object> _saved = {};
-  bool _marked = false;
+  late final Map<String, Object> _saved;
+  late bool _marked;
   Future<void> _writing = Future.value();
+  bool _quiet = false;
+  bool _hurry = false;
+
+  /// Lets [change] happen without saving it. It goes along with the next thing
+  /// someone does, or when the app is put away. Made for the club's own life:
+  /// a phone has to write everything for each stranger who walks in.
+  void quietly(void Function() change) {
+    _quiet = true;
+    try {
+      change();
+    } finally {
+      _quiet = false;
+    }
+  }
 
   void _soon() {
+    if (_quiet) return;
     _timer?.cancel();
-    _timer = Timer(const Duration(milliseconds: 900), flush);
+    _timer = Timer(const Duration(milliseconds: 900), _save);
   }
 
   /// Writes what is pending now. Call it when the app goes to the background.
-  /// A second call waits for the first, so an older save never lands on top of a
-  /// newer one.
   Future<void> flush() {
+    _hurry = true;
+    return _save().whenComplete(() => _hurry = false);
+  }
+
+  /// A second save waits for the first, so an older one never lands on top of a
+  /// newer one.
+  Future<void> _save() {
     _timer?.cancel();
     return _writing = _writing.then((_) => _write(), onError: (_) => _write());
+  }
+
+  /// Puts a long shelf into words a few at a time, so that the animation on
+  /// screen doesn't have to wait.
+  Future<void> _prepare(GymShelf shelf, GymState s) async {
+    final watch = Stopwatch()..start();
+    for (final _ in shelf.rows?.call(s) ?? const <String>[]) {
+      if (_hurry || watch.elapsedMilliseconds < 2) continue;
+      await Future<void>.delayed(Duration.zero);
+      watch.reset();
+    }
   }
 
   Future<void> _write() async {
@@ -434,6 +467,7 @@ class GymSaver {
     for (final shelf in gymShelves) {
       final value = shelf.pick(now);
       if (identical(_saved[shelf.key], value)) continue;
+      await _prepare(shelf, now);
       await vault.write('gym.${shelf.key}', shelf.encode(now));
       _saved[shelf.key] = value;
     }

@@ -13,6 +13,17 @@ import 'package:knurl/data/vault.dart';
 
 import 'club.dart';
 
+/// Remembers what was written.
+class SpyVault extends MemoryVault {
+  final written = <String>[];
+
+  @override
+  Future<void> write(String key, String value) {
+    written.add(key);
+    return super.write(key, value);
+  }
+}
+
 /// Storage that takes its time.
 class SlowVault extends MemoryVault {
   @override
@@ -230,6 +241,44 @@ void main() {
         [for (final a in back.announcements.take(2)) a.title],
         ['Second', 'First'],
       );
+    }),
+  );
+
+  test(
+    'only what changed is saved, also after a restart',
+    () => withClock(Clock.fixed(evening), () async {
+      final vault = SpyVault();
+      Future<(ProviderContainer, GymSaver)> start() async {
+        final c = ProviderContainer(
+          overrides: [bootProvider.overrideWithValue(await Boot.load(vault))],
+        );
+        addTearDown(c.dispose);
+        c.read(gymProvider.notifier).catchUp();
+        return (c, c.read(gymSaverProvider));
+      }
+
+      var (c, saver) = await start();
+      await saver.flush();
+      expect(vault.written, hasLength(gymShelves.length + 1));
+
+      final before = c.read(gymProvider);
+      vault.written.clear();
+      (c, saver) = await start();
+      await saver.flush();
+      expect(vault.written, isEmpty);
+      for (final s in gymShelves) {
+        expect(
+          jsonEncode(s.write(c.read(gymProvider))),
+          jsonEncode(s.write(before)),
+          reason: s.key,
+        );
+      }
+
+      c.read(sessionProvider.notifier).enter(Persona.member);
+      c.read(gymProvider.notifier).addWater(250);
+      vault.written.clear();
+      await saver.flush();
+      expect(vault.written, ['gym.water']);
     }),
   );
 
@@ -1491,6 +1540,40 @@ void main() {
         await tester.pump(const Duration(seconds: 4));
         expect(last().from, Persona.trainer);
         expect(c.read(typingProvider), isEmpty);
+        live.pause();
+      });
+    });
+
+    testWidgets('doesn\'t make the phone write', (tester) async {
+      await withClock(tester.binding.clock, () async {
+        final vault = SpyVault();
+        final boot = await Boot.load(vault);
+        final c = ProviderContainer(
+          overrides: [bootProvider.overrideWithValue(boot)],
+        );
+        addTearDown(c.dispose);
+        c.read(gymSaverProvider);
+        final live = c.read(liveClubProvider);
+        c.read(sessionProvider.notifier).enter(Persona.member);
+        for (var i = 0; i < 50; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(vault.written, contains('schema'));
+
+        vault.written.clear();
+        final before = c.read(gymProvider).visits;
+        for (var i = 0; i < 120; i++) {
+          await tester.pump(const Duration(seconds: 2));
+        }
+        expect(c.read(gymProvider).visits, isNot(same(before)));
+        expect(vault.written, isEmpty);
+
+        // It goes along with the next thing someone does.
+        c.read(gymProvider.notifier).addWater(250);
+        for (var i = 0; i < 50; i++) {
+          await tester.pump(const Duration(milliseconds: 100));
+        }
+        expect(vault.written, containsAll(['gym.water', 'gym.visits']));
         live.pause();
       });
     });

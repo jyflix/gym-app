@@ -50,7 +50,9 @@ class LiveClub {
     _beat?.cancel();
     _beat = Timer(Duration(milliseconds: 7000 + _rng.nextInt(9000)), () {
       if (_ref.read(sessionProvider).personId != null) {
-        _ref.read(gymProvider.notifier).liveBeat(_rng);
+        _ref
+            .read(gymSaverProvider)
+            .quietly(() => _ref.read(gymProvider.notifier).liveBeat(_rng));
       }
       _start();
     });

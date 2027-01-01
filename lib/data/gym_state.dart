@@ -115,6 +115,51 @@ class const GymState({
   /// Newest first.
   required final List<AuditEntry> audit,
 }) {
+  /// Nobody and nothing, to be filled from the device.
+  static const empty = GymState(
+    info: GymInfo(),
+    access: {},
+    people: [],
+    profiles: {},
+    staff: {},
+    plans: [],
+    memberships: {},
+    payments: [],
+    invoices: [],
+    promos: [],
+    expenses: [],
+    months: [],
+    products: [],
+    visits: [],
+    traffic: [],
+    lockers: [],
+    classTypes: [],
+    slots: [],
+    sessions: [],
+    appointments: [],
+    programs: [],
+    assignments: {},
+    workouts: [],
+    body: [],
+    meals: [],
+    water: {},
+    diets: {},
+    dietNotes: [],
+    leads: [],
+    handover: [],
+    machines: [],
+    tickets: [],
+    rounds: [],
+    feed: [],
+    challenges: [],
+    messages: [],
+    notices: [],
+    announcements: [],
+    reviews: [],
+    awards: {},
+    audit: [],
+  );
+
   GymState copyWith({
     GymInfo? info,
     Map<Role, Set<Permission>>? access,
@@ -210,20 +255,24 @@ class const GymShelf({
   required final Object Function(GymState s) write,
   required final GymState Function(GymState s, Object json) read,
 
-  /// The same as encoding what [write] gives, for shelves where that would take
-  /// too long.
-  final String Function(GymState s)? text,
+  /// For long shelves: what [write] gives, row by row, and each only put into
+  /// words when it is asked for.
+  final Iterable<String> Function(GymState s)? rows,
 }) {
-  String encode(GymState s) => text?.call(s) ?? jsonEncode(write(s));
+  String encode(GymState s) => switch (rows?.call(s)) {
+    final rows? => '[${rows.join(',')}]',
+    null => jsonEncode(write(s)),
+  };
 }
 
-/// Thousands of visits, and a new one every few seconds: each is only put into
-/// words once.
-final _visitTexts = Expando<String>();
+/// There are thousands of visits, and a new one every few seconds. Rows never
+/// change, so each is only put into words once.
+final _words = Expando<String>();
 
-String _visitsText(GymState s) =>
-    [for (final v in s.visits) _visitTexts[v] ??= jsonEncode(v.toJson())]
-        .toString();
+Iterable<String> _rowsOf<T extends Object>(
+  List<T> rows,
+  Object Function(T row) json,
+) => rows.map((r) => _words[r] ??= jsonEncode(json(r)));
 
 /// Every shelf of the store.
 final List<GymShelf> gymShelves = [
@@ -283,6 +332,7 @@ final List<GymShelf> gymShelves = [
     key: 'payments',
     pick: (s) => s.payments,
     write: (s) => [for (final x in s.payments) x.toJson()],
+    rows: (s) => _rowsOf(s.payments, (x) => x.toJson()),
     read: (s, j) => s.copyWith(payments: listIn(j, Payment.fromJson)),
   ),
   GymShelf(
@@ -319,7 +369,7 @@ final List<GymShelf> gymShelves = [
     key: 'visits',
     pick: (s) => s.visits,
     write: (s) => [for (final x in s.visits) x.toJson()],
-    text: _visitsText,
+    rows: (s) => _rowsOf(s.visits, (x) => x.toJson()),
     read: (s, j) => s.copyWith(visits: listIn(j, Visit.fromJson)),
   ),
   GymShelf(
@@ -376,6 +426,7 @@ final List<GymShelf> gymShelves = [
     key: 'workouts',
     pick: (s) => s.workouts,
     write: (s) => [for (final x in s.workouts) x.toJson()],
+    rows: (s) => _rowsOf(s.workouts, (x) => x.toJson()),
     read: (s, j) => s.copyWith(workouts: listIn(j, WorkoutLog.fromJson)),
   ),
   GymShelf(

@@ -17,6 +17,10 @@ class const Boot({
 
   /// Raw device preferences, read by the app layer.
   final Map<String, dynamic> prefs = const {},
+
+  /// The parts of [gym] that came from the device, by shelf. They don't have to
+  /// be saved again.
+  final Map<String, Object> onDevice = const {},
 }) {
   /// Raise this when saved data from an older version can't be read any more.
   static const schema = 1;
@@ -32,9 +36,11 @@ class const Boot({
     }
 
     final session = object('session');
+    final (gym, onDevice) = _readGym(saved);
     return Boot(
       vault: vault,
-      gym: _readGym(saved) ?? seedGym(now()),
+      gym: gym,
+      onDevice: onDevice,
       session: Session(
         personId: session['personId'] as String?,
         welcomed: session['welcomed'] as bool? ?? false,
@@ -43,21 +49,29 @@ class const Boot({
     );
   }
 
-  static GymState? _readGym(Map<String, String> saved) {
-    if (saved['schema'] != '$schema') return null;
-    // Every shelf replaces its part of a fresh club, so one that is missing or
-    // damaged doesn't take the others with it.
-    var gym = seedGym(now());
+  /// The club as it was saved, and which parts of it were. What is missing or
+  /// damaged comes from a fresh club and doesn't take the rest with it.
+  static (GymState, Map<String, Object>) _readGym(Map<String, String> saved) {
+    if (saved['schema'] != '$schema') return (seedGym(now()), const {});
+    var gym = GymState.empty;
+    final onDevice = <String, Object>{};
     for (final shelf in gymShelves) {
-      final raw = saved['gym.${shelf.key}'];
-      if (raw == null) continue;
       try {
-        gym = shelf.read(gym, jsonDecode(raw) as Object);
+        gym = shelf.read(gym, jsonDecode(saved['gym.${shelf.key}']!) as Object);
+        onDevice[shelf.key] = shelf.pick(gym);
       } catch (e) {
         debugPrint('KNURL could not read the saved ${shelf.key}: $e');
       }
     }
-    return gym;
+    if (onDevice.length < gymShelves.length) {
+      // Takes longer than all the reading, so only when it has to be.
+      final fresh = seedGym(now());
+      for (final shelf in gymShelves) {
+        if (onDevice.containsKey(shelf.key)) continue;
+        gym = shelf.read(gym, jsonDecode(shelf.encode(fresh)) as Object);
+      }
+    }
+    return (gym, onDevice);
   }
 }
 

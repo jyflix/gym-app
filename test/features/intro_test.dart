@@ -220,6 +220,34 @@ void main() {
     );
   });
 
+  testWidgets('a tap near the next plate rolls it to the front', (
+    tester,
+  ) async {
+    await onStage(
+      tester,
+      const RackScreen(),
+      as: Persona.member,
+      body: (stage, app) async {
+        await tester.pumpWidget(app);
+        await tester.beat(1200);
+        // The middle of the strip that is left of the next page. The plate is
+        // round and smaller there, so this spot is just beside it.
+        final next = tester.getRect(find.byType(PageView));
+        final slot =
+            next.width *
+            tester
+                .widget<PageView>(find.byType(PageView))
+                .controller!
+                .viewportFraction;
+        await tester.tapAt(
+          Offset((next.center.dx + slot / 2 + next.right) / 2, next.top + 40),
+        );
+        await tester.beat(1200);
+        expect(find.text('Step in as Dev'), findsOneWidget);
+      },
+    );
+  });
+
   testWidgets('the rack steps into the role in front', (tester) async {
     await onStage(
       tester,

@@ -9,9 +9,17 @@ import 'pass_code.dart';
 
 /// The side for the scanner: a living QR code, and whose it is.
 class CodeFace extends StatelessWidget {
-  const CodeFace({super.key, required this.person, required this.note});
+  const CodeFace({
+    super.key,
+    required this.person,
+    required this.note,
+    this.plateKey,
+  });
 
   final Person person;
+
+  /// See [PassPlate].
+  final GlobalKey? plateKey;
 
   /// What the pass is worth right now, such as "Six months, 55 days left".
   final String note;
@@ -48,6 +56,7 @@ class CodeFace extends StatelessWidget {
                     color: plate.inkOnLight,
                     track: ink.withValues(alpha: .1),
                     child: PassPlate(
+                      key: plateKey,
                       // One notch on with every new code.
                       child: SpringBuilder(
                         to: passed / 3,
@@ -102,9 +111,13 @@ class BadgeFace extends StatelessWidget {
     required this.club,
     required this.headline,
     required this.since,
+    this.plateKey,
   });
 
   final Person person;
+
+  /// See [PassPlate].
+  final GlobalKey? plateKey;
 
   /// Name of the club.
   final String club;
@@ -146,6 +159,7 @@ class BadgeFace extends StatelessWidget {
             Expanded(
               child: Center(
                 child: PassPlate(
+                  key: plateKey,
                   child: PlateDisc(
                     plate: role.plate,
                     size: 218,
@@ -192,6 +206,9 @@ class BadgeFace extends StatelessWidget {
 
 /// The plate that flies over from the card on the Today screen and rolls into
 /// its place on the pass.
+///
+/// Both sides of the pass have it. Give them the same [GlobalKey], so that it is
+/// one plate that moves over when the card turns, even while it is still flying.
 class PassPlate extends StatelessWidget {
   const PassPlate({super.key, required this.child});
 
