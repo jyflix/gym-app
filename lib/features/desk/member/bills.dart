@@ -5,7 +5,7 @@ import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../../shared/pay_sheet.dart';
-import 'receipts.dart';
+import '../../shared/receipt.dart';
 
 /// Takes the money for [bill] at the desk. Returns the payment, or null when it
 /// did not happen.

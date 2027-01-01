@@ -7,7 +7,7 @@ import '../../../core/core.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../data/data.dart';
 import '../../shared/pay_sheet.dart';
-import 'receipt_toast.dart';
+import '../../shared/receipt.dart';
 
 /// Personal training that is already paid for, and how to get more.
 class TrainingCard extends ConsumerWidget {
@@ -24,7 +24,16 @@ class TrainingCard extends ConsumerWidget {
         return (p.ptCredits, p.trainerId);
       }),
     );
-    final coach = ref.watch(gymProvider.select((g) => g.personOrNull(coachId)));
+    // Someone who left or does another job now doesn't train anybody.
+    final coach = ref.watch(
+      gymProvider.select(
+        (g) =>
+            g.withRole(Role.trainer).where((p) => p.id == coachId).firstOrNull,
+      ),
+    );
+    final sells = ref.watch(
+      gymProvider.select((g) => (g.staff[coachId]?.sessionRate ?? 0) > 0),
+    );
     return Section(
       title: 'Personal training',
       child: KCard(
@@ -66,7 +75,7 @@ class TrainingCard extends ConsumerWidget {
               ],
             ),
             const V(Gap.lg),
-            if (coach == null)
+            if (coach == null || !sells)
               KButton(
                 'Meet the trainers',
                 kind: KButtonKind.tonal,
@@ -123,12 +132,7 @@ class TrainingCard extends ConsumerWidget {
           .read(gymProvider.notifier)
           .buyTraining(coach.id, count, method),
     )) {
-      receiptToast(
-        context,
-        ref,
-        '${Fmt.count(count, 'session')} added',
-        payment!,
-      );
+      paidToast(context, ref, '${Fmt.count(count, 'session')} added', payment!);
     }
   }
 }

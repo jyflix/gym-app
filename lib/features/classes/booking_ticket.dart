@@ -228,6 +228,7 @@ Future<bool> cancelAppointment(
   // Without a prepaid session the club wrote a bill.
   final bill = gym.billFor(a);
   final open = bill != null && bill.isOpen;
+  final refunded = bill != null && !open && gym.paidFor(a) == null;
   final sure = await confirmSheet(
     context,
     title: asked ? 'Take your request back?' : 'Cancel with $name?',
@@ -235,13 +236,17 @@ Future<bool> cancelAppointment(
       true => '$name has not said yes yet, so nothing is lost.',
       _ when early && open =>
         'It is free until four hours before. The bill of ${Fmt.money(bill.amount)} is taken back.',
+      _ when early && refunded =>
+        'It is free until four hours before. You already got the ${Fmt.money(bill.amount)} back.',
+      _ when early && training && bill != null =>
+        'It is free until four hours before. The ${Fmt.money(bill.amount)} you paid stays on your account as a prepaid session.',
       _ when early && training => 'It is free until four hours before. The prepaid session goes back on your account.',
       _ when early && bill != null =>
         'It is free until four hours before. You get the ${Fmt.money(bill.amount)} back.',
       _ when early => 'It is free until four hours before.',
       _ when open =>
         'It starts in less than four hours, so the bill of ${Fmt.money(bill.amount)} stays open.',
-      _ when training =>
+      _ when training && bill == null =>
         'It starts in less than four hours, so the prepaid session is used up.',
       _ => 'It starts in less than four hours, so it is still charged.',
     },

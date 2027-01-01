@@ -529,6 +529,16 @@ void main() {
       expect(ate(logDays + 1).lastMeal, isNotNull);
     });
 
+    test('a week ago is not taken for today', () {
+      withClock(Clock.fixed(showTime), () {
+        String ago(int days) => dayName(DateTime(2027, 3, 10 - days));
+        expect(ago(0), 'Today so far');
+        expect(ago(1), 'Yesterday');
+        expect(ago(6), 'Thursday');
+        expect(ago(7), 'Wed 3 Mar');
+      });
+    });
+
     testWidgets('counts down to tomorrow in days', (t) async {
       await onStage(
         t,

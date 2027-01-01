@@ -86,17 +86,38 @@ extension MoneyQueries on GymState {
   MembershipState membershipState(String memberId) =>
       memberships[memberId]?.stateAt(now()) ?? MembershipState.none;
 
-  /// Whether the plan is good for this time of day. Off-peak is for weekdays from
-  /// 10 am to 4 pm, every other plan is good around the clock. At the gate people
-  /// may be a little [early].
+  /// Whether the plan is good for this time of day. At the gate people may be a
+  /// little [early].
   bool planCovers(
     String memberId,
     DateTime at, {
     Duration early = Duration.zero,
   }) {
-    if (memberships[memberId]?.planId != 'offpeak') return true;
-    bool offPeak(DateTime t) => t.weekday <= 5 && t.hour >= 10 && t.hour < 16;
-    return offPeak(at) || offPeak(at.add(early));
+    final plan = memberships[memberId]?.planId;
+    return _isGoodAt(plan, at) || _isGoodAt(plan, at.add(early));
+  }
+
+  /// Off-peak is for weekdays from 10 am to 4 pm, every other plan is good around
+  /// the clock.
+  static bool _isGoodAt(String? planId, DateTime t) =>
+      planId != 'offpeak' || t.weekday <= 5 && t.hour >= 10 && t.hour < 16;
+
+  /// Classes [memberId] has booked that are outside the hours of another plan.
+  List<ClassSession> lostWith(String planId, String memberId) => [
+    for (final s in bookingsOf(memberId))
+      if (s.isOpenAt(now()) && !_isGoodAt(planId, s.start)) s,
+  ];
+
+  /// When the next break ends, if anyone is on one.
+  DateTime? get nextReturn {
+    final t = now();
+    DateTime? next;
+    for (final m in memberships.values) {
+      final end = m.frozenUntil;
+      if (end == null || !end.isAfter(t)) continue;
+      if (next == null || end.isBefore(next)) next = end;
+    }
+    return next;
   }
 
   List<Invoice> openInvoices([String? memberId]) => [
@@ -118,6 +139,16 @@ extension MoneyQueries on GymState {
     );
     return bills.where((i) => i.isOpen).firstOrNull ?? bills.lastOrNull;
   }
+
+  /// What was paid for the bill of a session and not refunded since.
+  Payment? paidFor(Appointment a) => payments
+      .where(
+        (p) =>
+            !p.refunded &&
+            p.personId == a.memberId &&
+            p.lines.any((l) => l.name == billText(a)),
+      )
+      .firstOrNull;
 
   List<Payment> paymentsOf(String personId) => [
     for (final p in payments)
@@ -177,7 +208,12 @@ extension MoneyQueries on GymState {
         members: activeMemberCount,
         joined: joinedNow,
         left: memberships.values
-            .where((m) => m.end.isAfter(start) && m.end.isBefore(t))
+            .where(
+              (m) =>
+                  m.frozenSince == null &&
+                  m.end.isAfter(start) &&
+                  m.end.isBefore(t),
+            )
             .length,
       ),
     ];

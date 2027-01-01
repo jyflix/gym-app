@@ -1,10 +1,10 @@
 import 'package:cupertino_ui/cupertino_ui.dart'
     show CupertinoPageTransitionsBuilder;
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../motion/page_slab.dart';
 import 'palette.dart';
+import 'phone_bars.dart';
 import 'plates.dart';
 import 'tokens.dart';
 import 'type.dart';
@@ -100,9 +100,10 @@ ThemeData buildKTheme(
       foregroundColor: k.ink,
       elevation: 0,
       scrolledUnderElevation: 0,
-      systemOverlayStyle: k.isDark
-          ? SystemUiOverlayStyle.light
-          : SystemUiOverlayStyle.dark,
+      systemOverlayStyle: PhoneBars.style(
+        darkTop: k.isDark,
+        darkBottom: k.isDark,
+      ),
       titleTextStyle: KType.heading.tint(k.ink),
     ),
     bottomSheetTheme: const BottomSheetThemeData(

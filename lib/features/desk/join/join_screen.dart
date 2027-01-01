@@ -126,16 +126,9 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
         joined = (personId: payment.personId ?? '', payment: payment);
         return;
       }
-      // What they put right at the counter goes into their account.
-      final name = _name.text.trim();
-      if (_account case final who?
-          when who.name != name || who.phone != _number) {
-        store.savePerson(who.copyWith(name: name, phone: _number));
-      }
       final person = store.registerMember(
-        name: name,
+        name: _name.text,
         phone: _number,
-        email: _lead?.email ?? '',
         planId: plan.id,
         method: method,
         goal: _goal,

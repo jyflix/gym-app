@@ -36,22 +36,26 @@ Stream<LicenseEntry> _fontLicenses() async* {
   }
 }
 
-/// Runs something at every midnight, for an app that stays open overnight.
+/// Runs something at every midnight, for an app that stays open overnight, and
+/// when something is due [sooner].
 class Midnight {
-  Midnight(this._newDay) {
+  Midnight(this._newDay, {this.sooner}) {
     _wait();
   }
 
   final void Function() _newDay;
+  final DateTime? Function()? sooner;
   late Timer _timer;
 
   void _wait() {
     final t = now();
-    final next = DateTime(t.year, t.month, t.day + 1);
+    final midnight = DateTime(t.year, t.month, t.day + 1);
+    final due = sooner?.call() ?? midnight;
+    final next = due.isBefore(midnight) ? due : midnight;
     _timer = Timer(next.difference(t), strike);
   }
 
-  /// Runs it now, and waits for the next midnight. Timers sleep with the phone,
+  /// Runs it now, and waits for the next time. Timers sleep with the phone,
   /// so call this when the app comes back.
   void strike() {
     _timer.cancel();
@@ -75,9 +79,15 @@ Future<void> _run() async {
   final container = ProviderContainer(
     overrides: [bootProvider.overrideWithValue(boot)],
   );
+  // What had to wait for the club to be open, such as spots for people in line.
+  container.read(gymProvider.notifier).catchUp();
   final saver = container.read(gymSaverProvider);
   final live = container.read(liveClubProvider);
-  final midnight = Midnight(container.read(gymProvider.notifier).catchUp);
+  final midnight = Midnight(
+    container.read(gymProvider.notifier).catchUp,
+    // A break ends on the minute, and then the gate has to open.
+    sooner: () => container.read(gymProvider).nextReturn,
+  );
   AppLifecycleListener(
     onHide: () {
       saver.flush();

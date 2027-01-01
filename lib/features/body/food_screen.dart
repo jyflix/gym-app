@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/actions.dart';
+import '../../app/new_day.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'dinner_plate.dart';
@@ -26,7 +27,7 @@ class FoodScreen extends ConsumerStatefulWidget {
   ConsumerState<FoodScreen> createState() => _FoodScreenState();
 }
 
-class _FoodScreenState extends ConsumerState<FoodScreen> {
+class _FoodScreenState extends ConsumerState<FoodScreen> with NewDay {
   final _drop = GlobalKey<FoodDropState>();
   final _plate = GlobalKey();
   final _search = TextEditingController();
@@ -40,7 +41,8 @@ class _FoodScreenState extends ConsumerState<FoodScreen> {
   int _falling = 0;
   int _hits = 0;
 
-  DateTime get _day => widget.day ?? now();
+  /// Stays the same when midnight comes, so dinner is not spread over two days.
+  late final DateTime _day = widget.day ?? now();
   String get _me => ref.read(sessionProvider).personId ?? '';
 
   List<Food> _usualNow() => ref.read(gymProvider).usualFoods(_me, _slot);
@@ -160,9 +162,7 @@ class _FoodScreenState extends ConsumerState<FoodScreen> {
           children: [
             KScreen(
               title: 'Add to ${_slot.word}',
-              subtitle: widget.day == null || sameDay(_day, now())
-                  ? null
-                  : Fmt.day(_day),
+              subtitle: sameDay(_day, now()) ? null : Fmt.day(_day),
               gap: Gap.lg,
               // Keeps the list clear of the tray, which floats above it.
               bottom: const SizedBox(height: FoodTray.room),

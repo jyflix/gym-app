@@ -824,6 +824,12 @@ void main() {
           expect(find.text('Finish it'), findsOneWidget);
           expect(find.textContaining('came'), findsNothing);
 
+          // Started, and never finished.
+          put(SessionStatus.live, const []);
+          await t.beat(400);
+          expect(find.text('Finish it'), findsOneWidget);
+          expect(find.text('On now'), findsNothing);
+
           stage.store.set(
             stage.gym.copyWith(
               access: {
@@ -886,6 +892,98 @@ void main() {
           await t.beat(1600);
           expect(stage.gym.session(s.id)?.status, SessionStatus.done);
           expect(stage.gym.profileOf(who).xp, greaterThan(points));
+        },
+      );
+    });
+
+    testWidgets('a class left running says so', (t) async {
+      await onStage(
+        t,
+        const TrainerClassesScreen(),
+        as: meera,
+        at: DateTime(2027, 3, 10, 22),
+        body: (stage, app) async {
+          final s = stage.gym.sessions.lastWhere(
+            (s) =>
+                s.trainerId == meera &&
+                s.end.isBefore(DateTime(2027, 3, 10, 22)),
+          );
+          stage.store.set(
+            stage.gym.copyWith(
+              sessions: [
+                for (final x in stage.gym.sessions)
+                  x.id == s.id ? x.copyWith(status: SessionStatus.live) : x,
+              ],
+            ),
+          );
+          await t.pumpWidget(app);
+          await t.beat(1600);
+          expect(find.textContaining('not finished yet'), findsOneWidget);
+          expect(find.textContaining('On now'), findsNothing);
+        },
+      );
+    });
+
+    testWidgets('a spot goes to the first in line who can come', (t) async {
+      await onStage(
+        t,
+        myClass,
+        as: meera,
+        body: (stage, app) async {
+          final s = nextClass(stage.gym);
+          final next = stage.gym.members.firstWhere(
+            (p) =>
+                stage.gym.memberships[p.id]?.planId != 'offpeak' &&
+                stage.gym.membershipState(p.id) == MembershipState.active &&
+                stage.gym.bookingsOf(p.id).isEmpty &&
+                stage.gym.appointmentsFor(p.id).isEmpty,
+          );
+          final paused = stage.gym.members.firstWhere(
+            (p) => stage.gym.membershipState(p.id) == MembershipState.frozen,
+          );
+          final has = s.booked.first;
+          stage.store.set(
+            stage.gym.copyWith(
+              access: {
+                ...stage.gym.access,
+                Role.trainer: {
+                  ...?stage.gym.access[Role.trainer],
+                  Permission.checkIn,
+                },
+              },
+              sessions: [
+                for (final x in stage.gym.sessions)
+                  x.id == s.id
+                      ? x.copyWith(
+                          capacity: x.booked.length,
+                          waitlist: [paused.id, next.id],
+                        )
+                      : x,
+              ],
+            ),
+          );
+          await t.pumpWidget(app);
+          await t.beat(1600);
+          final spot = find.ancestor(
+            of: find.byWidgetPredicate(
+              (w) => w is StandIn && w.look == stage.gym.person(has).look,
+            ),
+            matching: find.byType(Pressable),
+          );
+          await Scrollable.ensureVisible(t.element(spot.first), alignment: .5);
+          await t.beat(300);
+          await t.longPress(spot.first);
+          await t.beat();
+          await t.tap(find.text('Give the spot to someone in line'));
+          await t.beat();
+          final after = stage.gym.session(s.id)!;
+          expect(after.booked, contains(next.id));
+          expect(after.booked, isNot(contains(has)));
+          expect(after.waitlist, [paused.id]);
+          expect(
+            find.text('The spot has gone to ${next.firstName}'),
+            findsOneWidget,
+          );
         },
       );
     });

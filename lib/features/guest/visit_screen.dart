@@ -32,6 +32,9 @@ class _VisitScreenState extends ConsumerState<VisitScreen> with NewDay {
   late final bool _visited;
   late final ClassSession? _class;
 
+  /// The class they are in line for. This visit takes its place as well.
+  late final ClassSession? _line;
+
   GymInfo get _club => ref.read(gymProvider).info;
 
   /// Full hours in which someone is there for the whole visit.
@@ -66,14 +69,17 @@ class _VisitScreenState extends ConsumerState<VisitScreen> with NewDay {
   void initState() {
     super.initState();
     final journey = ref.read(journeyProvider);
-    final session = trialClass(ref.read(gymProvider), journey.lead);
     _visited = journey.visited;
-    _moving = switch (journey.visit) {
-      VisitStage.planned ||
-      VisitStage.today => !(session?.isCancelled ?? false),
-      _ => false,
-    };
-    _class = _moving ? session : null;
+    _moving =
+        journey.visit == VisitStage.planned ||
+        journey.visit == VisitStage.today;
+    _class = _moving ? journey.session : null;
+    final me = ref.read(sessionProvider).personId ?? '';
+    _line = ref
+        .read(gymProvider)
+        .bookingsOf(me)
+        .where((s) => s.isOpenAt(now()) && s.waitlist.contains(me))
+        .firstOrNull;
     final days = _days;
     final planned = journey.lead?.trialAt;
     if (planned != null &&
@@ -235,6 +241,12 @@ class _VisitScreenState extends ConsumerState<VisitScreen> with NewDay {
         if (booked != null)
           Text(
             'This takes the place of ${gym.classType(booked.typeId).name}, ${Fmt.dayTime(booked.start)}.',
+            textAlign: TextAlign.center,
+            style: KType.body.tint(k.ink),
+          )
+        else if (_line case final line?)
+          Text(
+            'You are in line for ${gym.classType(line.typeId).name}, ${Fmt.dayTime(line.start)}. Booking this visit gives up your place.',
             textAlign: TextAlign.center,
             style: KType.body.tint(k.ink),
           ),

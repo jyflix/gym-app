@@ -20,6 +20,9 @@ enum VisitStage {
   /// The day went by without them.
   missed,
 
+  /// The class they picked for it was called off.
+  off,
+
   /// They are in the club right now.
   inside,
 
@@ -35,6 +38,12 @@ class const Journey({
 
   /// What the front desk knows about them. Null for anyone who never was new.
   required final Lead? lead,
+
+  /// The class they picked for the visit. Null for a plain tour.
+  final ClassSession? session,
+
+  /// They have been here, or a coach saw them in their class.
+  final bool had = false,
 }) {
   /// Seeing half of the club counts as having looked around.
   static const zonesNeeded = 4;
@@ -42,12 +51,15 @@ class const Journey({
   VisitStage get visit {
     if (inside) return VisitStage.inside;
     final at = lead?.trialAt;
+    final seen = session?.attended.contains(lead?.personId) ?? false;
     return switch (lead?.stage) {
       LeadStage.visited || LeadStage.joined => VisitStage.done,
       LeadStage.trial when at == null => VisitStage.none,
+      LeadStage.trial when seen => VisitStage.done,
+      LeadStage.trial when session?.isCancelled ?? false => VisitStage.off,
       LeadStage.trial when sameDay(at!, now()) => VisitStage.today,
       LeadStage.trial when at!.isAfter(now()) => VisitStage.planned,
-      LeadStage.trial => VisitStage.missed,
+      LeadStage.trial => had ? VisitStage.done : VisitStage.missed,
       _ => VisitStage.none,
     };
   }
@@ -62,7 +74,7 @@ class const Journey({
     JourneyStep.goal => answered,
     JourneyStep.tour => zonesSeen >= zonesNeeded,
     JourneyStep.visit => switch (visit) {
-      VisitStage.none || VisitStage.missed => false,
+      VisitStage.none || VisitStage.missed || VisitStage.off => false,
       _ => true,
     },
     // Joining ends the journey: the next screen is a member's.
@@ -83,8 +95,17 @@ final journeyProvider = Provider<Journey>((ref) {
     zonesSeen: ref.watch(prefsProvider.select((p) => p.toured.length)),
     inside: ref.watch(gymProvider.select((g) => g.isInside(id))),
     lead: ref.watch(gymProvider.select((g) => g.leadOf(id))),
+    session: ref.watch(gymProvider.select((g) => trialClass(g, g.leadOf(id)))),
+    had: ref.watch(gymProvider.select((g) => g.hadFreeVisit(id))),
   );
 });
+
+/// The class someone tries on their first visit, or null for a plain tour.
+ClassSession? trialClass(GymState gym, Lead? lead) {
+  final session = gym.session(lead?.sessionId);
+  // A tour planned later replaces the class.
+  return session?.start == lead?.trialAt ? session : null;
+}
 
 /// Who to write to: the last person from the front desk they spoke with, then
 /// whoever is on shift.

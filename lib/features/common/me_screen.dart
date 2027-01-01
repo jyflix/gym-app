@@ -90,8 +90,13 @@ class _Mine extends ConsumerWidget {
   }
 
   static String _visit(GymState g, String id) {
-    final trial = g.leadOf(id)?.trialAt;
-    return trial == null
+    final lead = g.leadOf(id);
+    final trial = lead?.trialAt;
+    final session = g.session(lead?.sessionId);
+    final off =
+        session != null && session.isCancelled && session.start == trial;
+    final missed = trial != null && trial.isBefore(dayOf(now()));
+    return trial == null || (off || missed) && !g.hadFreeVisit(id)
         ? 'Free. Pick a time that suits you.'
         : Fmt.dayTime(trial);
   }

@@ -41,7 +41,10 @@ class _Start extends ConsumerWidget {
     if (me == null) return const SizedBox.shrink();
     final visit = journey.visit;
     final ticket = switch (visit) {
-      VisitStage.planned || VisitStage.today || VisitStage.missed => true,
+      VisitStage.planned ||
+      VisitStage.today ||
+      VisitStage.missed ||
+      VisitStage.off => true,
       _ => false,
     };
     return KScreen(

@@ -13,6 +13,11 @@ class KnurlApp extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    // A message and its way back belong to the person who got it.
+    ref.listen(
+      sessionProvider.select((s) => s.personId),
+      (_, _) => KToast.dismiss(),
+    );
     final plate = ref.watch(roleProvider).plate;
     // The new user's app is black and white, until they join.
     final colourless =

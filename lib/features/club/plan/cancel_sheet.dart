@@ -73,10 +73,8 @@ Future<void> cancelPlan(
           tone: Tone.neutral,
           icon: Ph.calendarX,
           action: 'Undo',
-          onAction: () {
-            if (!context.mounted) return;
-            attempt(context, () => store.setAutoRenew(on: m.autoRenew));
-          },
+          onAction: () =>
+              attempt(context, () => store.setAutoRenew(on: m.autoRenew)),
           stay: const Duration(seconds: 6),
         );
       }

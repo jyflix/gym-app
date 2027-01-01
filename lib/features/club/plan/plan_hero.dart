@@ -4,8 +4,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../../shared/receipt.dart';
 import 'period_rail.dart';
-import 'receipt_toast.dart';
 import 'renew_sheet.dart';
 
 /// Whether there are days left. A break can outlast the old last day.
@@ -110,10 +110,16 @@ class PlanHero extends ConsumerWidget {
   }) async {
     final store = ref.read(gymProvider.notifier);
     if (state == MembershipState.frozen) {
+      final open = ref
+          .read(gymProvider)
+          .planCovers(membership.memberId, now(), early: gateEarly);
       attempt(
         context,
         store.resumePlan,
-        done: 'Welcome back. The gate is open.',
+        // An off-peak plan runs again, but not at this hour.
+        done: open
+            ? 'Welcome back. The gate is open.'
+            : 'Welcome back. Your plan runs again.',
       );
       return;
     }
@@ -136,7 +142,7 @@ class PlanHero extends ConsumerWidget {
     final payment = await renewPlan(context, ref);
     if (payment == null || !context.mounted) return;
     final end = ref.read(gymProvider).memberships[payment.personId]?.end;
-    receiptToast(
+    paidToast(
       context,
       ref,
       end == null ? 'Paid' : 'Covered until ${Fmt.fullDate(end)}',

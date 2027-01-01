@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -72,10 +71,14 @@ class _PassScreenState extends ConsumerState<PassScreen> with MinuteClock {
       final lead = g.leadOf(me.id);
       if (lead?.stage == LeadStage.visited) return _Door.visited;
       final at = lead?.trialAt;
-      // A day that went by without them is as good as none.
-      return at == null || at.isBefore(dayOf(now()))
-          ? _Door.noVisit
-          : _Door.open;
+      // A day that went by without them is as good as none, unless the coach
+      // saw them in their class.
+      if (at == null || at.isBefore(dayOf(now()))) {
+        return g.hadFreeVisit(me.id) ? _Door.visited : _Door.noVisit;
+      }
+      final session = g.session(lead?.sessionId);
+      final off = session != null && session.isCancelled && session.start == at;
+      return off ? _Door.noVisit : _Door.open;
     }
     return switch (g.membershipState(me.id)) {
       MembershipState.active || MembershipState.endingSoon =>
@@ -167,8 +170,7 @@ class _PassScreenState extends ConsumerState<PassScreen> with MinuteClock {
     final shown = _shown = _held ?? door;
     final gutter = KScreen.pagePadding(context);
 
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+    return PhoneBars(
       child: Scaffold(
         backgroundColor: k.floor,
         body: RubberFloor(

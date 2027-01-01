@@ -250,7 +250,7 @@ Verdict _judgeGuest(GymState gym, Person who, DateTime at) {
     person: who,
     reason: trial == null
         ? 'No first visit is booked yet.'
-        : 'The free first visit is ${onDay(trial)}.',
+        : 'The free first visit ${trial.isBefore(at) ? 'was' : 'is'} ${onDay(trial)}.',
     fix: Fix.letIn,
   );
 }

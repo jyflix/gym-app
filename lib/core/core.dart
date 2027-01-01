@@ -27,6 +27,7 @@ export 'paint/floor.dart';
 export 'paint/knurling.dart';
 export 'paint/plate.dart';
 export 'theme/palette.dart';
+export 'theme/phone_bars.dart';
 export 'theme/plates.dart';
 export 'theme/theme.dart';
 export 'theme/tokens.dart';

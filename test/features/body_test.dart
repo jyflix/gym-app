@@ -195,6 +195,40 @@ void main() {
       });
     });
 
+    testWidgets('a dinner that runs past midnight stays one dinner', (t) async {
+      final night = DateTime(2027, 3, 10, 23, 58);
+      await onStage(
+        t,
+        const FoodScreen(slot: MealSlot.dinner),
+        as: me,
+        at: night,
+        body: (stage, app) async {
+          final from = t.binding.clock.now();
+          await withClock(
+            Clock(() => night.add(t.binding.clock.now().difference(from))),
+            () async {
+              await t.pumpWidget(app);
+              await settle(t);
+              await t.tap(icon('Add Roti'));
+              await settle(t, 1000);
+              await t.pump(const Duration(minutes: 5));
+              await settle(t);
+              expect(find.text('Yesterday'), findsOneWidget);
+              await t.tap(icon('Add Roti'));
+              await settle(t, 1000);
+              expect(stage.gym.mealsOn(me, now()), isEmpty);
+              final rotis = stage.gym
+                  .mealsOn(me, night)
+                  .where(
+                    (m) => m.foodId == 'roti' && m.slot == MealSlot.dinner,
+                  );
+              expect(rotis.single.qty, 1.5);
+            },
+          );
+        },
+      );
+    });
+
     testWidgets('a meal swiped away comes back with undo', (t) async {
       await onFuel(t, (stage) async {
         bool eaten() => stage.gym

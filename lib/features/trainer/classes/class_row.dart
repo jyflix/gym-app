@@ -41,7 +41,7 @@ class ClassRow extends ConsumerWidget {
         ref.watch(canProvider(Permission.takeAttendance));
     // People who came without a spot count too.
     final all = done ? {...s.booked, ...s.attended}.length : s.booked.length;
-    final live = !over && s.isOnAt(now()) || s.status == SessionStatus.live;
+    final live = !over && (s.isOnAt(now()) || s.status == SessionStatus.live);
     final off = s.isCancelled;
     final fill = off
         ? 'Cancelled'

@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -14,11 +13,15 @@ import '../../data/data.dart';
 /// Pick a role by rolling its plate in front of you, then step through the hole
 /// in the middle.
 class RackScreen extends ConsumerStatefulWidget {
-  const RackScreen({super.key, this.role});
+  const RackScreen({super.key, this.role, this.link});
 
   /// The plate to start with. Without one it is the plate of whoever is signed
   /// in.
   final Role? role;
+
+  /// The link that named [role]. Another one rolls the plate to the front again,
+  /// also when the role is the same.
+  final Uri? link;
 
   @override
   ConsumerState<RackScreen> createState() => _RackScreenState();
@@ -44,7 +47,7 @@ class _RackScreenState extends ConsumerState<RackScreen> {
   void didUpdateWidget(RackScreen old) {
     super.didUpdateWidget(old);
     final role = widget.role;
-    if (role == null || role == old.role) return;
+    if (role == null || widget.link == old.link) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) _roll(_roles.indexOf(role));
     });
@@ -94,8 +97,7 @@ class _RackScreenState extends ConsumerState<RackScreen> {
     final role = _roles[_at];
     final who = _who(role);
     final gutter = KScreen.pagePadding(context);
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+    return PhoneBars(
       child: Scaffold(
         backgroundColor: k.floor,
         body: TweenAnimationBuilder<Color?>(

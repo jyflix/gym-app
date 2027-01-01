@@ -1,14 +1,13 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../../shared/receipt.dart';
 import '../member/door.dart';
-import '../member/receipts.dart';
 
 /// Who joined, and what they paid.
 typedef Joined = ({String personId, Payment payment});
@@ -84,8 +83,7 @@ class _JoinWelcomeState extends ConsumerState<JoinWelcome>
     final k = context.k;
     final id = widget.joined.personId;
     final who = ref.watch(gymProvider.select((g) => g.person(id)));
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+    return PhoneBars(
       child: Scaffold(
         backgroundColor: k.floor,
         body: RubberFloor(

@@ -62,7 +62,9 @@ String _kcal(double v) => '${Fmt.number(v.round())} kcal';
 String dayName(DateTime day) => switch (daysBetween(now(), day)) {
   0 => 'Today so far',
   -1 => 'Yesterday',
-  _ => Fmt.weekday(day),
+  > -7 => Fmt.weekday(day),
+  // A week ago has the same name as today.
+  _ => Fmt.date(day),
 };
 
 /// The day a nutritionist looks at first: the latest one that is over and has

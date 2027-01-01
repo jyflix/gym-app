@@ -989,6 +989,15 @@ void main() {
           ]),
           inInclusiveRange(40, 55),
         );
+        // Without that last one it still has a beginning and an end.
+        expect(
+          minutesAfter([
+            (const Duration(minutes: 10), store.complete),
+            (const Duration(hours: 20), store.complete),
+            (pause, () => store.tickSet(0, 1)),
+          ]),
+          inInclusiveRange(5, 20),
+        );
         // A long warm-up counts, and so does a run of two hours.
         expect(
           minutesAfter([(const Duration(minutes: 45), store.complete)]),
@@ -1045,6 +1054,42 @@ void main() {
         await tester.beat(1500);
         expect(find.text('Week 1 of 1'), findsOneWidget);
       }),
+    );
+  });
+
+  testWidgets('a programme that is over starts again wherever it is started', (
+    tester,
+  ) async {
+    await onStage(
+      tester,
+      const SizedBox(),
+      as: Persona.member,
+      body: (stage, _) async {
+        final program = stage.gym.programOf(Persona.member)!;
+        final all = program.weeks * program.days.length;
+        int done() => stage.gym.assignments[Persona.member]!.done;
+        for (final (before, after) in [(all - 1, all - 1), (all, 0)]) {
+          final a = stage.gym.assignments[Persona.member]!;
+          stage.store.set(
+            stage.gym.copyWith(
+              assignments: {
+                ...stage.gym.assignments,
+                Persona.member: Assignment(
+                  memberId: a.memberId,
+                  programId: a.programId,
+                  by: a.by,
+                  start: a.start,
+                  done: before,
+                ),
+              },
+            ),
+          );
+          _workoutOf(stage)
+            ..beginNext()
+            ..drop();
+          expect(done(), after);
+        }
+      },
     );
   });
 

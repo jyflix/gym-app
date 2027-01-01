@@ -33,7 +33,10 @@ void laterFromToast(BuildContext context, void Function() change) {
 bool letIn(BuildContext context, WidgetRef ref, Person who) {
   final gym = ref.read(gymProvider);
   final store = ref.read(gymProvider.notifier);
-  final lead = gym.leadOf(who.id);
+  // Without the right to move sign-ups, the store alone puts them back.
+  final lead = ref.read(canProvider(Permission.manageLeads))
+      ? gym.leadOf(who.id)
+      : null;
   final plan = planWords(gym, who);
   late final Visit visit;
   return attempt(
@@ -49,7 +52,7 @@ bool letIn(BuildContext context, WidgetRef ref, Person who) {
     action: 'Undo',
     onAction: () => laterFromToast(context, () {
       store.undoCheckIn(visit.id);
-      // A first visit that did not happen is still to come.
+      // Back to exactly where they were on the board.
       if (lead != null && lead.stage.isOpen) {
         store.moveLead(lead.id, lead.stage);
       }

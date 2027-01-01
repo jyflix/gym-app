@@ -49,6 +49,9 @@ class _TightenButtonState extends State<TightenButton>
   int _click = 0;
   bool _tight = false;
 
+  /// A finger is on it, so losing the focus of the keyboard means nothing.
+  bool _touched = false;
+
   void _follow() {
     final v = _hold.value;
     widget.turn.value = Motion.reduced(context) && v < 1 ? 0 : v;
@@ -74,6 +77,11 @@ class _TightenButtonState extends State<TightenButton>
 
   void _up() {
     if (!_tight && !_hold.isCompleted) _hold.reverse();
+  }
+
+  void _lift() {
+    _touched = false;
+    _up();
   }
 
   /// Holding a key down is holding the wrench.
@@ -102,7 +110,7 @@ class _TightenButtonState extends State<TightenButton>
       child: FocusRing(
         radius: 17,
         onKey: _key,
-        onLeft: _up,
+        onLeft: () => _touched ? null : _up(),
         child: RawGestureDetector(
           gestures: {
             // A long press keeps going when the thumb slips a little.
@@ -115,12 +123,13 @@ class _TightenButtonState extends State<TightenButton>
                   ),
                   (press) => press
                     ..onLongPressDown = ((_) {
+                      _touched = true;
                       // Puts the keyboard of the note away.
                       FocusManager.instance.primaryFocus?.unfocus();
                       _down();
                     })
-                    ..onLongPressUp = _up
-                    ..onLongPressCancel = _up,
+                    ..onLongPressUp = _lift
+                    ..onLongPressCancel = _lift,
                 ),
           },
           child: AnimatedBuilder(

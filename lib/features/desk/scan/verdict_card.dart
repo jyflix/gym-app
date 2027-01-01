@@ -3,9 +3,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../../shared/receipt.dart';
 import '../member/bills.dart';
 import '../member/plan_words.dart';
-import '../member/receipts.dart';
 import '../member/renew_sheet.dart';
 import 'fix.dart';
 import 'verdict.dart';

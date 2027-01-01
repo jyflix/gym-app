@@ -100,7 +100,8 @@ class JobPlan {
   List<Ticket> get listed => [...fresh, ...doing, ...waiting, ...fixed];
 
   String get title => switch (now) {
-    null when waiting.isEmpty && broken == 0 => 'Nothing is broken',
+    null when waiting.isEmpty && doing.isEmpty && broken == 0 =>
+      'Nothing is broken',
     null => 'Nothing to fix',
     Ticket(status: TicketStatus.doing) => 'On it now',
     Ticket(priority: Priority.urgent) => 'Fix this first',
@@ -109,9 +110,12 @@ class JobPlan {
 
   String get subtitle {
     if (now == null) {
-      return waiting.isEmpty
-          ? 'The rail is empty. Enjoy it.'
-          : '${Fmt.count(waiting.length, 'job')} ${waiting.length == 1 ? 'waits' : 'wait'} for parts.';
+      if (waiting.isEmpty) {
+        return doing.isEmpty
+            ? 'The rail is empty. Enjoy it.'
+            : 'Somebody else is on ${doing.length == 1 ? 'the last job' : 'the last ${doing.length} jobs'}.';
+      }
+      return '${Fmt.count(waiting.length, 'job')} ${waiting.length == 1 ? 'waits' : 'wait'} for parts.';
     }
     final more = [...fresh, ...doing];
     if (more.isEmpty) return 'Nothing else on the list.';

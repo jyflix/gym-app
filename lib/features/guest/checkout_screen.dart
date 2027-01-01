@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -170,8 +169,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> with NewDay {
     }
     return PopScope(
       canPop: !_joined,
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+      child: PhoneBars(
         child: NightTheme(
           child: Builder(builder: (context) => _body(context, plan)),
         ),

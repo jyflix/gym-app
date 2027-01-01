@@ -119,9 +119,6 @@ String newWords(Person p, int days) => switch (days) {
   _ => 'joined $days days ago',
 };
 
-/// Points for everyone who came. The store gives the same.
-int pointsFor(ClassType type) => 20 + type.intensity * 5;
-
 /// What a class did for one person, on top of the points.
 typedef Win = ({Person who, List<Award> awards, int? level});
 

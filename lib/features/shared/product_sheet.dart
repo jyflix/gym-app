@@ -334,7 +334,7 @@ class _DetailsState extends ConsumerState<_Details> {
         ),
         Effect(
           old != null && _price > 0 && _price != old.price
-              ? 'The front desk charges ${Fmt.money(_price)} from now on.'
+              ? 'It costs ${Fmt.money(_price)} at the till from now on.'
               : null,
           padding: const EdgeInsets.only(top: Gap.sm),
         ),
@@ -355,7 +355,14 @@ class _DetailsState extends ConsumerState<_Details> {
           count('On the shelf now', 'pieces', _stock, (v) => _stock = v),
           const V(Gap.sm),
         ],
-        count('Warn me at', 'pieces left', _lowAt, (v) => _lowAt = v),
+        count(
+          ref.watch(roleProvider) == Role.owner
+              ? 'Warn me at'
+              : 'Warn the owner at',
+          'pieces left',
+          _lowAt,
+          (v) => _lowAt = v,
+        ),
         const V(Gap.xl),
         KButton(
           old == null ? 'Add to the shop' : 'Save',

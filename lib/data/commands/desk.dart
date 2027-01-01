@@ -93,7 +93,7 @@ mixin DeskCommands on GymCommands, ScheduleCommands {
     final lead = state.leadOf(me.id);
     final at = lead?.trialAt;
     if (lead == null || at == null || !lead.stage.isOpen) return;
-    if (lead.stage == LeadStage.visited) return;
+    if (state.hadFreeVisit(me.id)) return;
     _dropVisit(lead);
     putLead(lead.withoutVisit());
     returnPass(lead.withoutVisit());
@@ -132,11 +132,23 @@ mixin DeskCommands on GymCommands, ScheduleCommands {
     );
     final lead = state.leadOf(id);
     if (lead != null) {
+      // New answers replace the old ones. What the front desk wrote stays.
+      final kept = [
+        for (final line in lead.note.split('\n'))
+          if (line.isNotEmpty &&
+              line != signedUpNote &&
+              !Level.values.any(
+                (l) => line.startsWith('${l.label}. Wants to '),
+              ))
+            line,
+      ];
       putLead(
         lead.copyWith(
           goal: profile.goal,
-          note:
-              '${profile.level.label}. Wants to ${profile.goal.label.toLowerCase()}, ${Fmt.count(profile.weeklyGoal, 'day')} a week.',
+          note: [
+            ...kept,
+            '${profile.level.label}. Wants to ${profile.goal.label.toLowerCase()}, ${Fmt.count(profile.weeklyGoal, 'day')} a week.',
+          ].join('\n'),
         ),
       );
     }

@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
@@ -22,8 +21,7 @@ class Night extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return NightTheme(
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+      child: PhoneBars(
         child: Builder(
           builder: (context) => Scaffold(
             backgroundColor: context.k.floor,

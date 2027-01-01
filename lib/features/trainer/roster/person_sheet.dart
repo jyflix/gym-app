@@ -12,20 +12,20 @@ enum PersonChoice { tick, untick, passOn, write, open }
 
 /// Shows who someone is and what you can do. Returns what was picked.
 ///
-/// [passTo] is the first person in line, when the spot can be given away.
+/// With [canPass] the spot can go to someone in line.
 Future<PersonChoice?> showPerson(
   BuildContext context,
   Attendee person, {
   required bool canTick,
   required bool canOpen,
-  Person? passTo,
+  required bool canPass,
 }) => showKSheet<PersonChoice>(
   context,
   builder: (_) => _PersonSheet(
     person: person,
     canTick: canTick,
     canOpen: canOpen,
-    passTo: passTo,
+    canPass: canPass,
   ),
 );
 
@@ -34,13 +34,13 @@ class _PersonSheet extends ConsumerWidget {
     required this.person,
     required this.canTick,
     required this.canOpen,
-    required this.passTo,
+    required this.canPass,
   });
 
   final Attendee person;
   final bool canTick;
   final bool canOpen;
-  final Person? passTo;
+  final bool canPass;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -115,10 +115,10 @@ class _PersonSheet extends ConsumerWidget {
                 onTap: () =>
                     pick(person.here ? PersonChoice.untick : PersonChoice.tick),
               ),
-            if (passTo case final next?)
+            if (canPass)
               KRow(
-                title: 'Give the spot to ${next.firstName}',
-                subtitle: 'First in line. They get a notice.',
+                title: 'Give the spot to someone in line',
+                subtitle: 'The first who can come gets a notice.',
                 leading: const IconWell(Ph.swap),
                 showCaret: false,
                 onTap: () => pick(PersonChoice.passOn),

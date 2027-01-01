@@ -16,17 +16,32 @@ class RevealScope extends StatefulWidget {
 }
 
 class _RevealScopeState extends State<RevealScope> {
-  final Stopwatch age = Stopwatch()..start();
+  final Stopwatch _age = Stopwatch()..start();
+  Animation<double>? _arrival;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _arrival = ModalRoute.of(context)?.animation;
+  }
 
   @override
   Widget build(BuildContext context) =>
-      _RevealAge(age: age, child: widget.child);
+      _RevealAge(age: _age, arrival: _arrival, child: widget.child);
 }
 
 class _RevealAge extends InheritedWidget {
-  const _RevealAge({required this.age, required super.child});
+  const _RevealAge({
+    required this.age,
+    required this.arrival,
+    required super.child,
+  });
 
   final Stopwatch age;
+
+  /// The page on its way in. Asked for once per screen: whoever asks the route
+  /// builds again each time another page opens on top.
+  final Animation<double>? arrival;
 
   @override
   bool updateShouldNotify(_RevealAge old) => false;
@@ -78,12 +93,11 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
       _c.value = 1;
       return;
     }
-    final age = context
-        .getInheritedWidgetOfExactType<_RevealAge>()
-        ?.age
-        .elapsedMilliseconds;
-    final late = age != null && age > 700;
-    final route = ModalRoute.of(context)?.animation;
+    final scope = context.getInheritedWidgetOfExactType<_RevealAge>();
+    final late = scope != null && scope.age.elapsedMilliseconds > 700;
+    final route = scope == null
+        ? ModalRoute.of(context)?.animation
+        : scope.arrival;
     final arriving = route != null && route.status == AnimationStatus.forward;
     final wait =
         widget.delay +

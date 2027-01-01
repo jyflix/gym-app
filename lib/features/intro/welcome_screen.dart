@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -48,8 +47,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
     final k = context.k;
     final gutter = KScreen.pagePadding(context);
     final last = _at == 3;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+    return PhoneBars(
       child: Scaffold(
         backgroundColor: k.floor,
         body: RubberFloor(

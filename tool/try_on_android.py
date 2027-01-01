@@ -17,24 +17,29 @@ import time
 
 APP = 'club.knurl.app'
 PICTURES = pathlib.Path('build/phone')
+LOG = PICTURES / 'log.txt'
 
 
 def adb(*args, binary=False):
-    done = subprocess.run(['adb', *args], capture_output=True, timeout=180)
+    try:
+        done = subprocess.run(['adb', *args], capture_output=True, timeout=90)
+    except subprocess.TimeoutExpired:
+        print(f'\nFAILED: the phone stopped answering.\n\n{log(60)}')
+        sys.exit(1)
     return done.stdout if binary else done.stdout.decode(errors='replace')
 
 
 def stop(why):
+    print(f'\nFAILED: {why}\n\n{log(60)}')
     picture('stopped here')
-    print(f'\nFAILED: {why}\n\n{log()}')
     sys.exit(1)
 
 
-def log():
-    """What the app said about problems."""
-    crash = adb('logcat', '-d', '-b', 'crash')
-    said = adb('logcat', '-d', '-s', 'flutter:V', 'AndroidRuntime:E')
-    return '\n'.join((crash + said).splitlines()[-60:])
+def log(last):
+    """What the phone said about the app."""
+    words = r'flutter|impeller|AndroidRuntime|FATAL|libc |DEBUG |lowmemory|' + APP
+    lines = LOG.read_text(errors='replace').splitlines() if LOG.exists() else []
+    return '\n'.join([li for li in lines if re.search(words, li)][-last:])
 
 
 def nodes():
@@ -90,7 +95,9 @@ def picture(name):
     PICTURES.mkdir(parents=True, exist_ok=True)
     count = len(list(PICTURES.glob('*.png'))) + 1
     path = PICTURES / f'{count:02}_{name.replace(" ", "_")}.png'
-    path.write_bytes(adb('exec-out', 'screencap', '-p', binary=True))
+    shot = adb('exec-out', 'screencap', '-p', binary=True)
+    if shot.startswith(b'\x89PNG'):
+        path.write_bytes(shot)
 
 
 def start():
@@ -106,6 +113,8 @@ def main(apk):
     # -g gives it the camera, so that nobody has to answer the question.
     print(adb('install', '-r', '-g', apk).strip())
     adb('logcat', '-c')
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    listening = subprocess.Popen(['adb', 'logcat', '-v', 'time'], stdout=LOG.open('wb'))
 
     print('A first start')
     start()
@@ -153,10 +162,11 @@ def main(apk):
     time.sleep(2)
     picture('front desk scanner')
 
-    said = log()
+    listening.terminate()
+    said = log(40)
     if 'FATAL' in said or 'Unhandled' in said:
         stop('the app reported an error')
-    print(f'\nEverything was there. What the app logged:\n{said or "nothing"}')
+    print(f'\nEverything was there. The last the phone said about it:\n{said}')
 
 
 if __name__ == '__main__':

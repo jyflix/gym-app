@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -150,8 +149,8 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with NewDay {
     }
 
     final k = context.k;
-    return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+    return PhoneBars(
+      darkBottom: k.isDark,
       child: Scaffold(
         backgroundColor: k.bg,
         // Built from the floor up, so that a bubble on its way is drawn above

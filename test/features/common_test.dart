@@ -410,6 +410,37 @@ void main() {
       );
     });
 
+    testWidgets('a visit that is off is still to be picked', (tester) async {
+      await open(
+        tester,
+        const MeScreen(),
+        as: Persona.guest,
+        size: const Size(390, 2000),
+        then: (stage) async {
+          const free = 'Free. Pick a time that suits you.';
+          expect(find.text(free), findsOneWidget);
+          final s = stage.gym.sessions.firstWhere(
+            (s) => s.isOpenAt(showTime) && !s.isFull,
+          );
+          stage.store.bookClass(s.id);
+          await pass(tester);
+          expect(find.text(Fmt.dayTime(s.start)), findsOneWidget);
+          stage.store.set(
+            stage.gym.copyWith(
+              sessions: [
+                for (final x in stage.gym.sessions)
+                  x.id == s.id
+                      ? x.copyWith(status: SessionStatus.cancelled)
+                      : x,
+              ],
+            ),
+          );
+          await pass(tester);
+          expect(find.text(free), findsOneWidget);
+        },
+      );
+    });
+
     testWidgets('only names coaches who still do that job', (tester) async {
       await open(
         tester,

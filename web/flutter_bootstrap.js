@@ -64,11 +64,14 @@
     name.textContent = role.dataset.name;
     weight.textContent = `${role.dataset.kg} KG`;
     // Long names shrink, or their ends would roll under the phone.
-    name.style.fontSize = `${Math.min(92, 560 / role.dataset.name.length)}px`;
+    name.style.fontSize = `${Math.min(92, 460 / role.dataset.name.length)}px`;
   };
   for (const p of plates) {
     p.addEventListener('click', () => {
-      location.hash = `/rack?role=${p.dataset.role}`;
+      const to = `#/rack?role=${p.dataset.role}`;
+      // The rack may have been rolled on since, and the app only hears of a
+      // link that is new.
+      location.hash = location.hash === to ? `${to}&again` : to;
       follow();
     });
   }

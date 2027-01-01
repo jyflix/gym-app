@@ -64,23 +64,31 @@ mixin ScheduleCommands on GymCommands {
     }
     if (_whyNot(id, s) case final rule?) throw GymRule(rule);
 
-    if (s.isFull) {
-      _put(s.copyWith(waitlist: [...s.waitlist, id]));
-      return BookingResult.waitlisted;
+    final full = s.isFull;
+    _put(
+      full
+          ? s.copyWith(waitlist: [...s.waitlist, id])
+          : s.copyWith(booked: [...s.booked, id]),
+    );
+    if (who.role == Role.guest) {
+      if (!full) {
+        _planTrial(id, s);
+      } else if (state.hadFreeVisit(id)) {
+        // Another visit, on purpose. It starts once they get the spot.
+        putLead(state.leadOf(id)!.withoutVisit());
+      }
     }
-    _put(s.copyWith(booked: [...s.booked, id]));
-    if (who.role == Role.guest) _planTrial(id, s);
     if (me.id != id) {
       tell(
         id,
-        'You are booked: ${type.name}',
+        '${full ? 'You are in line' : 'You are booked'}: ${type.name}',
         body: Fmt.dayTime(s.start),
         kind: NoticeKind.booking,
         route: '/class/${s.id}',
       );
-      log(AuditKind.desk, 'Booked ${who.name} into ${type.name}');
+      if (!full) log(AuditKind.desk, 'Booked ${who.name} into ${type.name}');
     }
-    return BookingResult.booked;
+    return full ? BookingResult.waitlisted : BookingResult.booked;
   }
 
   /// The rule that keeps someone out of a class, or null when they can come.
@@ -326,6 +334,7 @@ mixin ScheduleCommands on GymCommands {
         route: '/desk/lead/${lead.id}',
       );
     }
+    fillSpots();
     log(AuditKind.club, 'Cancelled ${type.name} on ${Fmt.date(s.start)}');
   }
 
@@ -587,6 +596,15 @@ mixin ScheduleCommands on GymCommands {
         kind: NoticeKind.booking,
         route: '/member/bookings',
       );
+      tell(
+        staffId,
+        '${kind.label} with $name',
+        body: Fmt.dayTime(start),
+        kind: NoticeKind.booking,
+        route: kind == AppointmentKind.nutrition
+            ? '/nutrition/today'
+            : '/trainer/today',
+      );
     } else {
       tell(
         staffId,
@@ -628,9 +646,11 @@ mixin ScheduleCommands on GymCommands {
   }
 
   /// Takes back what [_charge] did: the open bill, the prepaid session, or the
-  /// money when the bill was paid.
+  /// money when the bill was paid. A paid training bill becomes a prepaid
+  /// session. What was refunded before is not given back again.
   void _giveBack(Appointment a) {
     final bill = state.billFor(a);
+    final paid = state.paidFor(a);
     if (bill != null && bill.isOpen) {
       set(
         state.copyWith(
@@ -641,18 +661,11 @@ mixin ScheduleCommands on GymCommands {
         ),
       );
     } else if (a.kind == AppointmentKind.training) {
+      if (bill != null && paid == null) return;
       final p = state.profileOf(a.memberId);
       setProfile(p.copyWith(ptCredits: p.ptCredits + 1));
-    } else {
-      final paid = state.payments
-          .where(
-            (p) =>
-                !p.refunded &&
-                p.personId == a.memberId &&
-                p.lines.any((l) => l.name == billText(a)),
-          )
-          .firstOrNull;
-      if (paid != null) payBack(paid);
+    } else if (paid != null) {
+      payBack(paid);
     }
   }
 
@@ -678,6 +691,7 @@ mixin ScheduleCommands on GymCommands {
       kind: NoticeKind.booking,
       route: '/member/bookings',
     );
+    if (!accept) fillSpots();
   }
 
   /// Calls a session off. The front desk does it for the member with [memberId].
@@ -690,10 +704,11 @@ mixin ScheduleCommands on GymCommands {
     }
     if (!a.isOpen) return;
     _putAppointment(a.copyWith(status: AppointmentStatus.cancelled));
-    // Cancel more than four hours ahead and it costs nothing.
+    // Cancel more than four hours ahead and it costs nothing. What the club calls
+    // off by itself never does.
     final early = a.start.difference(now()).inHours >= 4;
-    if (a.status == AppointmentStatus.confirmed &&
-        (early || me.id == a.staffId)) {
+    final byClub = me.id != a.memberId && memberId == null;
+    if (a.status == AppointmentStatus.confirmed && (early || byClub)) {
       _giveBack(a);
     }
     for (final id in {a.memberId, a.staffId}) {

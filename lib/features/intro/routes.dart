@@ -14,6 +14,7 @@ final List<RouteBase> introRoutes = [
     // A link can name the plate: /rack?role=trainer
     builder: (_, state) => RackScreen(
       role: Role.values.asNameMap()[state.uri.queryParameters['role']],
+      link: state.uri,
     ),
   ),
   GoRoute(path: '/signup', builder: (_, _) => const SignupScreen()),

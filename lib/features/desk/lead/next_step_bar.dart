@@ -44,6 +44,9 @@ class NextStepBar extends ConsumerWidget {
         ? null
         : daysBetween(now(), lead.trialAt!);
 
+    final off = ref.watch(
+      gymProvider.select((g) => trialClass(g, lead)?.isCancelled ?? false),
+    );
     void plan() => planFirstVisit(context, ref, lead);
     void signUp() => context.push('/desk/join?lead=${lead.id}');
 
@@ -63,6 +66,12 @@ class NextStepBar extends ConsumerWidget {
         () => moveTo(context, ref, lead, LeadStage.contacted),
       ),
       LeadStage.contacted => ('Plan a first visit', Ph.calendarPlusFill, plan),
+      // Their class does not take place.
+      LeadStage.trial when off => (
+        'Plan a new visit',
+        Ph.calendarPlusFill,
+        plan,
+      ),
       LeadStage.trial when days == 0 && account != null && door => (
         'Check $name in',
         Ph.doorOpenFill,
@@ -99,7 +108,8 @@ class NextStepBar extends ConsumerWidget {
           label,
           icon: icon,
           expand: true,
-          kind: days != null && days > 0 && lead.stage == LeadStage.trial
+          kind:
+              !off && days != null && days > 0 && lead.stage == LeadStage.trial
               ? KButtonKind.tonal
               : KButtonKind.filled,
           onPressed: run,

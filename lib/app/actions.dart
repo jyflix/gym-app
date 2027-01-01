@@ -8,7 +8,8 @@ import '../data/data.dart';
 import 'role_style.dart';
 
 /// Runs a store command from a tap. Shows [done] when it worked, or the reason
-/// when a rule stopped it. Returns whether it worked.
+/// when a rule stopped it. Returns whether it worked. A rule can stop
+/// [onAction] as well: the button waits a while, and the club moves on.
 ///
 /// ```dart
 /// attempt(context, () => store.bookClass(id), done: 'You are in');
@@ -24,6 +25,8 @@ bool attempt(
   try {
     run();
   } on GymRule catch (rule) {
+    // After a message, its screen may be gone.
+    if (!context.mounted) return false;
     KToast.show(
       context,
       rule.message,
@@ -32,8 +35,14 @@ bool attempt(
     );
     return false;
   }
-  if (done != null) {
-    KToast.show(context, done, icon: icon, action: action, onAction: onAction);
+  if (done != null && context.mounted) {
+    KToast.show(
+      context,
+      done,
+      icon: icon,
+      action: action,
+      onAction: onAction == null ? null : () => attempt(context, onAction),
+    );
   }
   return true;
 }

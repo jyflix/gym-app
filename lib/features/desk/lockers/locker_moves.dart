@@ -103,15 +103,9 @@ Future<void> _give(BuildContext context, WidgetRef ref, int number) async {
         : '${who.firstName} moved from $old to $number',
     icon: Ph.lockersFill,
     action: 'Undo',
-    onAction: () {
-      if (!context.mounted) return;
-      attempt(
-        context,
-        () => old == null
-            ? store.releaseLocker(number)
-            : store.assignLocker(old, who.id),
-      );
-    },
+    onAction: () => old == null
+        ? store.releaseLocker(number)
+        : store.assignLocker(old, who.id),
   );
 }
 
@@ -124,12 +118,7 @@ void _takeBack(BuildContext context, WidgetRef ref, int number) {
     done: 'Locker $number is free',
     icon: Ph.lockersFill,
     action: had == null ? null : 'Undo',
-    onAction: had == null
-        ? null
-        : () {
-            if (!context.mounted) return;
-            attempt(context, () => store.assignLocker(number, had));
-          },
+    onAction: had == null ? null : () => store.assignLocker(number, had),
   );
 }
 

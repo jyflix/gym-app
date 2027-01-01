@@ -48,7 +48,22 @@ class GymStore extends GymCommands
   }
 
   /// Brings the club up to date after the app was closed for a while.
-  void catchUp() => state = _catchUp(state, now());
+  void catchUp() {
+    state = _catchUp(state, now());
+    // A break that is over, or a renewal, can let someone in line come.
+    fillSpots();
+    // A friend who picked no new day doesn't keep the guest pass. By now they
+    // had the time to swap one class for another.
+    for (final lead in state.leads) {
+      if (lead.onPass && _staysAway(lead)) returnPass(lead);
+    }
+  }
+
+  static bool _staysAway(Lead lead) => switch (lead.stage) {
+    LeadStage.visited || LeadStage.joined => false,
+    LeadStage.lost => lead.trialAt?.isAfter(now()) ?? true,
+    _ => lead.trialAt == null,
+  };
 
   /// Starts over with a fresh demo club. Signs out.
   void resetDemo() {
@@ -207,7 +222,12 @@ class GymStore extends GymCommands
           .where((p) => !p.joined.isBefore(from) && p.joined.isBefore(to))
           .length;
       final left = g.memberships.values
-          .where((m) => !m.end.isBefore(from) && m.end.isBefore(to))
+          .where(
+            (m) =>
+                m.frozenSince == null &&
+                !m.end.isBefore(from) &&
+                m.end.isBefore(to),
+          )
           .length;
       g = g.copyWith(
         months: [

@@ -1,5 +1,4 @@
 import 'package:flutter/gestures.dart' show Drag;
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -189,8 +188,8 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen>
       ),
     );
 
-    final page = AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+    final page = PhoneBars(
+      darkBottom: k.isDark,
       child: Scaffold(
         backgroundColor: k.bg,
         body: Stack(

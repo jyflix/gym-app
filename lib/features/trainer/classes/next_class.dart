@@ -31,7 +31,9 @@ class NextClass extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            live
+            live && !t.isBefore(s.end)
+                ? 'Over since ${unbroken(Fmt.time(s.end))}, not finished yet'
+                : live
                 ? 'On now, until ${unbroken(Fmt.time(s.end))}'
                 : sentence(whenWords(s.start)),
             style: KType.label.size(15).tint(k.floorAccent),

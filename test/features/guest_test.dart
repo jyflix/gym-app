@@ -312,6 +312,85 @@ void main() {
       );
     });
 
+    testWidgets('a class that was called off takes its plate along', (
+      tester,
+    ) async {
+      await onStage(
+        tester,
+        const StartScreen(),
+        as: me,
+        body: (stage, app) async {
+          answer(stage);
+          look(stage, 4);
+          final s = stage.gym.sessions.firstWhere(
+            (s) => s.isOpenAt(showTime) && !s.isFull,
+          );
+          stage.store.bookClass(s.id);
+          await tester.pumpWidget(app);
+          await play(tester, 1400);
+          expect(plates(tester), 3);
+          stage.store.set(
+            stage.gym.copyWith(
+              sessions: [
+                for (final x in stage.gym.sessions)
+                  x.id == s.id
+                      ? x.copyWith(status: SessionStatus.cancelled)
+                      : x,
+              ],
+            ),
+          );
+          await play(tester, 1400);
+          expect(find.text('Your class is off'), findsOneWidget);
+          expect(plates(tester), 2);
+          expect(find.text('Two plates on, two to go.'), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('knows them when only the coach saw them', (tester) async {
+      for (final (screen, says) in const [
+        (StartScreen(), 'Pick a plan'),
+        (VisitScreen(), 'You know the place by now'),
+      ]) {
+        await onStage(
+          tester,
+          screen,
+          as: me,
+          body: (stage, app) async {
+            final s = stage.gym.sessions.firstWhere(
+              (s) => s.isOpenAt(showTime) && !s.isFull,
+            );
+            stage.store.bookClass(s.id);
+            final start = showTime.subtract(const Duration(days: 1));
+            final lead = stage.gym.leadOf(me)!;
+            stage.store.set(
+              stage.gym.copyWith(
+                sessions: [
+                  for (final x in stage.gym.sessions)
+                    x.id == s.id
+                        ? x.copyWith(
+                            start: start,
+                            attended: [me],
+                            status: SessionStatus.done,
+                          )
+                        : x,
+                ],
+                leads: [
+                  for (final l in stage.gym.leads)
+                    l.id == lead.id ? l.copyWith(trialAt: start) : l,
+                ],
+              ),
+            );
+            await tester.pumpWidget(app);
+            await play(tester, 1400);
+            expect(find.text('We missed you'), findsNothing);
+            expect(find.text('Book this visit'), findsNothing);
+            expect(find.text(says), findsOneWidget);
+          },
+        );
+      }
+    });
+
     testWidgets('leads to what we suggest', (tester) async {
       await onStage(
         tester,
@@ -663,6 +742,25 @@ void main() {
           expect(stage.gym.session(session.id)?.booked, isNot(contains(me)));
           expect(stage.gym.leadOf(me)?.sessionId, isNull);
           expect(stage.gym.leadOf(me)?.trialAt, isNotNull);
+        },
+      );
+    });
+
+    testWidgets('says that it gives up a place in line', (tester) async {
+      await onStage(
+        tester,
+        const VisitScreen(),
+        as: me,
+        body: (stage, app) async {
+          final full = stage.gym.sessions.firstWhere(
+            (s) => s.isOpenAt(showTime) && s.isFull,
+          );
+          expect(stage.store.bookClass(full.id), BookingResult.waitlisted);
+          await tester.pumpWidget(app);
+          await play(tester);
+          expect(find.textContaining('gives up your place'), findsOneWidget);
+          await tap(tester, 'Book this visit');
+          expect(stage.gym.bookingsOf(me), isEmpty);
         },
       );
     });

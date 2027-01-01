@@ -18,7 +18,9 @@ mixin MinuteClock<T extends StatefulWidget> on State<T> {
     time = now();
     _clock = Timer.periodic(const Duration(seconds: 10), (_) {
       final t = now();
-      if (t.minute == time.minute && sameDay(t, time)) return;
+      if (t.minute == time.minute && t.hour == time.hour && sameDay(t, time)) {
+        return;
+      }
       time = t;
       onMinute();
     });

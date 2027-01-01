@@ -22,6 +22,8 @@ class NeedsYou extends ConsumerWidget {
     ref
       ..watch(gymProvider.select((_) => dayOf(now())))
       ..watch(gymProvider.select((g) => g.leads))
+      // Nobody comes for a class that is called off.
+      ..watch(gymProvider.select((g) => g.sessions))
       ..watch(gymProvider.select((g) => g.memberships))
       ..watch(gymProvider.select((g) => g.invoices))
       ..watch(gymProvider.select((g) => g.messages))

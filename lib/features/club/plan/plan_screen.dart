@@ -6,11 +6,11 @@ import '../../../app/new_day.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../../shared/pay_sheet.dart';
+import '../../shared/receipt.dart';
 import 'cancel_sheet.dart';
 import 'guest_passes.dart';
 import 'pause_sheet.dart';
 import 'plan_hero.dart';
-import 'receipt_toast.dart';
 import 'training_card.dart';
 
 /// What a member pays for, and until when.
@@ -95,7 +95,7 @@ class _Bills extends ConsumerWidget {
       return;
     }
     final payment = ref.read(gymProvider).paymentsOf(memberId).first;
-    receiptToast(context, ref, 'Paid. Thank you.', payment);
+    paidToast(context, ref, 'Paid. Thank you.', payment);
   }
 
   @override

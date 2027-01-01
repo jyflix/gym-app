@@ -75,19 +75,21 @@ ClassSession? _spotOf(GymState gym, Lead lead) {
 }
 
 /// Plans the first visit for [at], or moves it. Someone with an account gets a
-/// spot in the class, and their spot in an earlier class is free again.
+/// spot in the class. What they have in another one is free again, be it a spot
+/// or a place in line.
 void saveVisit(WidgetRef ref, String leadId, DateTime at, {String? classId}) {
   final store = ref.read(gymProvider.notifier);
   final gym = ref.read(gymProvider);
   final lead = gym.lead(leadId);
   if (lead == null) throw const GymRule('That sign-up was removed.');
-  final spot = _spotOf(gym, lead);
-  if (spot != null) {
-    if (spot.id == classId) return;
-    store.cancelBooking(spot.id, memberId: lead.personId);
+  if (classId != null && _spotOf(gym, lead)?.id == classId) return;
+  final person = gym.personOrNull(lead.personId);
+  if (person != null && person.role == Role.guest) {
+    for (final s in gym.bookingsOf(person.id)) {
+      if (s.isOpenAt(now())) store.cancelBooking(s.id, memberId: person.id);
+    }
   }
   if (lead.sessionId != null) store.editLead(lead.withoutVisit());
-  final person = gym.personOrNull(lead.personId);
   if (classId != null && person != null && person.role == Role.guest) {
     store.bookClass(classId, memberId: person.id);
   } else {

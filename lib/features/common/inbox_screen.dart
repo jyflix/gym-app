@@ -39,7 +39,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> with NewDay {
   Widget build(BuildContext context) {
     final me = ref.watch(meProvider);
     if (me == null) return const SizedBox.shrink();
-    final isTab = !(ModalRoute.of(context)?.canPop ?? false);
+    final isTab = !(ModalRoute.canPopOf(context) ?? false);
     final unread = ref.watch(
       gymProvider.select((g) => g.unreadMessages(me.id)),
     );

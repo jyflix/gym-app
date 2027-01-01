@@ -37,7 +37,8 @@ String fixLabel(Verdict verdict, {bool atTheGate = true}) {
 }
 
 /// Gets someone past a gate that stays shut: takes the payment, resumes the
-/// plan, or whatever it needs. With [atTheGate] they come in right after it.
+/// plan, or whatever it needs. With [atTheGate] they come in right after it, when
+/// nothing else is in the way.
 Future<Fixed> applyFix(
   BuildContext context,
   WidgetRef ref,
@@ -71,9 +72,6 @@ Future<Fixed> applyFix(
       if (!attempt(context, () => store.setActive(who.id, active: true))) {
         return Fixed.nothing;
       }
-      // Their plan may have ended in the meantime, so the gate looks again.
-      final gym = ref.read(gymProvider);
-      if (!judge(gym, gym.person(who.id), now()).opens) return Fixed.done;
     case Fix.renew || Fix.pickPlan:
       if (await sellPlan(context, ref, who) == null) return Fixed.nothing;
     case Fix.payBill:
@@ -89,7 +87,11 @@ Future<Fixed> applyFix(
       return Fixed.done;
   }
   if (!context.mounted) return Fixed.nothing;
-  return atTheGate ? open() : Fixed.done;
+  // Their plan may have ended in the meantime, or is not for this time of day,
+  // so the gate looks again.
+  final gym = ref.read(gymProvider);
+  final opens = judge(gym, gym.person(who.id), now()).opens;
+  return atTheGate && opens ? open() : Fixed.done;
 }
 
 /// Makes a member of [who], who has an account already. The front desk does it

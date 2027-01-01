@@ -127,14 +127,25 @@ class _Name extends ConsumerWidget {
 
   void _off(BuildContext context, WidgetRef ref, Person who) {
     final store = ref.read(gymProvider.notifier);
-    final next = place == null ? session.waitlist.firstOrNull : null;
-    final lucky = next == null
-        ? ''
-        : ' ${ref.read(gymProvider).person(next).firstName} gets the spot.';
-    attempt(
+    if (!attempt(
       context,
       () => store.cancelBooking(session.id, memberId: id),
-      done: '${who.firstName} is off the list.$lucky',
+    )) {
+      return;
+    }
+    // The first in line may not be able to come, so see who really got it.
+    final gym = ref.read(gymProvider);
+    final next = gym
+        .session(session.id)
+        ?.booked
+        .where((p) => !session.booked.contains(p))
+        .firstOrNull;
+    final lucky = next == null
+        ? ''
+        : ' ${gym.person(next).firstName} gets the spot.';
+    KToast.show(
+      context,
+      '${who.firstName} is off the list.$lucky',
       action: 'Undo',
       onAction: () => laterFromToast(
         context,

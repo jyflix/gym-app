@@ -153,6 +153,10 @@ mixin MoneyCommands on GymCommands, ScheduleCommands {
       AuditKind.money,
       'Sold ${plan.name} to ${who.name} for ${Fmt.money(payment.amount)}',
     );
+    // Classes outside the hours of the new plan are for someone else.
+    for (final s in state.lostWith(plan.id, id)) {
+      freeSpot(s.id, id);
+    }
     fillSpots();
     return payment;
   }
@@ -414,14 +418,15 @@ mixin MoneyCommands on GymCommands, ScheduleCommands {
   /// Puts a new account on the front desk's list. Someone it knows already, such
   /// as a friend on a guest pass, keeps their visit and who invited them.
   void _welcomeLead(Person person) {
-    const signedUp = 'Signed up in the app.';
     if (state.leadByPhone(person.phone) case final known?) {
       return putLead(
         known.copyWith(
           personId: person.id,
           name: person.name,
           email: person.email.isEmpty ? null : person.email,
-          note: known.note.isEmpty ? signedUp : '${known.note}\n$signedUp',
+          note: known.note.isEmpty
+              ? signedUpNote
+              : '${known.note}\n$signedUpNote',
         ),
       );
     }
@@ -435,7 +440,7 @@ mixin MoneyCommands on GymCommands, ScheduleCommands {
             email: person.email,
             source: LeadSource.app,
             created: now(),
-            note: signedUp,
+            note: signedUpNote,
             personId: person.id,
           ),
           ...state.leads,
@@ -571,7 +576,6 @@ mixin MoneyCommands on GymCommands, ScheduleCommands {
       );
     }
     payBack(p);
-    log(AuditKind.money, 'Refunded ${Fmt.money(p.amount)} to ${p.who}');
   }
 
   // Guest passes --------------------------------------------------------------
@@ -620,7 +624,11 @@ mixin MoneyCommands on GymCommands, ScheduleCommands {
   void cancelInvite(String leadId) {
     final lead = state.lead(leadId);
     if (lead == null || lead.invitedBy != me.id) return;
-    if (lead.stage == LeadStage.visited || lead.stage == LeadStage.joined) {
+    final seen =
+        lead.stage == LeadStage.joined ||
+        lead.stage == LeadStage.visited ||
+        (lead.personId != null && state.hadFreeVisit(lead.personId!));
+    if (seen) {
       throw GymRule('${lead.firstName} has already been here.');
     }
     if (!lead.onPass) return;

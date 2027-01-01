@@ -19,14 +19,13 @@ class StartTicket extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(sessionProvider.select((s) => s.personId)) ?? '';
-    final lead = journey.lead;
-    final at = lead?.trialAt;
+    final at = journey.lead?.trialAt;
     if (at == null) return const SizedBox.shrink();
-    final session = ref.watch(gymProvider.select((g) => trialClass(g, lead)));
+    final session = journey.session;
     final gym = ref.read(gymProvider);
     final label = session == null ? 'Free first visit' : 'Free first class';
 
-    final off = session != null && session.isCancelled;
+    final off = session != null && journey.visit == VisitStage.off;
     if (off || journey.visit == VisitStage.missed) {
       return VisitTicket(
         label: label,

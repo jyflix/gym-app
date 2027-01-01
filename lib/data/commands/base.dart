@@ -22,6 +22,9 @@ class GymRule implements Exception {
 /// What a new user hears who wants another free visit.
 const hadVisitRule = 'You have had your free visit. Pick a plan to come back.';
 
+/// What the front desk reads about someone who made an account.
+const signedUpNote = 'Signed up in the app.';
+
 /// The latest of [all] notices for each person, however many go to others.
 List<Notice> latestNotices(List<Notice> all) {
   final count = <String, int>{};
@@ -142,11 +145,14 @@ abstract class GymCommands extends Notifier<GymState> {
       tell(
         who,
         'Refund of ${Fmt.money(p.amount)}',
-        body: 'It reaches you in three to five days.',
+        body: p.method == PayMethod.cash
+            ? 'You get it in cash at the front desk.'
+            : 'It reaches you in three to five days.',
         kind: NoticeKind.payment,
         route: '/member/plan',
       );
     }
+    log(AuditKind.money, 'Refunded ${Fmt.money(p.amount)} to ${p.who}');
   }
 
   /// Books an expense, newest first.

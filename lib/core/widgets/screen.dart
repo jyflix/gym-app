@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
-import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../icons.dart';
@@ -11,6 +10,7 @@ import '../motion/springs.dart';
 import '../motion/tab_ping.dart';
 import '../paint/floor.dart';
 import '../theme/palette.dart';
+import '../theme/phone_bars.dart';
 import '../theme/tokens.dart';
 import '../theme/type.dart';
 import 'buttons.dart';
@@ -151,7 +151,8 @@ class _KScreenState extends State<KScreen> {
     final top = media.padding.top;
     final gutter = KScreen.pagePadding(context);
     final hero = widget.hero != null;
-    final canPop = ModalRoute.of(context)?.canPop ?? false;
+    // Only this, or the page would build again whenever one opens on top of it.
+    final canPop = ModalRoute.canPopOf(context) ?? false;
     final leading =
         widget.leading ??
         (canPop && widget.showBack ? const _BackButton() : null);
@@ -437,10 +438,9 @@ class _TopBar extends StatelessWidget {
                 onPressed: () => Navigator.maybePop(context),
               )
             : leading;
-        return AnnotatedRegion<SystemUiOverlayStyle>(
-          value: dark || k.isDark
-              ? SystemUiOverlayStyle.light
-              : SystemUiOverlayStyle.dark,
+        return PhoneBars(
+          darkTop: dark || k.isDark,
+          darkBottom: k.isDark,
           child: DecoratedBox(
             decoration: BoxDecoration(
               color: k.bg.withValues(alpha: t),

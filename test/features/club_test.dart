@@ -411,6 +411,50 @@ void main() {
       );
     });
 
+    testWidgets('a guest whose class is off picks a new day, and one the coach '
+        'saw picks a plan', (tester) async {
+      for (final (days, status, seen, label) in [
+        (0, SessionStatus.cancelled, false, 'Pick a time'),
+        (1, SessionStatus.done, true, 'See the plans'),
+      ]) {
+        await onStage(
+          tester,
+          const PassScreen(),
+          as: Persona.guest,
+          body: (stage, app) async {
+            final s = stage.gym.sessions.firstWhere(
+              (s) => s.isOpenAt(showTime) && !s.isFull,
+            );
+            stage.store.bookClass(s.id);
+            final start = s.start.subtract(Duration(days: days));
+            final lead = stage.gym.leadOf(Persona.guest)!;
+            stage.store.set(
+              stage.gym.copyWith(
+                sessions: [
+                  for (final x in stage.gym.sessions)
+                    x.id == s.id
+                        ? x.copyWith(
+                            start: start,
+                            status: status,
+                            attended: [if (seen) Persona.guest],
+                          )
+                        : x,
+                ],
+                leads: [
+                  for (final l in stage.gym.leads)
+                    l.id == lead.id ? l.copyWith(trialAt: start) : l,
+                ],
+              ),
+            );
+            await tester.pumpWidget(app);
+            await wait(tester);
+            expect(find.byType(SlideToAct), findsNothing);
+            expect(find.text(label), findsOneWidget);
+          },
+        );
+      }
+    });
+
     testWidgets('the code says who it is and moves on every 30 seconds', (
       tester,
     ) async {
@@ -542,6 +586,128 @@ void main() {
           expect(stage.gym.memberships[_me]!.autoRenew, isTrue);
         },
       );
+    });
+
+    testWidgets('leaving can be undone from the next page', (tester) async {
+      await onStage(
+        tester,
+        Builder(
+          builder: (context) => KButton(
+            'Open',
+            onPressed: () => Navigator.push(
+              context,
+              PageRouteBuilder<void>(
+                pageBuilder: (_, _, _) => const PlanScreen(),
+              ),
+            ),
+          ),
+        ),
+        as: _me,
+        body: (stage, app) async {
+          await tester.pumpWidget(app);
+          await tapText(tester, 'Open');
+          await wait(tester, 2000);
+          await reach(tester, find.text('Cancel my plan'));
+          await tapText(tester, 'Cancel my plan');
+          expect(stage.gym.memberships[_me]!.cancelled, isTrue);
+          Navigator.pop(tester.element(find.byType(PlanScreen)));
+          await wait(tester);
+          expect(find.byType(PlanScreen), findsNothing);
+          await tapText(tester, 'Undo');
+          expect(stage.gym.memberships[_me]!.cancelled, isFalse);
+        },
+      );
+    });
+
+    testWidgets('a code that ran out is said before anyone pays', (
+      tester,
+    ) async {
+      await onStage(
+        tester,
+        const PlanScreen(),
+        as: _me,
+        body: (stage, app) async {
+          final code = stage.gym.promos.firstWhere((p) => p.worksAt(showTime));
+          await tester.pumpWidget(app);
+          await wait(tester, 2000);
+          await tapText(tester, 'Renew or change');
+          await tester.enterText(find.byType(EditableText), code.id);
+          await tapText(tester, 'Apply');
+          expect(find.textContaining(' off'), findsOneWidget);
+          stage.store.set(
+            stage.gym.copyWith(
+              promos: [
+                for (final p in stage.gym.promos)
+                  p.id == code.id ? p.copyWith(active: false) : p,
+              ],
+            ),
+          );
+          await tester.tap(find.textContaining('Pay ₹'));
+          await wait(tester);
+          expect(find.text('${code.id} has run out.'), findsOneWidget);
+          expect(find.text('Any UPI app'), findsNothing);
+          expect(find.text('Apply'), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('resuming only promises an open gate within the hours', (
+      tester,
+    ) async {
+      for (final (plan, says) in [
+        (null, 'Welcome back. The gate is open.'),
+        ('offpeak', 'Welcome back. Your plan runs again.'),
+      ]) {
+        await onStage(
+          tester,
+          const PlanScreen(),
+          as: 'm_leo',
+          body: (stage, app) async {
+            changePlan(stage, 'm_leo', (m) => m.copyWith(planId: plan));
+            await tester.pumpWidget(app);
+            await wait(tester, 2000);
+            await tapText(tester, 'Resume now');
+            expect(find.text(says), findsOneWidget);
+          },
+        );
+      }
+    });
+
+    testWidgets('nobody sells hours with a coach who gives none', (
+      tester,
+    ) async {
+      for (final gone in [true, false]) {
+        await onStage(
+          tester,
+          const PlanScreen(),
+          as: _me,
+          body: (stage, app) async {
+            final coach = stage.gym.person(Persona.trainer);
+            final work = stage.gym.staff[coach.id]!;
+            stage.store.set(
+              stage.gym.copyWith(
+                people: [
+                  for (final p in stage.gym.people)
+                    p.id == coach.id ? p.copyWith(active: !gone) : p,
+                ],
+                staff: {
+                  ...stage.gym.staff,
+                  coach.id: work.copyWith(sessionRate: gone ? null : 0),
+                },
+              ),
+            );
+            await tester.pumpWidget(app);
+            await wait(tester, 2000);
+            expect(find.text('Buy more'), findsNothing);
+            expect(
+              find.text('With ${coach.name}'),
+              gone ? findsNothing : findsOneWidget,
+            );
+            await reach(tester, find.text('Meet the trainers'));
+            expect(stage.visited, ['/member/trainers']);
+          },
+        );
+      }
     });
 
     testWidgets('another plan says that it starts today', (tester) async {

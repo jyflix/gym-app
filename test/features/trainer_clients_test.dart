@@ -806,6 +806,38 @@ void main() {
       );
     });
 
+    testWidgets('a paused plan runs longer than it says', (t) async {
+      await client(
+        t,
+        before: (stage) {
+          final m = stage.gym.memberships[Persona.member]!;
+          stage.store.set(
+            stage.gym.copyWith(
+              memberships: {
+                ...stage.gym.memberships,
+                m.memberId: m
+                    .copyWith(
+                      end: DateTime(2027, 3, 12, 23, 59),
+                      autoRenew: false,
+                    )
+                    .freeze(
+                      DateTime(2027, 3, 7, 12),
+                      DateTime(2027, 3, 11, 12),
+                    ),
+              },
+            ),
+          );
+        },
+        (stage) async {
+          await t.tap(find.text('Plan a session'));
+          await rest(t);
+          await tapOn(t, find.text('Saturday'));
+          await tapOn(t, find.text('2 pm'));
+          expect(find.textContaining('before this session'), findsNothing);
+        },
+      );
+    });
+
     testWidgets('progress and history answer a tap', (t) async {
       await client(t, (stage) async {
         await t.tap(find.text('Progress'));

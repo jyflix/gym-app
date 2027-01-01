@@ -11,6 +11,13 @@ import 'play/workout_state.dart';
 export 'play/counting.dart';
 export 'play/workout_state.dart';
 
+/// Every workout of their programme is done.
+bool programIsOver(GymState g, String memberId) {
+  final p = g.programOf(memberId);
+  return p != null &&
+      (g.assignments[memberId]?.done ?? 0) >= p.weeks * p.days.length;
+}
+
 /// Holds the workout of the person who is signed in, and keeps it on the device
 /// until it is saved or thrown away. Leaving the player, locking the phone or
 /// closing the app loses nothing.
@@ -85,13 +92,17 @@ class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
 
   // Start and end -------------------------------------------------------------
 
-  /// Starts a workout. There is only ever one, so a running one stays.
+  /// Starts a workout. There is only ever one, so a running one stays. Another
+  /// one of a programme that is over starts it again from week one.
   void begin({
     required String name,
     required List<PlannedExercise> plan,
     String? programId,
   }) {
     if (state != null) return;
+    if (programId != null && programIsOver(ref.read(gymProvider), _me ?? '')) {
+      ref.read(gymProvider.notifier).restartProgram();
+    }
     _put(
       ActiveWorkout(
         name: name,
@@ -123,7 +134,9 @@ class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
   /// finish, so the workout ends shortly after that set.
   void finish() => _edit((w) {
     final t = now();
-    final last = w.lastSetAt;
+    var last = w.lastSetAt;
+    // Yesterday's sets, when the workout goes on today.
+    if (last != null && last.isBefore(w.start)) last = w.start;
     final forgotten = last != null && t.difference(last).inMinutes > 40;
     return w.timing().change(
       end: forgotten ? last.add(const Duration(minutes: 2)) : t,

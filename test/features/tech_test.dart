@@ -513,6 +513,28 @@ void main() {
       );
     });
 
+    testWidgets('a colleague on the last job is no reason to rest', (
+      tester,
+    ) async {
+      await onStage(
+        tester,
+        const JobsScreen(),
+        as: _ravi,
+        body: (stage, app) async {
+          _fixAll(stage);
+          final job = stage.store.reportIssue(
+            title: 'Lamp flickers',
+            zone: Zone.lockers,
+          );
+          _asOwner(stage, () => stage.store.startJob(job.id));
+          await tester.open(app);
+          expect(find.text('Nothing is broken'), findsNothing);
+          expect(find.text('Nothing to fix'), findsWidgets);
+          expect(find.text('Somebody else is on the last job.'), findsWidgets);
+        },
+      );
+    });
+
     testWidgets('a job that does not exist leads back to the list', (
       tester,
     ) async {
@@ -819,6 +841,31 @@ void main() {
       await t.sendKeyUpEvent(LogicalKeyboardKey.space);
       await t.beat();
       expect(tight, 0, reason: 'let the key go too early');
+      // A finger on it while the keyboard still has the focus.
+      press = await t.startGesture(at);
+      await t.beat(1700);
+      await press.up();
+      expect(tight, 1);
+    });
+
+    testWidgets('a key tightens it too, animations ${still ? 'off' : 'on'}', (
+      t,
+    ) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: still);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      var tight = 0;
+      final turn = ValueNotifier(0.0);
+      addTearDown(turn.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: buildKTheme(Plate.orange, Brightness.light),
+          home: Scaffold(
+            body: TightenButton('Tighten', turn: turn, onTight: () => tight++),
+          ),
+        ),
+      );
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
       await t.sendKeyDownEvent(LogicalKeyboardKey.space);
       await t.beat(1700);
       await t.sendKeyUpEvent(LogicalKeyboardKey.space);

@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -119,8 +118,7 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
     final clock = _clock;
     return Theme(
       data: _night,
-      child: AnnotatedRegion<SystemUiOverlayStyle>(
-        value: SystemUiOverlayStyle.light,
+      child: PhoneBars(
         child: Builder(
           builder: (context) => PopScope(
             canPop: clock == null || clock.isOver,

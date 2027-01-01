@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
-import 'receipts.dart';
+import '../../shared/receipt.dart';
 
 /// What someone has paid, newest first. Every line opens its receipt.
 class PaymentsCard extends ConsumerStatefulWidget {

@@ -348,6 +348,18 @@ void main() {
     );
 
     test(
+      'a first visit that was missed is over',
+      () => judging(() {
+        Verdict on(int days) => of(
+          withLead(visit: showTime.add(Duration(days: days))),
+          Persona.guest,
+        );
+        expect(on(-1).reason, 'The free first visit was yesterday.');
+        expect(on(1).reason, 'The free first visit is tomorrow.');
+      }),
+    );
+
+    test(
       'a member without a plan picks one',
       () => judging(() {
         final v = of(
@@ -541,6 +553,114 @@ void main() {
           expect(stage.gym.paymentsOf(who.id), hasLength(paid + 1));
           expect(stage.gym.membershipState(who.id).canEnter, isTrue);
           expect(stage.gym.isInside(who.id), isTrue);
+        },
+      );
+    });
+
+    testWidgets('says what is still in the way after a fix', (t) async {
+      await onStage(
+        t,
+        const GateScreen(),
+        as: desk,
+        body: (stage, app) async {
+          // Nobody is charged for an evening by accident.
+          final who = outside(stage.gym, (s) => s == MembershipState.frozen);
+          stage.store.set(
+            stage.gym.copyWith(
+              memberships: {
+                ...stage.gym.memberships,
+                who.id: stage.gym.memberships[who.id]!.copyWith(
+                  planId: 'offpeak',
+                ),
+              },
+            ),
+          );
+          await start(t, app);
+          await tapOn(t, find.bySemanticsLabel('Check someone in by name'));
+          await t.enterText(find.byType(EditableText), who.name);
+          await t.beat(300);
+          await t.tap(find.text(who.name).last);
+          await t.beat();
+          await t.tap(find.text('Resume and let in'));
+          await t.beat();
+          expect(stage.gym.membershipState(who.id).canEnter, isTrue);
+          expect(stage.gym.isInside(who.id), isFalse);
+          expect(find.textContaining('The Off-peak plan'), findsOneWidget);
+          await t.tap(find.text('Let them in anyway'));
+          await t.beat();
+          expect(stage.gym.isInside(who.id), isTrue);
+          expect(find.text('${who.firstName} is in'), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('a first visit is taken back without the board', (t) async {
+      await onStage(
+        t,
+        const GateScreen(),
+        as: desk,
+        body: (stage, app) async {
+          final lead = stage.gym
+              .leadOf(Persona.guest)!
+              .copyWith(stage: LeadStage.trial, trialAt: showTime);
+          stage.store.set(
+            stage.gym.copyWith(
+              leads: [
+                for (final l in stage.gym.leads) l.id == lead.id ? lead : l,
+              ],
+            ),
+          );
+          forbid(stage, Permission.manageLeads);
+          await start(t, app);
+          final who = stage.gym.person(Persona.guest);
+          await tapOn(t, find.bySemanticsLabel('Check someone in by name'));
+          await t.enterText(find.byType(EditableText), who.name);
+          await t.beat(300);
+          await t.tap(find.text(who.name).last);
+          await t.beat();
+          expect(stage.gym.lead(lead.id)?.stage, LeadStage.visited);
+          await t.tap(find.text('Undo'));
+          await t.beat(600);
+          expect(stage.gym.isInside(who.id), isFalse);
+          expect(stage.gym.lead(lead.id)?.stage, LeadStage.trial);
+          // Nothing went wrong, so nothing is said.
+          expect(find.textContaining('role'), findsNothing);
+        },
+      );
+    });
+
+    testWidgets('nobody is waited for when their class is off', (t) async {
+      await onStage(
+        t,
+        const GateScreen(),
+        as: desk,
+        body: (stage, app) async {
+          final klass = stage.gym
+              .sessionsOn(showTime)
+              .firstWhere((s) => s.isOpenAt(showTime));
+          final lead = stage.gym.leads.firstWhere(
+            (l) => l.stage == LeadStage.contacted,
+          );
+          stage.store.planTrial(lead.id, klass.start, sessionId: klass.id);
+          await start(t, app);
+          final row = find.text(lead.name);
+          for (var i = 0; i < 15 && row.evaluate().isEmpty; i++) {
+            await t.drag(find.byType(Scrollable).first, const Offset(0, -160));
+            await t.beat(160);
+          }
+          expect(row, findsOneWidget);
+          stage.store.set(
+            stage.gym.copyWith(
+              sessions: [
+                for (final s in stage.gym.sessions)
+                  s.id == klass.id
+                      ? s.copyWith(status: SessionStatus.cancelled)
+                      : s,
+              ],
+            ),
+          );
+          await t.beat();
+          expect(row, findsNothing);
         },
       );
     });
@@ -975,6 +1095,58 @@ void main() {
       );
     });
 
+    testWidgets('says so when undo only gets a place in line', (t) async {
+      const id = Persona.member;
+      await onStage(
+        t,
+        const MemberFile(id: id),
+        as: desk,
+        body: (stage, app) async {
+          final next = stage.gym.members.firstWhere(
+            (p) =>
+                p.id != id &&
+                stage.gym.memberships[p.id]?.planId != 'offpeak' &&
+                stage.gym.membershipState(p.id) == MembershipState.active &&
+                stage.gym.bookingsOf(p.id).isEmpty &&
+                stage.gym.appointmentsFor(p.id).isEmpty,
+          );
+          final klass = stage.gym.sessions.firstWhere(
+            (s) =>
+                s.isOpenAt(showTime) && s.start.difference(showTime).inDays < 3,
+          );
+          stage.store.set(
+            stage.gym.copyWith(
+              appointments: [
+                for (final a in stage.gym.appointments)
+                  if (a.memberId != id) a,
+              ],
+              sessions: [
+                for (final s in stage.gym.sessions)
+                  s.id == klass.id
+                      ? s.copyWith(
+                          capacity: 1,
+                          booked: [id],
+                          waitlist: [next.id],
+                        )
+                      : s.copyWith(booked: [...s.booked]..remove(id)),
+              ],
+            ),
+          );
+          await start(t, app);
+          await tapOn(t, find.text('Plan'));
+          await t.tap(find.text('Pause for a while'));
+          await t.beat();
+          await t.tap(find.textContaining(RegExp(r'^Pause for \d')));
+          await t.beat();
+          expect(stage.gym.session(klass.id)?.booked, [next.id]);
+          await t.tap(find.text('Undo'));
+          await t.beat();
+          expect(stage.gym.session(klass.id)?.waitlist, [id]);
+          expect(find.textContaining('Not everything'), findsOneWidget);
+        },
+      );
+    });
+
     testWidgets('a cancelled plan keeps its renewal choice', (t) async {
       await onStage(
         t,
@@ -1359,7 +1531,14 @@ void main() {
         ),
         as: desk,
         body: (stage, app) async {
+          // They changed it in the app after they signed up.
+          stage.store.setPerson(
+            stage.gym
+                .person(Persona.guest)
+                .copyWith(email: 'zoe.new@example.com'),
+          );
           await start(t, app);
+          expect(lead.email, isNot('zoe.new@example.com'));
           await t.enterText(find.byType(EditableText).first, 'Zoe Kapoor');
           await t.enterText(find.byType(EditableText).last, '+91 90000 00002');
           await t.tap(find.text('Pick a plan'));
@@ -1372,6 +1551,7 @@ void main() {
           expect(who.role, Role.member);
           expect(who.name, 'Zoe Kapoor');
           expect(who.phone, '+91 90000 00002');
+          expect(who.email, 'zoe.new@example.com');
           expect(find.text('Welcome, Zoe'), findsOneWidget);
         },
       );
@@ -1485,6 +1665,72 @@ void main() {
           await t.tap(find.text('Undo'));
           await t.beat();
           expect(session().booked, contains(who.id));
+        },
+      );
+    });
+
+    testWidgets('names who really gets the spot', (t) async {
+      await onStage(
+        t,
+        const DeskClassesScreen(),
+        as: desk,
+        body: (stage, app) async {
+          final s = stage.gym
+              .sessionsOn(showTime)
+              .firstWhere((s) => s.isOpenAt(showTime));
+          final free = stage.gym.members.where(
+            (p) =>
+                stage.gym.memberships[p.id]?.planId != 'offpeak' &&
+                stage.gym.membershipState(p.id) == MembershipState.active &&
+                stage.gym.bookingsOf(p.id).isEmpty &&
+                stage.gym.appointmentsFor(p.id).isEmpty,
+          );
+          final [has, next, ...] = free.toList();
+          final paused = stage.gym.members.firstWhere(
+            (p) => stage.gym.membershipState(p.id) == MembershipState.frozen,
+          );
+          void put(List<String> waiting) => stage.store.set(
+            stage.gym.copyWith(
+              sessions: [
+                for (final x in stage.gym.sessions)
+                  x.id == s.id
+                      ? x.copyWith(
+                          capacity: 1,
+                          booked: [has.id],
+                          waitlist: waiting,
+                        )
+                      : x,
+              ],
+            ),
+          );
+          final off = find.bySemanticsLabel(
+            'Take ${has.firstName} off the list',
+          );
+          put([paused.id, next.id]);
+          await start(t, app);
+          final card = find.byKey(ValueKey(s.id));
+          await Scrollable.ensureVisible(t.element(card), alignment: .5);
+          await t.beat(400);
+          await t.tap(find.descendant(of: card, matching: find.byType(KCard)));
+          await t.beat();
+          await t.tap(off.last);
+          await t.beat(600);
+          expect(stage.gym.session(s.id)?.booked, [next.id]);
+          expect(
+            find.text(
+              '${has.firstName} is off the list. ${next.firstName} gets the spot.',
+            ),
+            findsOneWidget,
+          );
+
+          put([paused.id]);
+          await t.beat(600);
+          await t.tap(off.last);
+          await t.beat(600);
+          expect(
+            find.text('${has.firstName} is off the list.'),
+            findsOneWidget,
+          );
         },
       );
     });

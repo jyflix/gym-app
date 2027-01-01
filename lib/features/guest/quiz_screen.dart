@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -205,8 +204,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     onPopInvokedWithResult: (popped, _) {
       if (!popped) _back();
     },
-    child: AnnotatedRegion<SystemUiOverlayStyle>(
-      value: SystemUiOverlayStyle.light,
+    child: PhoneBars(
       child: NightTheme(
         child: Builder(
           builder: (context) => Scaffold(

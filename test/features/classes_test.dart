@@ -511,6 +511,29 @@ void main() {
     );
 
     screen(
+      'can book again once the class they waited for has started',
+      const ClassesScreen(),
+      as: Persona.guest,
+      run: (tester, stage) async {
+        stage.store.set(
+          stage.gym.copyWith(
+            sessions: [
+              for (final s in stage.gym.sessions)
+                s.id == hiitNow ? s.copyWith(waitlist: [Persona.guest]) : s,
+            ],
+          ),
+        );
+        await rest(tester);
+        expect(find.text('Your first class is free.'), findsOneWidget);
+        await tapOn(tester, inTicket(strengthToday, 'Book free'));
+        expect(
+          stage.gym.session(strengthToday)!.booked,
+          contains(Persona.guest),
+        );
+      },
+    );
+
+    screen(
       'see that it is free, and no door to the coaches',
       ClassScreen(id: barbellToday),
       as: Persona.guest,
@@ -829,6 +852,20 @@ void main() {
         'stays open',
       ),
       (
+        'a paid one is not blamed on prepaid sessions',
+        AppointmentKind.training,
+        3,
+        true,
+        'still charged',
+      ),
+      (
+        'a paid one turns into a prepaid session',
+        AppointmentKind.training,
+        30,
+        true,
+        'stays on your account as a prepaid session',
+      ),
+      (
         'a paid bill is given back',
         AppointmentKind.nutrition,
         30,
@@ -872,22 +909,77 @@ void main() {
             await rest(tester);
             await tapOn(tester, find.text('Cancel'));
             expect(find.textContaining(says), findsOneWidget);
-            expect(find.textContaining('prepaid'), findsNothing);
+            expect(
+              find.textContaining('prepaid'),
+              says.contains('prepaid') ? findsOneWidget : findsNothing,
+            );
+            final credits = stage.gym.profileOf(Persona.member).ptCredits;
             await tapOn(tester, find.text('Cancel the session'), ms: 2200);
             expect(
               stage.gym.openInvoices(Persona.member),
-              hasLength(hours < 4 ? 1 : 0),
+              hasLength(hours < 4 && !paid ? 1 : 0),
             );
             if (paid) {
               expect(
                 stage.gym.paymentsOf(Persona.member).first.refunded,
-                isTrue,
+                kind == AppointmentKind.nutrition,
               );
             }
+            expect(
+              stage.gym.profileOf(Persona.member).ptCredits - credits,
+              says.contains('prepaid') ? 1 : 0,
+            );
           },
         );
       });
     }
+
+    testWidgets('cancelling a session that was refunded promises nothing', (
+      tester,
+    ) async {
+      await onStage(
+        tester,
+        const BookingsScreen(),
+        as: Persona.member,
+        body: (stage, app) async {
+          final start = showTime.add(const Duration(hours: 30));
+          final bill = Invoice(
+            id: 'i_billed',
+            memberId: Persona.member,
+            amount: 1500,
+            reason: '${AppointmentKind.training.label}, ${Fmt.date(start)}',
+            due: start,
+          );
+          stage.store.set(
+            stage.gym.copyWith(
+              sessions: [],
+              appointments: [
+                Appointment(
+                  id: 'a_billed',
+                  staffId: Persona.trainer,
+                  memberId: Persona.member,
+                  start: start,
+                  status: AppointmentStatus.confirmed,
+                ),
+              ],
+              invoices: [bill],
+            ),
+          );
+          stage.store.payInvoice(bill.id, PayMethod.upi);
+          final session = stage.container.read(sessionProvider.notifier)
+            ..enter(Persona.owner);
+          stage.store.refund(stage.gym.paymentsOf(Persona.member).first.id);
+          session.enter(Persona.member);
+          await tester.pumpWidget(app);
+          await rest(tester);
+          await tapOn(tester, find.text('Cancel'));
+          expect(
+            find.textContaining('You already got the ${Fmt.money(1500)} back'),
+            findsOneWidget,
+          );
+        },
+      );
+    });
 
     screen(
       'show what the coach wrote, and let you rate',
@@ -986,6 +1078,27 @@ void main() {
             .where((a) => a.status == AppointmentStatus.requested)
             .single;
         expect(asked.kind, AppointmentKind.nutrition);
+      },
+    );
+
+    screen(
+      'who gives no sessions does not sell any',
+      const CoachScreen(id: Persona.trainer),
+      as: Persona.member,
+      run: (tester, stage) async {
+        expect(find.text('Get more'), findsOneWidget);
+        final work = stage.gym.staff[Persona.trainer]!;
+        stage.store.set(
+          stage.gym.copyWith(
+            staff: {
+              ...stage.gym.staff,
+              Persona.trainer: work.copyWith(sessionRate: 0),
+            },
+          ),
+        );
+        await rest(tester);
+        expect(find.text('Get more'), findsNothing);
+        expect(find.textContaining('prepaid session'), findsOneWidget);
       },
     );
 

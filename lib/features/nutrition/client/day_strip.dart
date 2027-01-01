@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/core.dart';
 import '../log/client_log.dart';
 import '../log/day_dots.dart';
+import 'day_words.dart';
 
 /// The last seven days and today, on the floor. Each has its tiny plate, the
 /// chosen one stands on a tray that slides along.
@@ -72,7 +73,7 @@ class DayStrip extends StatelessWidget {
       scale: .9,
       radius: 15,
       label: [
-        ago < 2 ? Fmt.day(day) : Fmt.weekday(day),
+        ago < 2 ? Fmt.day(day) : dayName(day),
         if (eaten == null) 'nothing logged',
       ].join(', '),
       child: Padding(

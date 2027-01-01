@@ -333,12 +333,12 @@ class _PlanButton extends ConsumerWidget {
     if (time != null) {
       final plan = gym.memberships[member];
       if (plan != null &&
-          plan.end.isBefore(time) &&
+          plan.lastDay.isBefore(time) &&
           (!plan.autoRenew || plan.cancelled)) {
         return (
-          plan.end.isBefore(now())
+          plan.lastDay.isBefore(now())
               ? '${whose(name)} plan has ended, so the gate stays closed.'
-              : '${whose(name)} plan ends ${dayWords(plan.end)}, before this session.',
+              : '${whose(name)} plan ends ${dayWords(plan.lastDay)}, before this session.',
           Tone.warn,
         );
       }

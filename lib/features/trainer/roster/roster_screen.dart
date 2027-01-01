@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../app/actions.dart';
 import '../../../core/core.dart';
+import '../../../data/commands/schedule.dart' show classXp;
 import '../../../data/data.dart';
 import '../../shared/person_picker.dart';
 import '../today/every.dart';
@@ -135,7 +136,6 @@ class _RosterState extends ConsumerState<_Roster> {
   }
 
   Future<void> _open(Attendee p, {required bool canTick}) async {
-    final first = _s.waitlist.firstOrNull;
     final gym = ref.read(gymProvider);
     final choice = await showPerson(
       context,
@@ -145,15 +145,13 @@ class _RosterState extends ConsumerState<_Roster> {
           p.who.role == Role.member &&
           (ref.read(canProvider(Permission.viewMembers)) ||
               gym.profileOf(p.who.id).trainerId == ref.read(meProvider)?.id),
-      passTo:
+      canPass:
           canTick &&
-              !p.here &&
-              first != null &&
-              _s.booked.contains(p.who.id) &&
-              _s.isOpenAt(now()) &&
-              ref.read(canProvider(Permission.checkIn))
-          ? gym.person(first)
-          : null,
+          !p.here &&
+          _s.waitlist.isNotEmpty &&
+          _s.booked.contains(p.who.id) &&
+          _s.isOpenAt(now()) &&
+          ref.read(canProvider(Permission.checkIn)),
     );
     if (choice == null || !mounted) return;
     switch (choice) {
@@ -162,16 +160,34 @@ class _RosterState extends ConsumerState<_Roster> {
       case PersonChoice.untick:
         _tick(p.who.id, here: false);
       case PersonChoice.passOn:
-        attempt(
-          context,
-          () => _store.cancelBooking(_s.id, memberId: p.who.id),
-          done: 'The spot has gone to ${gym.person(first ?? '').firstName}',
-        );
+        _passOn(p.who);
       case PersonChoice.write:
         context.push('/chat/${p.who.id}');
       case PersonChoice.open:
         context.push('/trainer/client/${p.who.id}');
     }
+  }
+
+  /// Gives the spot of [who] to the first in line who can come.
+  void _passOn(Person who) {
+    final before = _s.booked;
+    final ok = attempt(
+      context,
+      () => _store.cancelBooking(_s.id, memberId: who.id),
+    );
+    if (!ok) return;
+    final gym = ref.read(gymProvider);
+    final next = gym
+        .session(_s.id)
+        ?.booked
+        .where((id) => !before.contains(id))
+        .firstOrNull;
+    KToast.show(
+      context,
+      next == null
+          ? '${who.firstName} is off the list. Nobody in line can come.'
+          : 'The spot has gone to ${gym.person(next).firstName}',
+    );
   }
 
   Future<void> _start(ClassType type) async {
@@ -291,7 +307,7 @@ class _RosterState extends ConsumerState<_Roster> {
             session: s,
             phase: phase,
             people: people,
-            points: pointsFor(type),
+            points: classXp(type),
             started: started,
             wave: _wave,
             onTap: canTick ? (p) => _tick(p.who.id, here: !p.here) : null,
@@ -305,7 +321,7 @@ class _RosterState extends ConsumerState<_Roster> {
             foot: RosterFoot(
               phase: phase,
               people: people,
-              points: pointsFor(type),
+              points: classXp(type),
               last: people.where((p) => p.who.id == _last).firstOrNull,
               canTick: canTick,
               onAll: canTick && missing > 2 ? () => _tickAll(people) : null,

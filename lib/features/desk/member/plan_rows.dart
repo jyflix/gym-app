@@ -4,12 +4,12 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../../shared/receipt.dart';
 import '../scan/fix.dart';
 import 'book_sheet.dart';
 import 'locker_sheet.dart';
 import 'pause_sheet.dart';
 import 'plan_words.dart';
-import 'receipts.dart';
 import 'renew_sheet.dart';
 
 /// Plan, locker and classes: each line says how it is, and a tap changes it.

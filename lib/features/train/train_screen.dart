@@ -29,7 +29,7 @@ class _TrainScreenState extends ConsumerState<TrainScreen> with NewDay {
   Widget build(BuildContext context) {
     final me = ref.watch(sessionProvider.select((s) => s.personId)) ?? '';
     final next = ref.watch(gymProvider.select((g) => g.nextWorkout(me)));
-    final over = ref.watch(gymProvider.select((g) => _isOver(g, me)));
+    final over = ref.watch(gymProvider.select((g) => programIsOver(g, me)));
     return KScreen(
       title: next?.program.name ?? 'Training',
       subtitle: next == null
@@ -52,13 +52,6 @@ class _TrainScreenState extends ConsumerState<TrainScreen> with NewDay {
   }
 }
 
-/// Every workout of the programme is done.
-bool _isOver(GymState g, String memberId) {
-  final p = g.programOf(memberId);
-  return p != null &&
-      (g.assignments[memberId]?.done ?? 0) >= p.weeks * p.days.length;
-}
-
 /// The programme on its bar, and the next day ready to start.
 class _Programme extends ConsumerWidget {
   const _Programme({required this.memberId});
@@ -73,7 +66,9 @@ class _Programme extends ConsumerWidget {
       gymProvider.select((g) => g.assignments[memberId]?.done ?? 0),
     );
     final running = ref.watch(activeWorkoutProvider.select((w) => w != null));
-    final over = ref.watch(gymProvider.select((g) => _isOver(g, memberId)));
+    final over = ref.watch(
+      gymProvider.select((g) => programIsOver(g, memberId)),
+    );
     return Padding(
       padding: KScreen.pagePadding(context).copyWith(top: 18),
       child: Column(
@@ -147,14 +142,8 @@ class _Programme extends ConsumerWidget {
                 const V(Gap.sm),
                 FloorButton(
                   'Go round again',
-                  onTap: () {
-                    // The weeks count from the start again.
-                    final again = attempt(
-                      context,
-                      ref.read(gymProvider.notifier).restartProgram,
-                    );
-                    if (again) context.push('/member/play');
-                  },
+                  // The weeks count from the start again.
+                  onTap: () => context.push('/member/play'),
                 ),
               ] else
                 KButton(

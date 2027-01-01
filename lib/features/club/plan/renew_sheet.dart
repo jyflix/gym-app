@@ -33,6 +33,7 @@ Future<Payment?> renewPlan(BuildContext context, WidgetRef ref) async {
       current: mine?.planId,
       left: left,
       base: left > 0 ? mine!.end : now(),
+      lostWith: (plan) => gym.lostWith(plan.id, me.id).length,
     ),
     footer: (context) => _PayButton(choice: choice),
   );
@@ -104,6 +105,7 @@ class _Plans extends StatefulWidget {
     required this.current,
     required this.left,
     required this.base,
+    required this.lostWith,
   });
 
   final _Choice choice;
@@ -115,6 +117,9 @@ class _Plans extends StatefulWidget {
 
   /// The day the new time starts.
   final DateTime base;
+
+  /// Booked classes that are outside the hours of a plan.
+  final int Function(Plan plan) lostWith;
 
   @override
   State<_Plans> createState() => _PlansState();
@@ -144,6 +149,7 @@ class _PlansState extends State<_Plans> {
         final choice = widget.choice;
         final plan = choice.plan;
         final until = addMonths(widget.base, plan.months);
+        final lost = widget.lostWith(plan);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -162,7 +168,11 @@ class _PlansState extends State<_Plans> {
                   : Padding(
                       padding: const EdgeInsets.only(top: Gap.md),
                       child: Text(
-                        '${plan.name} starts today. It also counts for the ${Fmt.count(widget.left, 'day')} you have left.',
+                        [
+                          '${plan.name} starts today. It also counts for the ${Fmt.count(widget.left, 'day')} you have left.',
+                          if (lost > 0)
+                            '${Fmt.count(lost, 'class you booked is', 'classes you booked are')} outside its hours and ${lost == 1 ? 'goes' : 'go'} to someone else.',
+                        ].join(' '),
                         style: KType.caption.tint(k.warn),
                       ),
                     ),
@@ -250,13 +260,20 @@ class _PayButton extends ConsumerStatefulWidget {
 class _PayButtonState extends ConsumerState<_PayButton> {
   Future<void> _pay() async {
     final choice = widget.choice;
+    final store = ref.read(gymProvider.notifier);
+    // A code may run out while the sheet is open. They hear it before they pay.
+    if (!attempt(
+      context,
+      () => store.quote(choice.plan.id, code: choice.code),
+    )) {
+      return choice.tryCode('');
+    }
     final method = await payWith(
       context,
       amount: choice.quote.price,
       title: choice.plan.name,
     );
     if (method == null || !mounted) return;
-    final store = ref.read(gymProvider.notifier);
     Payment? payment;
     final ok = attempt(
       context,

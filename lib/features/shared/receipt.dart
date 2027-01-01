@@ -1,9 +1,10 @@
 import 'dart:math' as math;
 
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
-import '../../domain/domain.dart';
+import '../../data/data.dart';
 
 /// A paper receipt with a torn edge.
 ///
@@ -263,6 +264,51 @@ class _TornEdge extends CustomClipper<Path> {
 
   @override
   bool shouldReclip(_TornEdge old) => false;
+}
+
+/// Opens the receipt of [payment].
+Future<void> openReceipt(
+  BuildContext context,
+  WidgetRef ref,
+  Payment payment, {
+  bool printing = false,
+}) {
+  final gym = ref.read(gymProvider);
+  return showReceipt(
+    context,
+    payment: payment,
+    club: gym.info,
+    cashier: gym.personOrNull(payment.by)?.firstName,
+    printing: printing,
+  );
+}
+
+/// Says that a payment went through and offers its receipt.
+void paidToast(
+  BuildContext context,
+  WidgetRef ref,
+  String text,
+  Payment payment,
+) {
+  final gym = ref.read(gymProvider);
+  // The message may outlive the screen it came from.
+  final app = Navigator.of(context, rootNavigator: true);
+  KToast.show(
+    context,
+    text,
+    action: 'Receipt',
+    onAction: () {
+      if (!app.mounted) return;
+      showReceipt(
+        app.context,
+        payment: payment,
+        club: gym.info,
+        cashier: gym.personOrNull(payment.by)?.firstName,
+        printing: true,
+      );
+    },
+    stay: const Duration(seconds: 5),
+  );
 }
 
 /// Opens a receipt in a sheet.

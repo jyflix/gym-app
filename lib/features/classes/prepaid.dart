@@ -71,6 +71,9 @@ class Prepaid extends ConsumerWidget {
     final left = ref.watch(
       gymProvider.select((g) => g.profileOf(memberId).ptCredits),
     );
+    final sells = ref.watch(
+      gymProvider.select((g) => (g.staff[coach.id]?.sessionRate ?? 0) > 0),
+    );
     return KCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -91,12 +94,13 @@ class Prepaid extends ConsumerWidget {
                   style: KType.body.tint(k.muted),
                 ),
               ),
-              KButton(
-                'Get more',
-                size: KButtonSize.small,
-                kind: KButtonKind.tonal,
-                onPressed: () => _buy(context, ref),
-              ),
+              if (sells)
+                KButton(
+                  'Get more',
+                  size: KButtonSize.small,
+                  kind: KButtonKind.tonal,
+                  onPressed: () => _buy(context, ref),
+                ),
             ],
           ),
         ],

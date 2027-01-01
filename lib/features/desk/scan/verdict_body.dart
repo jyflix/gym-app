@@ -111,8 +111,15 @@ Future<void> checkInByHand(
       },
     ),
   );
-  if (fixed == Fixed.letIn && context.mounted) {
+  if (!context.mounted) return;
+  if (fixed == Fixed.letIn) {
     KToast.show(context, '${who.firstName} is in', icon: Ph.signInFill);
+  }
+  // Something else is in the way now, so say what.
+  final gym = ref.read(gymProvider);
+  final same = gym.person(who.id);
+  if (fixed == Fixed.done && !judge(gym, same, now()).opens) {
+    await checkInByHand(context, ref, same);
   }
 }
 

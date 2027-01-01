@@ -41,7 +41,7 @@ class _PauseState extends ConsumerState<_Pause> {
   /// Classes that fall into the break.
   List<ClassSession> get _missed => [
     for (final s in ref.read(gymProvider).bookingsOf(widget.who.id))
-      if (s.start.isAfter(now()) && s.start.isBefore(_back)) s,
+      if (s.isOpenAt(now()) && s.start.isBefore(_back)) s,
   ];
 
   /// Time with a coach or about food that falls into it, too.
@@ -93,7 +93,13 @@ class _PauseState extends ConsumerState<_Pause> {
 
         bring(() => store.resumePlan(memberId: id));
         for (final s in missed) {
-          bring(() => store.bookClass(s.id, memberId: id));
+          bring(() {
+            final result = store.bookClass(s.id, memberId: id);
+            // Somebody else has the spot by now.
+            if (s.booked.contains(id) && result != BookingResult.booked) {
+              all = false;
+            }
+          });
         }
         for (final a in again) {
           bring(

@@ -7,13 +7,6 @@ import '../../data/data.dart';
 import 'journey.dart';
 import 'visit_ticket.dart';
 
-/// The class someone tries on their first visit, or null for a plain tour.
-ClassSession? trialClass(GymState gym, Lead? lead) {
-  final session = gym.session(lead?.sessionId);
-  // A tour planned later replaces the class.
-  return session?.start == lead?.trialAt ? session : null;
-}
-
 /// How long it takes, what to bring and where to go, for the stub of a ticket.
 List<TicketLine> ticketLines(
   BuildContext context,

@@ -82,6 +82,7 @@ class _Plans extends StatelessWidget {
       valueListenable: choice,
       builder: (context, picked, _) {
         final until = Fmt.fullDate(addMonths(base, picked.plan.months));
+        final lost = gym.lostWith(picked.plan.id, who.id).length;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -100,7 +101,11 @@ class _Plans extends StatelessWidget {
                   : Padding(
                       padding: const EdgeInsets.only(top: Gap.md),
                       child: Text(
-                        '${picked.plan.name} starts today. It also counts for the ${Fmt.count(left, 'day')} they have left.',
+                        [
+                          '${picked.plan.name} starts today. It also counts for the ${Fmt.count(left, 'day')} they have left.',
+                          if (lost > 0)
+                            '${Fmt.count(lost, 'class they booked is', 'classes they booked are')} outside its hours and ${lost == 1 ? 'goes' : 'go'} to someone else.',
+                        ].join(' '),
                         style: KType.caption.size(14).tint(k.warn),
                       ),
                     ),

@@ -223,6 +223,54 @@ void main() {
       );
     });
 
+    testWidgets('a visit takes the place of a place in line', (t) async {
+      await onStage(
+        t,
+        leadWhere((_, l) => l.personId == Persona.guest),
+        as: desk,
+        body: (s, app) async {
+          final klass = s.gym.sessions.firstWhere(
+            (c) =>
+                c.isOpenAt(showTime) &&
+                s.gym.classType(c.typeId).name != 'Yoga flow',
+          );
+          final lead = s.gym.leadOf(Persona.guest)!;
+          s.store.set(
+            s.gym.copyWith(
+              leads: [
+                for (final l in s.gym.leads)
+                  l.id == lead.id ? l.withoutVisit() : l,
+              ],
+              sessions: [
+                for (final c in s.gym.sessions)
+                  c.id == klass.id
+                      ? c.copyWith(
+                          capacity: c.booked.length,
+                          waitlist: [Persona.guest],
+                        )
+                      : c.copyWith(
+                          booked: [...c.booked]..remove(Persona.guest),
+                        ),
+              ],
+            ),
+          );
+          await t.pumpWidget(app);
+          await t.beat();
+          await tapOn(t, find.text('Plan it'));
+          await tapOn(t, find.text('A class'));
+          await tapOn(t, find.text('Yoga flow').first);
+          await tapOn(t, find.textContaining('Plan it for'));
+          final after = s.gym.lead(lead.id);
+          expect(after?.stage, LeadStage.trial);
+          expect(
+            s.gym.session(after?.sessionId)?.booked,
+            contains(Persona.guest),
+          );
+          expect(s.gym.session(klass.id)?.waitlist, isEmpty);
+        },
+      );
+    });
+
     testWidgets('a class that is called off asks for a new day', (t) async {
       await onStage(
         t,
@@ -244,6 +292,7 @@ void main() {
           expect(next(), 'Class is off, pick a new day');
           await t.beat();
           expect(find.text('$name is cancelled'), findsOneWidget);
+          expect(find.text('Plan a new visit'), findsOneWidget);
         },
       );
     });

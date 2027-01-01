@@ -122,6 +122,78 @@ void main() {
       expect(s.klass(full.id).waitlist, isEmpty);
     });
 
+    story('moves when a break ends by itself', farah, (s) {
+      final full = s.fullClasses(1).single;
+      final who = s.freeFor(full).first;
+      s.store
+        ..bookClass(full.id, memberId: who)
+        ..pausePlan(1, memberId: who)
+        ..cancelBooking(full.id, memberId: full.booked.first);
+      expect(s.newsFor(who).title, startsWith('You are in line'));
+      expect(s.klass(full.id).waitlist, [who]);
+      // The demo opens the club a day later, before the class.
+      final back = s.gym.memberships[who]!.frozenUntil!;
+      expect(full.start.isAfter(back), isTrue);
+      at(back, s.store.catchUp);
+      expect(s.klass(full.id).booked, contains(who));
+      expect(s.newsFor(who).title, startsWith('You are in: '));
+    });
+
+    story('moves when what was in the way is called off', farah, (s) {
+      final full = s.fullClasses(1).single;
+      final [one, two, ...] = s.freeFor(full);
+      for (final id in [one, two]) {
+        s.store.bookClass(full.id, memberId: id);
+      }
+      final other = ClassSession(
+        id: 'at_the_same_time',
+        typeId: full.typeId,
+        trainerId: full.trainerId,
+        start: full.start,
+        minutes: full.minutes,
+        capacity: 1,
+        booked: [one],
+      );
+      final wish = Appointment(
+        id: 'a_wish',
+        staffId: meera,
+        memberId: two,
+        start: full.start,
+        status: AppointmentStatus.requested,
+      );
+      s.store.set(
+        s.gym.copyWith(
+          sessions: [...s.gym.sessions, other],
+          appointments: [...s.gym.appointments, wish],
+        ),
+      );
+      for (final id in full.booked.take(2)) {
+        s.store.cancelBooking(full.id, memberId: id);
+      }
+      expect(s.klass(full.id).waitlist, [one, two]);
+      s.store.cancelClass(other.id, 'Ill.');
+      expect(s.klass(full.id).waitlist, [two]);
+      s.store.answerAppointment(wish.id, accept: false);
+      expect(s.klass(full.id).waitlist, isEmpty);
+      expect(s.klass(full.id).booked, containsAll([one, two]));
+    });
+
+    story('a second free class from the desk can be one to wait for', zoya, (
+      s,
+    ) {
+      s.store
+        ..requestVisit(evening)
+        ..checkIn(zoya);
+      final full = s.fullClasses(1).single;
+      expect(() => s.store.bookClass(full.id), throwsRule('had your free'));
+      s.be(dev);
+      s.store
+        ..bookClass(full.id, memberId: zoya)
+        ..cancelBooking(full.id, memberId: full.booked.first);
+      expect(s.klass(full.id).booked, contains(zoya));
+      expect(s.gym.leadOf(zoya)!.sessionId, full.id);
+    });
+
     story('gives a new user one free class, not two', farah, (s) {
       final [one, two] = s.fullClasses(2);
       for (final x in [one, two]) {
@@ -334,6 +406,78 @@ void main() {
       expect(s.newsFor(aarav).title, 'You have a guest pass back');
     });
 
+    story('a friend can swap classes, or leave the pass', aarav, (s) {
+      int passes() => s.gym.memberships[aarav]!.guestPassesLeft;
+      final before = passes();
+      s.store.inviteFriend(
+        name: 'Kunal',
+        phone: '55500 00042',
+        at: evening.add(const Duration(days: 1)),
+      );
+      final kunal = s.store.register(name: 'Kunal', phone: '55500 00042');
+      final [one, two, ...] = [
+        for (final x in s.gym.sessions)
+          if (x.isOpenAt(evening) && !x.isFull) x,
+      ];
+      s.be(kunal.id);
+      s.store
+        ..bookClass(one.id)
+        ..cancelBooking(one.id)
+        ..bookClass(two.id)
+        ..catchUp();
+      expect(passes(), before - 1);
+      expect(s.gym.guestsOf(aarav).single.trialAt, two.start);
+      s.store
+        ..cancelBooking(two.id)
+        ..catchUp()
+        ..catchUp();
+      expect(passes(), before);
+      expect(s.newsFor(aarav).title, 'You have a guest pass back');
+    });
+
+    story('whoever was seen in class has been here', aarav, (s) {
+      final before = s.gym.memberships[aarav]!.guestPassesLeft;
+      final lead = s.store.inviteFriend(
+        name: 'Kunal',
+        phone: '55500 00042',
+        at: evening.add(const Duration(days: 1)),
+      );
+      final kunal = s.store.register(name: 'Kunal', phone: '55500 00042');
+      s.be(kunal.id);
+      final x = s.gym.sessions.firstWhere(
+        (x) => x.isOpenAt(evening) && !x.isFull,
+      );
+      s.store.bookClass(x.id);
+      s.be(farah);
+      s.store
+        ..startClass(x.id)
+        ..markAttendance(x.id, kunal.id, present: true)
+        ..finishClass(x.id);
+      s.be(kunal.id);
+      s.store.cancelVisit();
+      expect(s.gym.hadFreeVisit(kunal.id), isTrue);
+      s.be(aarav);
+      expect(() => s.store.cancelInvite(lead.id), throwsRule('been here'));
+      expect(s.gym.memberships[aarav]!.guestPassesLeft, before - 1);
+    });
+
+    story('new answers leave what the desk wrote', zoya, (s) {
+      void answer(Goal goal) => s.store.saveQuiz(
+        profile: s.gym.profileOf(zoya).copyWith(goal: goal),
+        kg: 60,
+      );
+      String note() => s.gym.leadOf(zoya)!.note;
+      answer(Goal.stronger);
+      final alone = note();
+      expect(alone, isNot(contains('\n')));
+      s.be(dev);
+      s.store.editLead(s.gym.leadOf(zoya)!.copyWith(note: '$alone\nBad knee.'));
+      s.be(zoya);
+      answer(Goal.fitter);
+      expect(note(), startsWith('Bad knee.\n'));
+      expect('Wants to'.allMatches(note()), hasLength(1));
+    });
+
     story('a missed visit asks for a new day', zoya, (s) {
       s.store.requestVisit(evening);
       at(
@@ -376,6 +520,52 @@ void main() {
       expect(plan().end, last);
     });
 
+    story('whoever takes a break has not left', farah, (s) {
+      final who = s.gym.members.firstWhere(
+        (p) => s.gym.membershipState(p.id).canEnter,
+      );
+      final m = s.gym.memberships[who.id]!;
+      int left() => s.gym.allMonths.last.left;
+      final before = left();
+      final ended = m.copyWith(end: evening.subtract(const Duration(days: 1)));
+      void put(Membership m) => s.store.set(
+        s.gym.copyWith(memberships: {...s.gym.memberships, who.id: m}),
+      );
+      put(ended);
+      expect(left(), before + 1);
+      put(ended.freeze(ended.end, evening.add(const Duration(days: 3))));
+      expect(left(), before);
+    });
+
+    story('another plan gives back classes outside its hours', farah, (s) {
+      final ahead = [
+        for (final c in s.gym.sessions)
+          if (c.isOpenAt(evening.add(const Duration(days: 1)))) c,
+      ];
+      final noon = ahead.firstWhere(
+        (c) => c.start.weekday <= 5 && c.start.hour >= 10 && c.start.hour < 16,
+      );
+      final late = ahead.firstWhere((c) => c.start.hour >= 17);
+      for (final c in s.gym.sessions.where((c) => c.isOpenAt(evening))) {
+        final mine = c.id == noon.id || c.id == late.id;
+        s.put(
+          c.copyWith(
+            booked: [
+              for (final id in c.booked)
+                if (id != aarav) id,
+              if (mine) aarav,
+            ],
+            waitlist: [],
+          ),
+        );
+      }
+      expect(s.gym.lostWith('offpeak', aarav).map((c) => c.id), [late.id]);
+      expect(s.gym.lostWith('monthly', aarav), isEmpty);
+      s.store.buyPlan('offpeak', PayMethod.cash, memberId: aarav);
+      expect(s.klass(noon.id).booked, contains(aarav));
+      expect(s.klass(late.id).booked, isNot(contains(aarav)));
+    });
+
     story('a break has at least one day', aarav, (s) {
       expect(() => s.store.pausePlan(0), throwsRule('one day'));
     });
@@ -402,6 +592,80 @@ void main() {
       expect(s.gym.billFor(a), isNull);
       expect(s.newsFor(ananya).body, contains('with Aarav'));
       expect(s.newsFor(aarav).body, contains('with Ananya'));
+    });
+
+    story('a coach hears what the desk plans for them', dev, (s) {
+      final a = s.store.planAppointment(
+        staffId: meera,
+        memberId: aarav,
+        start: s.gym
+            .freeTimes(meera, evening.add(const Duration(days: 1)))
+            .first,
+      );
+      expect(s.newsFor(meera).title, 'Personal training with Aarav');
+      expect(s.newsFor(meera).body, Fmt.dayTime(a.start));
+    });
+
+    story('a bill that was refunded is not given back again', farah, (s) {
+      s.store.setProfile(s.gym.profileOf(aarav).copyWith(ptCredits: 0));
+      int refunds() =>
+          s.gym.audit.where((e) => e.text.startsWith('Refunded')).length;
+      final logged = refunds();
+      for (final (coach, kind, credits) in [
+        (meera, AppointmentKind.training, 1),
+        (ananya, AppointmentKind.nutrition, 0),
+      ]) {
+        for (final first in [true, false]) {
+          s.store.setProfile(s.gym.profileOf(aarav).copyWith(ptCredits: 0));
+          final a = s.store.planAppointment(
+            staffId: coach,
+            memberId: aarav,
+            kind: kind,
+            start: s.gym
+                .freeTimes(coach, evening.add(const Duration(days: 1)))
+                .last,
+          );
+          s.store.payInvoice(s.gym.billFor(a)!.id, PayMethod.cash);
+          final paid = s.gym.paymentsOf(aarav).first;
+          if (first) s.store.refund(paid.id);
+          s.store.cancelAppointment(a.id);
+          expect(s.gym.profileOf(aarav).ptCredits, first ? 0 : credits);
+        }
+      }
+      // Two by hand and one for the consult, all in the owner's log.
+      expect(refunds(), logged + 3);
+      expect(
+        s.gym
+            .noticesFor(aarav)
+            .firstWhere((n) => n.title.startsWith('Refund'))
+            .body,
+        contains('in cash'),
+      );
+    });
+
+    story('what the club calls off late costs nothing', farah, (s) {
+      for (final (by, memberId, back) in [
+        (farah, null, 1), // the office
+        (meera, null, 1), // the coach
+        (dev, aarav, 0), // the desk, because the member asked
+        (aarav, null, 0), // the member
+      ]) {
+        s.be(farah);
+        s.store.setProfile(s.gym.profileOf(aarav).copyWith(ptCredits: 1));
+        final a = s.store.planAppointment(
+          staffId: meera,
+          memberId: aarav,
+          start: s.gym
+              .freeTimes(meera, evening.add(const Duration(days: 1)))
+              .first,
+        );
+        expect(s.gym.profileOf(aarav).ptCredits, 0);
+        at(a.start.subtract(const Duration(hours: 2)), () {
+          s.be(by);
+          s.store.cancelAppointment(a.id, memberId: memberId);
+        });
+        expect(s.gym.profileOf(aarav).ptCredits, back, reason: by);
+      }
     });
 
     story('nobody else can', meera, (s) {
@@ -667,6 +931,36 @@ void main() {
       ..restoreNotice(n)
       ..restoreNotice(n);
     expect(s.gym.notices.where((x) => x.id == n.id), hasLength(1));
+  });
+
+  testWidgets('a break ends on the minute while the app stays open', (
+    tester,
+  ) async {
+    await club(aarav, (c, store) async {
+      var gone = Duration.zero;
+      await withClock(Clock(() => evening.add(gone)), () async {
+        await tester.pumpWidget(const SizedBox());
+        store.pausePlan(2);
+        MembershipState plan() => c.read(gymProvider).membershipState(aarav);
+        final midnight = Midnight(
+          store.catchUp,
+          sooner: () => c.read(gymProvider).nextReturn,
+        );
+        addTearDown(midnight.cancel);
+        Future<void> wait(Duration d) async {
+          for (var i = 0; i < d.inMinutes; i++) {
+            gone += const Duration(minutes: 1);
+            await tester.pump(const Duration(minutes: 1));
+          }
+        }
+
+        await wait(const Duration(days: 2) - const Duration(minutes: 2));
+        expect(plan(), MembershipState.frozen);
+        await wait(const Duration(minutes: 4));
+        expect(plan(), MembershipState.active);
+        midnight.cancel();
+      });
+    });
   });
 
   testWidgets('a new day starts at every midnight', (tester) async {
