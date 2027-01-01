@@ -63,10 +63,14 @@ jobs:
 
   # Installs the APK from above on an emulator and walks through it.
   android-walk:
-    name: Walk on Android
+    name: Walk on Android (API ${{ matrix.api }})
     needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 25
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [26, 30, 34, 36]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -79,13 +83,19 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
           script: python3 tool/try_on_android.py app-release.apk
+      - name: What the machine says
+        if: failure()
+        run: |
+          sudo dmesg -T | grep -iE 'qemu|emulator|segfault|trap|oom|killed' | tail -30 || true
+          free -m
+          tail -c 20000 build/phone/log.txt | tail -120 || true
       # Only while this is new: a look at the emulator through the log.
       - name: Small pictures in the log
         if: always()
@@ -104,7 +114,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-android
+          name: pictures-android-${{ matrix.api }}
           path: build/phone
 
   ios:
