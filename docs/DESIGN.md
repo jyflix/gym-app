@@ -104,7 +104,7 @@ Pick the weight a thing would have, and use that spring everywhere it moves.
 - Things that leave go faster than things that arrive.
 - `Motion.reduced(context)` must lead to the same result with no movement. The shared widgets handle it. Custom tickers must check it.
 
-Performance: animate transforms, opacity and paint, not layout. Put `RepaintBoundary` around anything that repaints every frame. Dispose every controller and timer. No blur, no `saveLayer`-heavy effects in lists.
+Performance: animate transforms, opacity and paint, not layout. The weight and width of the font only move through `KTextStyle.flex`, which takes whole steps, and `EasedTextStyle`: a phone keeps every cut of the font it ever drew, about 40 KB each, until the app closes. Put `RepaintBoundary` around anything that repaints every frame. Dispose every controller and timer. No blur, no `saveLayer`-heavy effects in lists.
 
 ## Charts
 

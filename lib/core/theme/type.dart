@@ -96,10 +96,21 @@ extension KTextStyle on TextStyle {
   /// Same style at another width, 62 to 125.
   TextStyle wide(double w) => flex(width: w);
 
+  /// Same style at another weight and width, in whole steps of 10 and 1.
+  ///
+  /// The text engine keeps every cut of the font it has ever drawn, about 40 KB
+  /// each, until the app closes. An animation that passes through endless ones in
+  /// between fills up the phone, so none may leave these steps.
   TextStyle flex({double? weight, double? width}) => copyWith(
     fontVariations: [
-      FontVariation('wght', (weight ?? axisWeight).clamp(100, 900)),
-      FontVariation('wdth', (width ?? axisWidth).clamp(62, 125)),
+      FontVariation(
+        'wght',
+        ((weight ?? axisWeight) / 10).roundToDouble().clamp(10, 90) * 10,
+      ),
+      FontVariation(
+        'wdth',
+        (width ?? axisWidth).roundToDouble().clamp(62, 125),
+      ),
     ],
   );
 

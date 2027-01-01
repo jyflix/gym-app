@@ -53,7 +53,7 @@ class FeelPicker extends StatelessWidget {
             children: [
               for (final (i, word) in words.indexed)
                 Expanded(
-                  child: AnimatedDefaultTextStyle(
+                  child: EasedTextStyle(
                     duration: Motion.fast,
                     textAlign: TextAlign.center,
                     style: KType.caption

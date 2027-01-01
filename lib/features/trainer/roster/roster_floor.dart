@@ -329,7 +329,7 @@ class _Spot extends StatelessWidget {
               ),
             ),
             const V(7),
-            AnimatedDefaultTextStyle(
+            EasedTextStyle(
               duration: Motion.base,
               style: KType.label
                   .size(13)

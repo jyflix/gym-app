@@ -80,7 +80,7 @@ class DayStrip extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 9),
         child: Column(
           children: [
-            AnimatedDefaultTextStyle(
+            EasedTextStyle(
               duration: Motion.base,
               style: KType.label.tint(on ? k.onFloor : k.onFloorMuted),
               child: Text(

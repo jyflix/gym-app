@@ -122,7 +122,7 @@ class _Slot extends StatelessWidget {
           padding: centred
               ? const EdgeInsets.symmetric(horizontal: 4)
               : const EdgeInsets.only(right: 8),
-          child: AnimatedDefaultTextStyle(
+          child: EasedTextStyle(
             duration: Motion.base,
             style: KType.micro.size(12).tint(bright ? k.onFloor : quiet),
             child: Text(

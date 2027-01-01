@@ -36,6 +36,11 @@ class FlexText extends StatefulWidget {
   final TextAlign textAlign;
   final int? maxLines;
 
+  /// Cuts of the font that letters pass through. They all take the same ones, so
+  /// the next letter and the next headline find them ready. With fewer the steps
+  /// would show.
+  static const cuts = 32;
+
   @override
   State<FlexText> createState() => _FlexTextState();
 }
@@ -137,14 +142,15 @@ class _FlexTextState extends State<FlexText>
 
   TextSpan _letter(String char, TextStyle base, double t) {
     final v = widget.mass.at(t);
+    final cut = (v * FlexText.cuts).roundToDouble() / FlexText.cuts;
     final color = base.color ?? const Color(0xFF000000);
     return TextSpan(
       text: char,
       style: base
           .flex(
             weight:
-                widget.fromWeight + (base.axisWeight - widget.fromWeight) * v,
-            width: widget.fromWidth + (base.axisWidth - widget.fromWidth) * v,
+                widget.fromWeight + (base.axisWeight - widget.fromWeight) * cut,
+            width: widget.fromWidth + (base.axisWidth - widget.fromWidth) * cut,
           )
           .copyWith(
             color: color.withValues(alpha: color.a * (v * 1.8).clamp(0, 1)),

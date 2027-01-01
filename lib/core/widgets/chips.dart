@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../haptics.dart';
+import '../motion/eased_text_style.dart';
 import '../motion/pressable.dart';
 import '../motion/spring_builder.dart';
 import '../motion/springs.dart';
@@ -57,7 +58,7 @@ class KChip extends StatelessWidget {
                   Icon(icon, size: 16, color: fg),
                   const H(7),
                 ],
-                AnimatedDefaultTextStyle(
+                EasedTextStyle(
                   duration: Motion.fast,
                   style: KType.label.tint(fg),
                   child: Text(label),
@@ -233,7 +234,7 @@ class KSegmented<T> extends StatelessWidget {
                               padding: const EdgeInsets.symmetric(
                                 horizontal: 6,
                               ),
-                              child: AnimatedDefaultTextStyle(
+                              child: EasedTextStyle(
                                 duration: Motion.base,
                                 style: KType.label.tint(
                                   i == index

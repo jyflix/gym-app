@@ -10,6 +10,17 @@ const _rules = [
     except: ['lib/core/motion/cross_fade.dart'],
   ),
   (
+    pattern:
+        r'\bAnimatedDefaultTextStyle\(|\bTextStyle\.lerp\(|\bFontVariation\(',
+    use:
+        'EasedTextStyle or KTextStyle.flex: the phone keeps every cut of the '
+        'font it ever drew',
+    except: [
+      'lib/core/theme/type.dart',
+      'lib/core/motion/eased_text_style.dart',
+    ],
+  ),
+  (
     pattern: r'DateTime\.now\(\)',
     use: 'now() from core, so that tests and demos can set the clock',
     except: <String>[],

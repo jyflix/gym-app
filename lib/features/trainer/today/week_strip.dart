@@ -111,7 +111,7 @@ class WeekStrip extends StatelessWidget {
         children: [
           SizedBox(
             height: _letters,
-            child: AnimatedDefaultTextStyle(
+            child: EasedTextStyle(
               duration: Motion.base,
               style: KType.micro.size(12).tint(chosen ? k.accentInk : k.muted),
               child: Text(

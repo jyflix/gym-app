@@ -130,7 +130,7 @@ class _Step extends StatelessWidget {
             math.max(0, (_StepListState._seat - line) / 2),
         bottom: _StepListState._pad,
       ),
-      child: AnimatedDefaultTextStyle(
+      child: EasedTextStyle(
         duration: Motion.base,
         style: style,
         child: Text(text),

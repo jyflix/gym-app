@@ -148,7 +148,7 @@ class _Bar extends StatelessWidget {
                 child: FittedBox(
                   fit: BoxFit.scaleDown,
                   alignment: Alignment.centerLeft,
-                  child: AnimatedDefaultTextStyle(
+                  child: EasedTextStyle(
                     duration: Motion.base,
                     style: KType.micro
                         .size(12.5)

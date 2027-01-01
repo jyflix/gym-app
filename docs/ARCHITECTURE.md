@@ -91,8 +91,9 @@ testWidgets('booking takes a spot', (tester) async {
 - Icon buttons are found with `find.bySemanticsLabel('Notifications')`.
 - `test/support/app.dart` runs the whole app with its router.
 
-Three tests look at the app from further away:
+A few tests look at the app from further away:
 
 - `test/data/fuzz_test.dart` plays random commands of all roles against the store, moves the clock, saves and loads, and checks what must always hold: nobody in two places at once, no class over its limit, no negative stock, books that add up.
 - `test/app/rebuild_test.dart` keeps screens quiet while the club lives on around them, and a page quiet while another one opens on top.
+- `test/app/memory_test.dart` goes through every page as every role and checks that nothing is left behind.
 - `integration_test/walk_test.dart` and `tool/try_on_android.py` run on a real phone, an emulator or a simulator. CI does both.

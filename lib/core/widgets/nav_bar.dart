@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../haptics.dart';
+import '../motion/eased_text_style.dart';
 import '../motion/pressable.dart';
 import '../motion/spring_builder.dart';
 import '../motion/springs.dart';
@@ -173,7 +174,7 @@ class RollingNavBar extends StatelessWidget {
                           left: 2,
                           right: 2,
                           bottom: 8,
-                          child: AnimatedDefaultTextStyle(
+                          child: EasedTextStyle(
                             duration: Motion.base,
                             style: KType.micro.tint(
                               i == index ? k.onFloor : k.onFloorMuted,
