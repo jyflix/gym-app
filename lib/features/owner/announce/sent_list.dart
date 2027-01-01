@@ -19,7 +19,7 @@ class SentList extends ConsumerWidget {
       context,
       title: 'Take it down?',
       body:
-          '"${a.title}" leaves the news of ${audienceWords(a.audience)}. '
+          '"${a.title}" leaves ${a.audience.contains(Role.member) ? 'the members\' news' : 'this list'}. '
           'The notification they already got stays.',
       confirm: 'Take it down',
     );

@@ -20,6 +20,7 @@ class NeedsYou extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final me = ref.watch(sessionProvider.select((s) => s.personId)) ?? '';
     ref
+      ..watch(gymProvider.select((_) => dayOf(now())))
       ..watch(gymProvider.select((g) => g.leads))
       ..watch(gymProvider.select((g) => g.memberships))
       ..watch(gymProvider.select((g) => g.invoices))

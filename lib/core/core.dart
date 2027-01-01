@@ -1,4 +1,6 @@
-/// The KNURL design system in one import.
+/// The KNURL design system in one import, except for the charts
+/// (`charts/charts.dart`), the figure and the body map (`figure/`) and portraits
+/// (`widgets/avatar.dart`).
 library;
 
 export 'format.dart';
@@ -6,6 +8,8 @@ export 'haptics.dart';
 export 'icons.dart';
 export 'motion/chalk.dart';
 export 'motion/flex_text.dart';
+export 'motion/focus_ring.dart';
+export 'motion/fold_away.dart';
 export 'motion/glide.dart';
 export 'motion/page_slab.dart';
 export 'motion/plate_wipe.dart';

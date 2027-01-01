@@ -9,15 +9,13 @@ import '../../../data/data.dart';
 /// Changes what the club knows about someone.
 Future<void> editMember(BuildContext context, WidgetRef ref, Person who) {
   final form = GlobalKey<_DetailsState>();
+  final profile = ref.read(gymProvider).profileOf(who.id);
+  final contacts = ref.read(canProvider(Permission.viewContacts));
   return showKSheet<void>(
     context,
     title: 'Edit ${who.firstName}',
-    builder: (_) => _Details(
-      key: form,
-      who: who,
-      profile: ref.read(gymProvider).profileOf(who.id),
-      contacts: ref.read(canProvider(Permission.viewContacts)),
-    ),
+    builder: (_) =>
+        _Details(key: form, who: who, profile: profile, contacts: contacts),
     footer: (_) => KButton(
       'Save',
       expand: true,
@@ -139,13 +137,13 @@ class _DetailsState extends ConsumerState<_Details> {
             keyboardType: TextInputType.emailAddress,
             validator: _emailError,
           ),
+          KField(
+            label: 'Emergency contact',
+            controller: _emergency,
+            hint: 'Name and number',
+            capitalization: TextCapitalization.words,
+          ),
         ],
-        KField(
-          label: 'Emergency contact',
-          controller: _emergency,
-          hint: 'Name and number',
-          capitalization: TextCapitalization.words,
-        ),
         KField(
           label: 'Notes for the team',
           controller: _notes,

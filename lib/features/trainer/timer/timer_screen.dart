@@ -2,13 +2,13 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/keep_awake.dart';
 import '../../../app/role_style.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
 import 'interval_clock.dart';
 import 'interval_plan.dart';
 import 'interval_stage.dart';
-import 'keep_awake.dart';
 import 'timer_setup.dart';
 
 /// The interval timer for a whole room. Set it up, put the phone down, and read

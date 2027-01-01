@@ -1,6 +1,8 @@
-import 'package:go_router/go_router.dart';
 import 'package:flutter/widgets.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 
+import '../../data/data.dart';
 import '../desk/member_file.dart';
 import 'access/access_screen.dart';
 import 'announce/announce_screen.dart';
@@ -21,12 +23,28 @@ import 'schedule/schedule_screen.dart';
 
 /// Tab roots, in the order of the role's tab bar.
 const List<Widget> ownerTabs = [
-  PulseScreen(),
-  PeopleScreen(),
-  MoneyScreen(),
-  OwnerScheduleScreen(),
-  ControlScreen(),
+  _InClubMoney(PulseScreen()),
+  _InClubMoney(PeopleScreen()),
+  _InClubMoney(MoneyScreen()),
+  _InClubMoney(OwnerScheduleScreen()),
+  _InClubMoney(ControlScreen()),
 ];
+
+/// Tabs stay alive while the owner picks another currency. Amounts are written
+/// by `Fmt`, which nothing can watch, so the tab starts over instead.
+class _InClubMoney extends ConsumerWidget {
+  const _InClubMoney(this.tab);
+
+  final Widget tab;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) => KeyedSubtree(
+    key: ValueKey(
+      ref.watch(gymProvider.select((g) => (g.info.currency, g.info.locale))),
+    ),
+    child: tab,
+  );
+}
 
 /// Screens that open on top of the tabs.
 final List<RouteBase> ownerRoutes = [

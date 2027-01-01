@@ -31,19 +31,22 @@ class MonthBook {
 
 /// The last [count] months, oldest first, up to the one we are in.
 ///
-/// A month whose expenses are still kept is added up from them and its payments,
-/// so a refund shows in the month it belongs to. Older months come from the
-/// books, and months nobody knows anything about are left out.
+/// From the first month whose expenses are kept, months are added up from them
+/// and the payments, so a refund shows in the month it belongs to. Older months
+/// come from the books. The year starts with the first month anybody knows
+/// something about, and has no gaps after it.
 List<MonthBook> yearOf(GymState g, DateTime t, {int count = 12}) {
   final start = monthOf(t);
   final closed = {for (final m in g.months) monthOf(m.month): m};
+  final kept = g.expenses.fold<DateTime?>(
+    null,
+    (first, e) => first == null || e.on.isBefore(first) ? e.on : first,
+  );
   final books = <MonthBook>[];
   for (var back = count - 1; back >= 0; back--) {
     final month = DateTime(start.year, start.month - back);
     final end = DateTime(month.year, month.month + 1);
-    final detailed =
-        back == 0 ||
-        g.expenses.any((e) => !e.on.isBefore(month) && e.on.isBefore(end));
+    final detailed = back == 0 || (kept != null && kept.isBefore(end));
     final book = switch (detailed ? null : closed[month]) {
       final figures? => MonthBook(
         month: month,
@@ -58,7 +61,9 @@ List<MonthBook> yearOf(GymState g, DateTime t, {int count = 12}) {
         detailed: detailed,
       ),
     };
-    if (book.running || book.came > 0 || book.went > 0) books.add(book);
+    if (book.running || book.came > 0 || book.went > 0 || books.isNotEmpty) {
+      books.add(book);
+    }
   }
   return books;
 }

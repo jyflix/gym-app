@@ -1,12 +1,14 @@
 import 'dart:async';
 import 'dart:math' as math;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/physics.dart';
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../haptics.dart';
 import '../icons.dart';
+import '../motion/focus_ring.dart';
 import '../motion/rolling_number.dart';
 import '../motion/springs.dart';
 import '../theme/palette.dart';
@@ -213,7 +215,7 @@ class KStepper extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = context.k;
-    final size = compact ? 40.0 : 48.0;
+    final size = compact ? 44.0 : 48.0;
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -269,8 +271,10 @@ class _Repeat extends StatefulWidget {
 
 class _RepeatState extends State<_Repeat> {
   Timer? _timer;
+  Offset _from = Offset.zero;
 
-  void _start() {
+  void _start(Offset at) {
+    _from = at;
     _timer?.cancel();
     _timer = Timer(const Duration(milliseconds: 420), () {
       _timer = Timer.periodic(const Duration(milliseconds: 90), (_) {
@@ -286,6 +290,11 @@ class _RepeatState extends State<_Repeat> {
     _timer = null;
   }
 
+  /// A finger on its way is scrolling, and only started here.
+  void _move(Offset at) {
+    if ((at - _from).distance > kTouchSlop) _stop();
+  }
+
   @override
   void dispose() {
     _stop();
@@ -294,7 +303,8 @@ class _RepeatState extends State<_Repeat> {
 
   @override
   Widget build(BuildContext context) => Listener(
-    onPointerDown: (_) => _start(),
+    onPointerDown: (e) => _start(e.position),
+    onPointerMove: (e) => _move(e.position),
     onPointerUp: (_) => _stop(),
     onPointerCancel: (_) => _stop(),
     child: widget.child,
@@ -302,7 +312,8 @@ class _RepeatState extends State<_Repeat> {
 }
 
 /// A ruler you drag under a fixed needle, for body weight, height and loads.
-/// Flick it and it coasts, then settles on a tick.
+/// Flick it and it coasts, then settles on a tick. [onChanged] hears where it
+/// will land as soon as you let go, so saving while it coasts saves that.
 class RulerPicker extends StatefulWidget {
   const RulerPicker({
     super.key,
@@ -345,7 +356,11 @@ class _RulerPickerState extends State<RulerPicker>
     value: _ticksOf(widget.value),
   )..addListener(_report);
   late double _last;
+
+  /// The value under the needle, which can lag behind [_last] while it coasts.
+  late double _under;
   bool _dragging = false;
+  bool _coasting = false;
 
   double _ticksOf(double v) => (v - widget.min) / widget.step;
   double get _maxTicks => _ticksOf(widget.max);
@@ -353,7 +368,12 @@ class _RulerPickerState extends State<RulerPicker>
   @override
   void initState() {
     super.initState();
-    _last = widget.value;
+    _last = _under = widget.value;
+  }
+
+  double _valueAt(double pos) {
+    final tick = pos.round().clamp(0, _maxTicks.round());
+    return double.parse((widget.min + tick * widget.step).toStringAsFixed(2));
   }
 
   @override
@@ -361,19 +381,22 @@ class _RulerPickerState extends State<RulerPicker>
     super.didUpdateWidget(old);
     if (widget.value != _last) {
       _last = widget.value;
-      _dragging = false;
+      _dragging = _coasting = false;
       _pos.springTo(_ticksOf(widget.value), mass: Mass.kg5);
     }
   }
 
   void _report() {
-    final tick = _pos.value.round().clamp(0, _maxTicks.round());
-    final v = double.parse(
-      (widget.min + tick * widget.step).toStringAsFixed(2),
-    );
-    if (v == _last || !_dragging) return;
+    final v = _valueAt(_pos.value);
+    final passed = v != _under;
+    _under = v;
+    if (passed && (_dragging || _coasting)) Haptics.fire(Haptic.select);
+    if (_dragging) _tell(v);
+  }
+
+  void _tell(double v) {
+    if (v == _last) return;
     _last = v;
-    Haptics.fire(Haptic.select);
     widget.onChanged(v);
   }
 
@@ -388,6 +411,9 @@ class _RulerPickerState extends State<RulerPicker>
     final v = -d.velocity.pixelsPerSecond.dx / widget.spacing;
     final coast = FrictionSimulation(.05, _pos.value, v);
     final target = coast.finalX.roundToDouble().clamp(0.0, _maxTicks);
+    _dragging = false;
+    _coasting = true;
+    _tell(_valueAt(target));
     _pos.animateWith(
       SpringSimulation(
         SpringDescription.withDurationAndBounce(
@@ -404,6 +430,25 @@ class _RulerPickerState extends State<RulerPicker>
     );
   }
 
+  void _nudge(double by) {
+    final v = (widget.value + by).clamp(widget.min, widget.max).toDouble();
+    widget.onChanged(v);
+  }
+
+  KeyEventResult _key(KeyEvent event) {
+    final by = switch (event.logicalKey) {
+      LogicalKeyboardKey.arrowLeft => -widget.step,
+      LogicalKeyboardKey.arrowRight => widget.step,
+      _ => null,
+    };
+    if (by == null) return KeyEventResult.ignored;
+    if (event is! KeyUpEvent) {
+      Haptics.fire(Haptic.select);
+      _nudge(by);
+    }
+    return KeyEventResult.handled;
+  }
+
   @override
   void dispose() {
     _pos.dispose();
@@ -413,10 +458,6 @@ class _RulerPickerState extends State<RulerPicker>
   @override
   Widget build(BuildContext context) {
     final k = context.k;
-    void nudge(double by) {
-      final v = (widget.value + by).clamp(widget.min, widget.max).toDouble();
-      widget.onChanged(v);
-    }
 
     return Semantics(
       slider: true,
@@ -428,30 +469,35 @@ class _RulerPickerState extends State<RulerPicker>
       decreasedValue: KStepper.plain(
         math.max(widget.value - widget.step, widget.min),
       ),
-      onIncrease: () => nudge(widget.step),
-      onDecrease: () => nudge(-widget.step),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onHorizontalDragStart: (_) {
-          _dragging = true;
-          _pos.stop();
-        },
-        onHorizontalDragUpdate: _drag,
-        onHorizontalDragEnd: _release,
-        child: ClipRect(
-          child: CustomPaint(
-            size: Size(double.infinity, widget.height),
-            painter: _RulerPainter(
-              position: _pos,
-              maxTicks: _maxTicks.round(),
-              majorEvery: widget.majorEvery,
-              spacing: widget.spacing,
-              labelOf: (i) => KStepper.plain(widget.min + i * widget.step),
-              tick: widget.onFloor ? k.onFloorMuted : k.faint,
-              text: KType.caption.tint(
-                widget.onFloor ? k.onFloorMuted : k.muted,
+      onIncrease: () => _nudge(widget.step),
+      onDecrease: () => _nudge(-widget.step),
+      child: FocusRing(
+        radius: 14,
+        onKey: _key,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onHorizontalDragStart: (_) {
+            _dragging = true;
+            _coasting = false;
+            _pos.stop();
+          },
+          onHorizontalDragUpdate: _drag,
+          onHorizontalDragEnd: _release,
+          child: ClipRect(
+            child: CustomPaint(
+              size: Size(double.infinity, widget.height),
+              painter: _RulerPainter(
+                position: _pos,
+                maxTicks: _maxTicks.round(),
+                majorEvery: widget.majorEvery,
+                spacing: widget.spacing,
+                labelOf: (i) => KStepper.plain(widget.min + i * widget.step),
+                tick: widget.onFloor ? k.onFloorMuted : k.faint,
+                text: KType.caption.tint(
+                  widget.onFloor ? k.onFloorMuted : k.muted,
+                ),
+                needle: widget.onFloor ? k.floorAccent : k.accentInk,
               ),
-              needle: widget.onFloor ? k.floorAccent : k.accentInk,
             ),
           ),
         ),

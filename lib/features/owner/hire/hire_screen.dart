@@ -9,6 +9,7 @@ import '../../../app/role_style.dart';
 import '../../../core/core.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../data/data.dart';
+import '../control/parts.dart';
 import '../people/words.dart';
 import '../staff/pay_editor.dart';
 import '../staff/shift_editor.dart';
@@ -178,7 +179,7 @@ class _HireScreenState extends ConsumerState<HireScreen> {
     if (!ref.watch(canProvider(Permission.manageStaff))) {
       return const KScreen(
         title: 'New on the team',
-        children: [Needs(Permission.manageStaff, child: SizedBox.shrink())],
+        children: [OwnerMay(Permission.manageStaff, child: SizedBox.shrink())],
       );
     }
     final role = _role;

@@ -60,6 +60,10 @@ class _WorkoutPlayerState extends ConsumerState<WorkoutPlayer>
   RestBreak? _resting;
   DateTime? _holding;
 
+  /// When the button last did something. What it does changes right after, so
+  /// the second tap of a double tap must not count.
+  DateTime? _acted;
+
   /// A new best, shown on the plate for a moment.
   String? _best;
 
@@ -128,6 +132,8 @@ class _WorkoutPlayerState extends ConsumerState<WorkoutPlayer>
         _rest.stop();
       } else if (!rest.until.isAfter(now())) {
         Future.microtask(() => mounted ? _store.endRest() : null);
+      } else if (rest.until.difference(now()) > rest.length) {
+        Future.microtask(() => mounted ? _store.mendTime() : null);
       } else if (!_go) {
         _rest.aim(rest.until, total: rest.length.inMilliseconds / 1000);
       }
@@ -138,6 +144,8 @@ class _WorkoutPlayerState extends ConsumerState<WorkoutPlayer>
       final item = w?.item;
       if (clock == null || item?.next == null) {
         _hold.stop();
+      } else if (clock.difference(now()) > ActiveWorkoutStore.lead) {
+        Future.microtask(() => mounted ? _store.mendTime() : null);
       } else {
         final seconds = item!.sets[item.next!].reps;
         _hold.aim(
@@ -160,6 +168,10 @@ class _WorkoutPlayerState extends ConsumerState<WorkoutPlayer>
     final w = _workout;
     final item = w?.item;
     if (w == null) return;
+    final t = now();
+    final last = _acted;
+    if (last != null && t.difference(last).inMilliseconds.abs() < 600) return;
+    _acted = t;
     if (w.isComplete) return _finish();
     if (item == null || w.setsLeft == 0) {
       _addExercise();
@@ -196,6 +208,8 @@ class _WorkoutPlayerState extends ConsumerState<WorkoutPlayer>
     final item = _workout?.item;
     final i = item?.next;
     if (item == null || i == null) return;
+    // A timed set may end by itself just before someone taps.
+    _acted = now();
     final set = item.sets[i];
     final best = _store.complete(reps: reps);
     if (!best) return;
@@ -380,7 +394,7 @@ class _WorkoutPlayerState extends ConsumerState<WorkoutPlayer>
           LayoutId(
             id: PlayerPart.strip,
             child: w == null
-                ? const SizedBox(height: 34)
+                ? const SizedBox(height: SetStrip.height)
                 : SetStrip(workout: w, onTap: _store.goTo),
           ),
           LayoutId(

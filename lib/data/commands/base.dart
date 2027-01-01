@@ -17,6 +17,9 @@ class GymRule implements Exception {
   String toString() => message;
 }
 
+/// What a new user hears who wants another free visit.
+const hadVisitRule = 'You have had your free visit. Pick a plan to come back.';
+
 /// What every group of commands builds on: who is acting, what they may do, and
 /// how to tell others about it.
 abstract class GymCommands extends Notifier<GymState> {
@@ -94,7 +97,19 @@ abstract class GymCommands extends Notifier<GymState> {
       kind: kind,
       route: route,
     );
-    state = state.copyWith(notices: [notice, ...state.notices.take(499)]);
+    addNotices([notice]);
+  }
+
+  /// Puts [fresh] notices on top. Everyone keeps their own latest ones, however
+  /// many go to other people.
+  void addNotices(List<Notice> fresh) {
+    final count = <String, int>{};
+    state = state.copyWith(
+      notices: [
+        for (final n in [...fresh, ...state.notices])
+          if (count.update(n.to, (c) => c + 1, ifAbsent: () => 1) <= 60) n,
+      ],
+    );
   }
 
   void tellRole(
@@ -106,6 +121,24 @@ abstract class GymCommands extends Notifier<GymState> {
   }) {
     for (final p in state.withRole(role)) {
       tell(p.id, title, body: body, kind: kind, route: route);
+    }
+  }
+
+  /// Marks a payment as refunded and tells the person.
+  void payBack(Payment p) {
+    state = state.copyWith(
+      payments: [
+        for (final x in state.payments) x.id == p.id ? x.asRefunded : x,
+      ],
+    );
+    if (p.personId case final who?) {
+      tell(
+        who,
+        'Refund of ${Fmt.money(p.amount)}',
+        body: 'It reaches you in three to five days.',
+        kind: NoticeKind.payment,
+        route: '/member/plan',
+      );
     }
   }
 

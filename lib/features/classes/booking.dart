@@ -6,6 +6,7 @@ import '../../app/actions.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'class_words.dart';
+import 'free_class.dart';
 
 /// Books a class for the signed-in person, or puts them in line when it is
 /// full. Offers to undo it, or a way out when a rule is in the way. Returns
@@ -16,9 +17,8 @@ bool bookSpot(BuildContext context, WidgetRef ref, ClassSession session) {
   final me = ref.read(meProvider);
   if (me == null) return false;
 
-  final other = gym.leadOf(me.id)?.sessionId;
-  if (me.role == Role.guest && other != null && other != session.id) {
-    _oneIsFree(context, ref, wanted: session, booked: gym.session(other));
+  if (me.role == Role.guest && !freeClassLeft(gym, me.id)) {
+    _oneIsFree(context, ref, me, wanted: session);
     return false;
   }
 
@@ -63,12 +63,13 @@ bool bookSpot(BuildContext context, WidgetRef ref, ClassSession session) {
   return true;
 }
 
-/// Whether the member's plan is good for this class. Off-peak plans may not be.
+/// Whether the member's plan is good for this class: still running by then, and
+/// for that time of day.
 bool _planCovers(GymState gym, String memberId, ClassSession session) {
   final plan = gym.memberships[memberId];
   return plan != null &&
-      plan.planId != 'offpeak' &&
-      plan.stateAt(session.start).canEnter;
+      plan.stateAt(session.start).canEnter &&
+      gym.planCovers(memberId, session.start);
 }
 
 /// Asks first, then gives the spot or the place in line back. Returns whether
@@ -103,14 +104,17 @@ Future<bool> giveSpotBack(
 /// New users get one class for free. Lets them swap it or look at the plans.
 Future<void> _oneIsFree(
   BuildContext context,
-  WidgetRef ref, {
+  WidgetRef ref,
+  Person me, {
   required ClassSession wanted,
-  required ClassSession? booked,
 }) async {
   final gym = ref.read(gymProvider);
   final store = ref.read(gymProvider.notifier);
   final router = GoRouter.of(context);
-  final old = booked != null && booked.isOpenAt(now()) ? booked : null;
+  // Once they have been here there is nothing left to swap.
+  final old = gym.hadFreeVisit(me.id)
+      ? null
+      : gym.bookingsOf(me.id).where((s) => s.isOpenAt(now())).firstOrNull;
   final swap = await showKSheet<bool>(
     context,
     title: 'Your first class is free',
@@ -120,7 +124,7 @@ Future<void> _oneIsFree(
         Text(
           old == null
               ? 'You have had yours. With a plan you can take as many as you like.'
-              : 'You picked ${gym.classType(old.typeId).name}, ${atTime(old.start)}. With a plan you can take both.',
+              : '${old.waitlist.contains(me.id) ? 'You are in line for' : 'You picked'} ${gym.classType(old.typeId).name}, ${atTime(old.start)}. With a plan you can take both.',
           style: KType.body.tint(context.k.muted),
         ),
         const V(Gap.xl),

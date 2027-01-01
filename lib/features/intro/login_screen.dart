@@ -49,18 +49,28 @@ class _LoginScreenState extends ConsumerState<LoginScreen> {
     setState(() => _person = _find(_id.text));
   }
 
+  /// From the code to the number, with what was typed still there.
+  void _back() {
+    KToast.dismiss();
+    setState(() => _person = null);
+  }
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => PopScope(
+    canPop: _person == null,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) _back();
+    },
+    child: _step(context),
+  );
+
+  Widget _step(BuildContext context) {
     final k = context.k;
     final person = _person;
     if (person != null) {
       return KScreen(
         title: 'Hi, ${person.firstName}',
-        leading: KIconButton(
-          Ph.arrowLeft,
-          label: 'Back',
-          onPressed: () => setState(() => _person = null),
-        ),
+        leading: KIconButton(Ph.arrowLeft, label: 'Back', onPressed: _back),
         children: [
           CodeEntry(
             sentTo: _id.text.trim(),

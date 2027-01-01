@@ -155,6 +155,20 @@ class const ClassSession({
     attended: attended ?? this.attended,
     status: status ?? this.status,
   );
+
+  /// Its weekly class moved on without it, so it is no longer one of its dates.
+  ClassSession withoutSlot() => ClassSession(
+    id: id,
+    typeId: typeId,
+    trainerId: trainerId,
+    start: start,
+    minutes: minutes,
+    capacity: capacity,
+    booked: booked,
+    waitlist: waitlist,
+    attended: attended,
+    status: status,
+  );
 }
 
 enum AppointmentKind {

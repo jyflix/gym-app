@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../control/parts.dart';
 import 'month_book.dart';
 import 'month_csv.dart';
 import 'month_parts.dart';
@@ -55,11 +56,18 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
     );
   }
 
-  /// The month in a sentence, and what the big number below it is.
+  /// The month in a sentence, and what the big number below it is. [salaries]
+  /// are not in its books.
   static (String, String) _head(MonthBook b, int salaries) {
     final name = monthName(b.month);
     final plus = b.left >= 0;
     if (!b.running) {
+      if (salaries > 0) {
+        return (
+          name,
+          '${plus ? 'Left' : 'Missing'} before salaries. None are in the books.',
+        );
+      }
       return plus
           ? (name, 'Made money. This was left after all costs.')
           : (name, 'Lost money. This was missing in the end.');
@@ -81,7 +89,9 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
         title: 'Money',
         leading: const MeButton(),
         actions: [bell(context, ref)],
-        children: const [Needs(Permission.viewMoney, child: SizedBox.shrink())],
+        children: const [
+          OwnerMay(Permission.viewMoney, child: SizedBox.shrink()),
+        ],
       );
     }
     ref
@@ -96,7 +106,12 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
     final found = books.indexWhere((b) => b.month == _month);
     final at = found < 0 ? books.length - 1 : found;
     final book = books[at];
-    final salaries = book.running ? salariesToCome(gym, book) : 0;
+    // What the team costs changes, so in a month that is over only salaries
+    // that were forgotten altogether count.
+    final salaries =
+        book.running || (book.detailed && salariesPaid(gym, book) == 0)
+        ? salariesToCome(gym, book)
+        : 0;
     final (title, subtitle) = _head(book, salaries);
     return KScreen(
       title: title,

@@ -5,11 +5,12 @@ import '../../../data/data.dart';
 import '../../../data/vault.dart';
 import '../active_workout.dart';
 
-/// Hands a finished workout to the club.
+/// Hands a finished workout to the club. Without an answer to how it felt,
+/// [feel] is 0.
 WorkoutResult saveWorkout(
   GymStore store,
   ActiveWorkout w, {
-  int feel = 3,
+  int feel = 0,
   String note = '',
 }) => store.finishWorkout(
   name: w.name,

@@ -108,6 +108,9 @@ class _KScreenState extends State<KScreen> {
 
   static const _barHeight = 58.0;
 
+  /// Where the page fades out above a pinned button.
+  static const _fade = 22.0;
+
   ScrollController get _scroll =>
       widget.controller ?? (_own ??= ScrollController());
 
@@ -294,14 +297,16 @@ class _KScreenState extends State<KScreen> {
                           begin: Alignment.topCenter,
                           end: Alignment.bottomCenter,
                           colors: [k.bg.withValues(alpha: 0), k.bg, k.bg],
-                          stops: const [0, .28, 1],
+                          // Solid where the button starts, so nothing peeks past
+                          // its round corners.
+                          stops: [0, _fade / math.max(_bottomHeight, 90), 1],
                         ),
                       ),
                       child: Padding(
                         padding:
                             gutter +
                             EdgeInsets.only(
-                              top: 22,
+                              top: _fade,
                               bottom: math.max(media.padding.bottom, 14) + 2,
                             ),
                         child: Reveal(

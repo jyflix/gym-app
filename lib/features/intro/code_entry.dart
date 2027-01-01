@@ -65,6 +65,7 @@ class _CodeEntryState extends State<CodeEntry> {
 
   /// Types the code, one digit after another.
   void _fill() {
+    if (!mounted) return;
     _text.clear();
     for (var i = 1; i <= _length; i++) {
       _timers.add(

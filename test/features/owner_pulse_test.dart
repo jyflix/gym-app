@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart' hide now;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:knurl/core/charts/charts.dart';
 import 'package:knurl/core/core.dart';
 import 'package:knurl/data/data.dart';
+import 'package:knurl/data/seed/seed.dart';
 import 'package:knurl/features/classes/coach_screen.dart';
 import 'package:knurl/features/club/plan/plan_screen.dart';
 import 'package:knurl/features/owner/busy/busy_screen.dart';
@@ -13,12 +15,14 @@ import 'package:knurl/features/owner/hire/hire_screen.dart';
 import 'package:knurl/features/owner/money/money_screen.dart';
 import 'package:knurl/features/owner/money/month_book.dart';
 import 'package:knurl/features/owner/money/still_to_come.dart';
+import 'package:knurl/features/owner/people/drift_rail.dart';
 import 'package:knurl/features/owner/people/people_screen.dart';
 import 'package:knurl/features/owner/pulse/owner_needs.dart';
 import 'package:knurl/features/owner/pulse/pulse_screen.dart';
 import 'package:knurl/features/owner/pulse/usual.dart';
 import 'package:knurl/features/owner/staff/staff_screen.dart';
 
+import '../support/app.dart';
 import '../support/stage.dart';
 
 const owner = Persona.owner;
@@ -317,6 +321,70 @@ void main() {
     });
   });
 
+  testWidgets('who is at work keeps up with the day', (t) async {
+    await onStage(
+      t,
+      const PeopleScreen(),
+      as: owner,
+      body: (stage, app) async {
+        var time = DateTime(showTime.year, showTime.month, showTime.day, 9);
+        await withClock(Clock(() => time), () async {
+          await open(t, app);
+          await t.tap(find.text('Team'));
+          await t.beat(1200);
+          expect(find.textContaining(RegExp(r'^\d+ at work$')), findsWidgets);
+          time = time.add(const Duration(hours: 14, minutes: 45));
+          await t.beat(21000);
+          expect(find.text('Nobody at work'), findsWidgets);
+        });
+      },
+    );
+  });
+
+  testWidgets('without the member list nobody is named in People', (t) async {
+    await onStage(
+      t,
+      const PeopleScreen(),
+      as: owner,
+      body: (stage, app) async {
+        await open(t, app);
+        expect(find.byType(DriftRail), findsOneWidget);
+        stage.store.setAccess(
+          Role.owner,
+          Permission.viewMembers,
+          allowed: false,
+        );
+        await t.beat(900);
+        expect(find.byType(DriftRail), findsNothing);
+        await tapOn(t, find.text('Who can do what'));
+        expect(stage.visited.last, '/owner/access');
+      },
+    );
+  });
+
+  testWidgets('the tabs count in the new currency', (t) async {
+    addTearDown(() {
+      Fmt.currency = '₹';
+      Fmt.locale = 'en_IN';
+    });
+    await onApp(
+      t,
+      as: owner,
+      route: '/owner/money',
+      body: (container, app) async {
+        await open(t, app);
+        expect(find.textContaining('₹'), findsWidgets);
+        final info = container.read(gymProvider).info;
+        container
+            .read(gymProvider.notifier)
+            .saveInfo(info.copyWith(currency: r'$', locale: 'en_US'));
+        await t.beat(1400);
+        expect(find.textContaining('₹'), findsNothing);
+        expect(find.textContaining(r'$'), findsWidgets);
+      },
+    );
+  });
+
   group('one of the team', () {
     testWidgets('gets other pay, which Money counts on', (t) async {
       await onStage(
@@ -551,6 +619,115 @@ void main() {
       );
     });
 
+    testWidgets('a mistyped expense can be taken back', (t) async {
+      await onStage(
+        t,
+        const MoneyScreen(),
+        as: owner,
+        body: (stage, app) async {
+          await open(t, app);
+          final book = yearOf(stage.gym, now()).last;
+          final salaries = salariesToCome(stage.gym, book);
+          final typed = salaries ~/ 10;
+          Future<void> pay() async {
+            await toTop(t);
+            await tapOn(t, find.text('Salaries').first);
+            await t.enterText(find.byType(EditableText).first, '$typed');
+            await t.beat(200);
+            await tapOn(t, find.text('Add ${Fmt.money(typed)}'));
+          }
+
+          await pay();
+          expect(salariesToCome(stage.gym, book), salaries - typed);
+          expect(find.textContaining('The rest, due'), findsOneWidget);
+          await t.tap(find.text('Undo'));
+          await t.beat(600);
+          expect(salariesToCome(stage.gym, book), salaries);
+
+          // Later on it can still be taken out of the list.
+          await pay();
+          final entry = stage.gym.expenses.first;
+          await t.beat(5000);
+          await tapOn(t, find.text('Salaries').last);
+          await tapOn(t, find.text(Fmt.date(entry.on)).last);
+          await tapOn(t, find.text('Take it out'));
+          expect(stage.gym.expenses, isNot(contains(entry)));
+          expect(yearOf(stage.gym, now()).last.went, book.went);
+          expect(t.takeException(), isNull);
+        },
+      );
+    });
+
+    testWidgets('a closed month says that its salaries are missing', (t) async {
+      await onStage(
+        t,
+        const MoneyScreen(),
+        as: owner,
+        body: (stage, app) async {
+          await open(t, app);
+          await t.tap(find.bySemanticsLabel('Earlier month'));
+          await t.beat(900);
+          expect(find.textContaining('None are in the books'), findsNothing);
+          final books = yearOf(stage.gym, now());
+          final last = books[books.length - 2];
+          for (final e in stage.gym.expenses.toList()) {
+            if (e.kind == ExpenseKind.pay && last.holds(e.on)) {
+              stage.store.removeExpense(e.id);
+            }
+          }
+          await t.beat(900);
+          expect(find.textContaining('None are in the books'), findsOneWidget);
+          expect(find.textContaining('Made money'), findsNothing);
+        },
+      );
+    });
+
+    test('a month without expenses keeps its payments and its place', () {
+      final boot = withClock(Clock.fixed(showTime), () => seedGym(showTime));
+      final start = monthOf(showTime);
+      final next = DateTime(start.year, start.month + 1);
+      final paid = boot.payments.firstWhere((p) => !p.refunded);
+      final g = boot.copyWith(
+        payments: [
+          Payment(
+            id: 'later',
+            who: paid.who,
+            amount: 900,
+            kind: PayKind.shop,
+            method: PayMethod.cash,
+            at: DateTime(next.year, next.month, 3, 12),
+          ),
+          ...boot.payments,
+        ],
+      );
+      // One month with a payment only, then one with nothing at all.
+      final books = yearOf(g, DateTime(next.year, next.month + 2, 5));
+      final [only, empty, running] = books.sublist(books.length - 3);
+      expect((only.month, only.detailed, only.came), (next, true, 900));
+      expect(empty.month, DateTime(next.year, next.month + 1));
+      expect(empty.came, 0);
+      expect(running.running, isTrue);
+    });
+
+    testWidgets('bills can only be paid by who may take money', (t) async {
+      await onStage(
+        t,
+        const MoneyScreen(),
+        as: owner,
+        body: (stage, app) async {
+          stage.store.setAccess(
+            Role.owner,
+            Permission.takePayments,
+            allowed: false,
+          );
+          await open(t, app);
+          await tapOn(t, find.textContaining('open bill'));
+          expect(find.text('Remind'), findsWidgets);
+          expect(find.text('Take payment'), findsNothing);
+        },
+      );
+    });
+
     testWidgets('a bill gets paid', (t) async {
       await onStage(
         t,
@@ -558,16 +735,29 @@ void main() {
         as: owner,
         body: (stage, app) async {
           await open(t, app);
-          final bill = stage.gym.openInvoices().first;
+          final bill = stage.gym.openInvoices().firstWhere(
+            (b) => b.reason.contains('renewal'),
+          );
+          // The bill stands, whatever the plan costs by now.
+          for (final p in stage.gym.plans.toList()) {
+            stage.store.savePlan(p.copyWith(price: p.price + 500));
+          }
+          final first = stage.gym.openInvoices().first;
           await tapOn(t, find.textContaining('open bill'));
           await tapOn(t, find.text('Remind'));
           expect(
             stage.gym.messages.any(
-              (m) => m.from == owner && m.to == bill.memberId,
+              (m) => m.from == owner && m.to == first.memberId,
             ),
             isTrue,
           );
-          await tapOn(t, find.text('Take payment'));
+          await tapOn(
+            t,
+            find.descendant(
+              of: find.byKey(ValueKey(bill.id)),
+              matching: find.text('Take payment'),
+            ),
+          );
           await tapOn(t, find.text('Cash').last);
           await t.beat(600);
           final take = find.textContaining(
@@ -578,6 +768,7 @@ void main() {
             await t.beat(3000);
           }
           expect(stage.gym.openInvoices().any((b) => b.id == bill.id), isFalse);
+          expect(stage.gym.payments.first.amount, bill.amount);
         },
       );
     });
@@ -672,7 +863,7 @@ void main() {
             allowed: false,
           );
           await t.beat(900);
-          expect(find.text('Not part of your role'), findsOneWidget);
+          expect(find.text('Switched off for owners'), findsOneWidget);
           expect(find.textContaining('₹'), findsNothing);
         },
       );

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
@@ -75,19 +77,16 @@ class _AuditRowState extends State<AuditRow> with TickerProviderStateMixin {
       builder: (context, child) {
         final v = _in.value;
         final glow = 1 - Curves.easeIn.transform(_glow.value);
-        return ClipRect(
-          child: Align(
-            alignment: Alignment.topCenter,
-            heightFactor: v.clamp(0, 1),
-            child: Transform.translate(
-              offset: Offset(-90 * (1 - v), 0),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: k.accentSoft.withValues(alpha: k.accentSoft.a * glow),
-                  borderRadius: BorderRadius.circular(Corner.control),
-                ),
-                child: child,
+        return FoldAway(
+          amount: math.min(v, 1),
+          child: Transform.translate(
+            offset: Offset(-90 * (1 - v), 0),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                color: k.accentSoft.withValues(alpha: k.accentSoft.a * glow),
+                borderRadius: BorderRadius.circular(Corner.control),
               ),
+              child: child,
             ),
           ),
         );

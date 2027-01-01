@@ -91,6 +91,7 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
   Timer? _timer;
   double _drag = 0;
   bool _started = false;
+  bool _leaving = false;
 
   @override
   void didChangeDependencies() {
@@ -98,12 +99,17 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
     if (_started) return;
     _started = true;
     Motion.reduced(context) ? _c.value = 1 : _c.springTo(1, mass: Mass.kg5);
-    _timer = Timer(widget.stay, _leave);
+    // Getting to the button takes longer with a screen reader, and it is often
+    // the only way back.
+    final slow =
+        widget.action != null && MediaQuery.accessibleNavigationOf(context);
+    _timer = Timer(slow ? const Duration(seconds: 30) : widget.stay, _leave);
   }
 
   Future<void> _leave() async {
     _timer?.cancel();
-    if (!mounted) return;
+    if (!mounted || _leaving) return;
+    setState(() => _leaving = true);
     await _c.animateTo(0, duration: Motion.base, curve: Motion.exit);
     if (mounted) widget.onGone();
   }
@@ -131,60 +137,66 @@ class _ToastState extends State<_Toast> with SingleTickerProviderStateMixin {
         ),
         child: Align(
           alignment: Alignment.topCenter,
-          child: GestureDetector(
-            onVerticalDragUpdate: (d) => setState(
-              () => _drag = (_drag + d.delta.dy).clamp(-120, 12).toDouble(),
-            ),
-            onVerticalDragEnd: (_) =>
-                _drag < -18 ? _leave() : setState(() => _drag = 0),
-            child: Semantics(
-              liveRegion: true,
-              child: Material(
-                color: k.floorRaised,
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(18),
-                  side: BorderSide(color: k.onFloor.withValues(alpha: .1)),
-                ),
-                elevation: 10,
-                shadowColor: Colors.black.withValues(alpha: .4),
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
-                  child: ConstrainedBox(
-                    constraints: const BoxConstraints(minHeight: 42),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          widget.icon,
-                          size: 22,
-                          color: switch (widget.tone) {
-                            Tone.bad => const Color(0xFFFF7F76),
-                            Tone.warn => const Color(0xFFFFC845),
-                            Tone.good => const Color(0xFF4CC98B),
-                            _ => k.onFloor,
-                          },
-                        ),
-                        const H(10),
-                        Flexible(
-                          child: Text(
-                            widget.text,
-                            style: KType.strong.size(14.5).tint(k.onFloor),
-                          ),
-                        ),
-                        if (widget.action != null)
-                          TextButton(
-                            onPressed: () {
-                              widget.onAction?.call();
-                              _leave();
+          child: IgnorePointer(
+            ignoring: _leaving,
+            child: GestureDetector(
+              onVerticalDragUpdate: (d) => setState(
+                () => _drag = (_drag + d.delta.dy).clamp(-120, 12).toDouble(),
+              ),
+              onVerticalDragEnd: (_) =>
+                  _drag < -18 ? _leave() : setState(() => _drag = 0),
+              child: Semantics(
+                container: true,
+                liveRegion: true,
+                onDismiss: _leave,
+                child: Material(
+                  color: k.floorRaised,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(18),
+                    side: BorderSide(color: k.onFloor.withValues(alpha: .1)),
+                  ),
+                  elevation: 10,
+                  shadowColor: Colors.black.withValues(alpha: .4),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(14, 6, 10, 6),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 42),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            widget.icon,
+                            size: 22,
+                            color: switch (widget.tone) {
+                              Tone.bad => const Color(0xFFFF7F76),
+                              Tone.warn => const Color(0xFFFFC845),
+                              Tone.good => const Color(0xFF4CC98B),
+                              _ => k.onFloor,
                             },
-                            style: TextButton.styleFrom(
-                              foregroundColor: k.floorAccent,
+                          ),
+                          const H(10),
+                          Flexible(
+                            child: Text(
+                              widget.text,
+                              style: KType.strong.size(14.5).tint(k.onFloor),
                             ),
-                            child: Text(widget.action!),
-                          )
-                        else
-                          const H(6),
-                      ],
+                          ),
+                          if (widget.action != null)
+                            TextButton(
+                              onPressed: () {
+                                if (_leaving) return;
+                                widget.onAction?.call();
+                                _leave();
+                              },
+                              style: TextButton.styleFrom(
+                                foregroundColor: k.floorAccent,
+                              ),
+                              child: Text(widget.action!),
+                            )
+                          else
+                            const H(6),
+                        ],
+                      ),
                     ),
                   ),
                 ),

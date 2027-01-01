@@ -71,6 +71,13 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
   }
 
   @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    // No camera and no light behind someone's file. Tickers stop there too.
+    _eye.look(on: TickerMode.valuesOf(context).enabled);
+  }
+
+  @override
   void dispose() {
     _wait?.cancel();
     _forget?.cancel();
@@ -129,6 +136,8 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
   void _show(Verdict verdict) {
     _wait?.cancel();
     _stay.reset();
+    // The card before may still be on its way out, and would take this one along.
+    _rise.stop();
     setState(() {
       _verdict = verdict;
       _hint = null;
@@ -265,7 +274,7 @@ class _ScanScreenState extends ConsumerState<ScanScreen>
     final frame = _frameIn(size);
     final face = _faceIn(size);
     final gutter = KScreen.pagePadding(context);
-    final blind = _eye.state == EyeState.none || _eye.state == EyeState.denied;
+    final blind = _eye.state.blind;
     return Stack(
       fit: StackFit.expand,
       children: [

@@ -2,9 +2,10 @@ import '../../core/format.dart';
 import '../../domain/domain.dart';
 import '../gym_queries.dart';
 import 'base.dart';
+import 'schedule.dart';
 
 /// Running the club: plans, people, access and announcements.
-mixin ClubCommands on GymCommands {
+mixin ClubCommands on GymCommands, ScheduleCommands {
   void savePlan(Plan plan) {
     need(Permission.managePlans);
     if (plan.name.trim().isEmpty) {
@@ -169,7 +170,8 @@ mixin ClubCommands on GymCommands {
     );
   }
 
-  /// Switches an account off or on again.
+  /// Switches an account off or on again. Without an account there is no class
+  /// to come to, so the spots are free for others.
   void setActive(String personId, {required bool active}) {
     final p = state.person(personId);
     need(p.role.isStaff ? Permission.manageStaff : Permission.editMembers);
@@ -177,6 +179,11 @@ mixin ClubCommands on GymCommands {
       throw const GymRule('You can\'t switch off your own account.');
     }
     setPerson(p.copyWith(active: active));
+    if (!active) {
+      for (final s in state.bookingsOf(personId)) {
+        if (s.isOpenAt(now())) freeSpot(s, personId);
+      }
+    }
     log(
       AuditKind.people,
       '${active ? 'Switched on' : 'Switched off'} the account of ${p.name}',
@@ -227,22 +234,11 @@ mixin ClubCommands on GymCommands {
     set(state.copyWith(announcements: [a, ...state.announcements]));
     final sender = me.id;
     final t = now();
-    set(
-      state.copyWith(
-        notices: [
-          for (final p in state.people)
-            if (p.active && p.id != sender && audience.contains(p.role))
-              Notice(
-                id: newId('o'),
-                to: p.id,
-                at: t,
-                title: a.title,
-                body: a.body,
-              ),
-          ...state.notices,
-        ],
-      ),
-    );
+    addNotices([
+      for (final p in state.people)
+        if (p.active && p.id != sender && audience.contains(p.role))
+          Notice(id: newId('o'), to: p.id, at: t, title: a.title, body: a.body),
+    ]);
     log(
       AuditKind.club,
       'Sent "${a.title}" to ${Fmt.count(audience.length, 'role')}',
@@ -261,17 +257,32 @@ mixin ClubCommands on GymCommands {
     );
   }
 
-  Expense addExpense(String label, ExpenseKind kind, int amount) {
+  /// Books an expense, now or [on] an earlier day, such as salaries that were
+  /// forgotten last month.
+  Expense addExpense(
+    String label,
+    ExpenseKind kind,
+    int amount, {
+    DateTime? on,
+  }) {
     need(Permission.viewMoney);
     if (amount <= 0) throw const GymRule('Enter an amount above zero.');
+    final t = now();
+    final day = on ?? t;
+    if (day.isAfter(t)) throw const GymRule('That day is still to come.');
     final entry = Expense(
       id: newId('x'),
       label: label.trim().isEmpty ? kind.label : label.trim(),
       kind: kind,
       amount: amount,
-      on: now(),
+      on: day,
     );
-    set(state.copyWith(expenses: [entry, ...state.expenses]));
+    set(
+      state.copyWith(
+        expenses: [entry, ...state.expenses]
+          ..sort((a, b) => b.on.compareTo(a.on)),
+      ),
+    );
     log(AuditKind.money, 'Added an expense of ${Fmt.money(amount)}');
     return entry;
   }

@@ -29,7 +29,7 @@ Competition plates are colour coded all over the world, so each role is a plate.
 ## Using it
 
 ```dart
-import 'package:knurl/core/core.dart';      // the whole design system
+import 'package:knurl/core/core.dart';      // the design system, except charts and figures
 import 'package:material_ui/material_ui.dart'; // Material. Never flutter/material.dart, it is deprecated
 ```
 
@@ -73,7 +73,7 @@ Children get side gutters. Wrap one in `Bleed` to run edge to edge (a `ChipBar` 
 - Input: `KField`, `KSearchField`, `KStepper`, `RulerPicker` (weights, heights).
 - Overlays: `showKSheet(context, title:, builder:, footer:)`, `confirmSheet(...)` before anything that can't be undone, `KToast.show(context, 'Booked')` after something happened.
 - Feedback: `PlateRing(value:)` progress, `SpinningPlate` loading, `EmptyState(title:, body:, action:)`.
-- Gym objects: `Barbell(perSide:)`, `PlateDisc(plate:, top:, bottom:)`, `RubberFloor`, `ExerciseFigure('back_squat')`, `BodyMap`, `PersonAvatar`.
+- Gym objects: `Barbell(perSide:)`, `PlateDisc(plate:, top:, bottom:)`, `RubberFloor`, and three with their own import: `ExerciseFigure('back_squat')` from `core/figure/exercise_figure.dart`, `BodyMap` from `core/figure/body_map.dart`, `PersonAvatar` from `core/widgets/avatar.dart`.
 
 Don't nest cards in cards. Don't put everything in a card: type and space are enough for most things.
 

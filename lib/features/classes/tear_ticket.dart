@@ -187,15 +187,13 @@ class _TearTicketState extends State<TearTicket> with TickerProviderStateMixin {
       animation: _room,
       builder: (context, child) {
         final printing = _room.status == AnimationStatus.forward;
-        return ClipRect(
-          clipper: _Slot(closed: _room.value < 1 && !_gone),
-          child: Align(
-            alignment: printing ? Alignment.bottomCenter : Alignment.topCenter,
-            heightFactor: (printing ? Motion.enter : Motion.move).transform(
-              _room.value,
-            ),
-            child: child,
+        return FoldAway(
+          amount: (printing ? Motion.enter : Motion.move).transform(
+            _room.value,
           ),
+          alignment: printing ? Alignment.bottomCenter : Alignment.topCenter,
+          clipper: _Slot(closed: _room.value < 1 && !_gone),
+          child: child!,
         );
       },
       child: Column(

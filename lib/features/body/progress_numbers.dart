@@ -4,6 +4,11 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'words.dart';
 
+/// Less weight and more reps, or the other way round: only the estimated max
+/// tells which of two sets was better.
+bool maxDecides(LoggedSet a, LoggedSet b) =>
+    (b.kg - a.kg) * (b.oneRepMax - a.oneRepMax) < 0;
+
 /// A lift over the whole time someone has done it.
 class const Lift({
   required final Exercise exercise,
@@ -17,22 +22,35 @@ class const Lift({
   required final DateTime firstAt,
 }) {
   /// Nothing has been added to it yet.
-  bool get isNew => sameDay(at, firstAt) || gain <= 0;
+  bool get isNew => !beats(best, first);
+
+  /// The best set had less weight than the first one, and more reps.
+  bool get _byMax => maxDecides(first, best);
 
   /// Kilos, reps or seconds added since the first time.
-  double get gain => best.kg > 0 && best.kg != first.kg
+  double get gain => _byMax
+      ? best.oneRepMax - first.oneRepMax
+      : best.kg > 0 && best.kg != first.kg
       ? best.kg - first.kg
       : (best.reps - first.reps).toDouble();
 
-  /// "+17.5 kg", "+3 reps", "+15 seconds".
-  String get gainText => best.kg > 0 && best.kg != first.kg
+  /// "17.5 kg up", "Your max is 12.5 kg up".
+  String get rise =>
+      _byMax ? 'Your max is ${Fmt.kg(gain)} up' : '${gainText.substring(1)} up';
+
+  /// "+17.5 kg", "+12.5 kg max", "+3 reps", "+15 seconds".
+  String get gainText => _byMax
+      ? '+${Fmt.kg(gain)} max'
+      : best.kg > 0 && best.kg != first.kg
       ? '+${Fmt.kg(gain)}'
       : exercise.timed
       ? '+${gain.round()} seconds'
       : '+${Fmt.count(gain.round(), 'rep')}';
 
   /// What the first time was like, in the same unit as [gainText].
-  String get startText => best.kg > 0 && best.kg != first.kg
+  String get startText => _byMax
+      ? '${Fmt.kg(first.oneRepMax)} max'
+      : best.kg > 0 && best.kg != first.kg
       ? Fmt.kg(first.kg)
       : exercise.timed
       ? '${first.reps} seconds'

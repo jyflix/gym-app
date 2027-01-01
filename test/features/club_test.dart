@@ -278,6 +278,22 @@ void main() {
       );
     });
 
+    testWidgets('a guest who missed the day picks a new one', (tester) async {
+      await onStage(
+        tester,
+        const PassScreen(),
+        as: Persona.guest,
+        body: (stage, app) async {
+          stage.store.requestVisit(showTime.subtract(const Duration(days: 1)));
+          await tester.pumpWidget(app);
+          await wait(tester);
+          expect(find.byType(SlideToAct), findsNothing);
+          await tapText(tester, 'Pick a time');
+          expect(stage.visited, ['/start/visit']);
+        },
+      );
+    });
+
     testWidgets('the code says who it is and moves on every 30 seconds', (
       tester,
     ) async {
@@ -407,6 +423,132 @@ void main() {
           await tapText(tester, 'Undo');
           expect(stage.gym.memberships[_me]!.cancelled, isFalse);
           expect(stage.gym.memberships[_me]!.autoRenew, isTrue);
+        },
+      );
+    });
+
+    testWidgets('another plan says that it starts today', (tester) async {
+      await onStage(
+        tester,
+        const PlanScreen(),
+        as: _me,
+        body: (stage, app) async {
+          final other = stage.gym.plans.firstWhere(
+            (p) => p.active && p.id != stage.gym.memberships[_me]!.planId,
+          );
+          await tester.pumpWidget(app);
+          await wait(tester, 2000);
+          await tapText(tester, 'Renew or change');
+          expect(find.textContaining('starts today'), findsNothing);
+          await tapText(tester, other.name);
+          expect(
+            find.textContaining('${other.name} starts today'),
+            findsOneWidget,
+          );
+        },
+      );
+    });
+
+    testWidgets('a break takes sessions with a coach along', (tester) async {
+      await onStage(
+        tester,
+        const PlanScreen(),
+        as: _me,
+        body: (stage, app) async {
+          final session = stage.gym
+              .appointmentsFor(_me)
+              .firstWhere((a) => a.isOpen && a.start.isAfter(showTime));
+          final coach = stage.gym.person(session.staffId);
+          final credits = stage.gym.profileOf(_me).ptCredits;
+          await tester.pumpWidget(app);
+          await wait(tester, 2000);
+          await reach(tester, find.text('Take a break'));
+          expect(
+            find.textContaining('a session with ${coach.firstName}'),
+            findsOneWidget,
+          );
+          await tapText(tester, 'Pause for 7 days');
+          expect(
+            stage.gym.appointment(session.id)!.status,
+            AppointmentStatus.cancelled,
+          );
+          expect(stage.gym.profileOf(_me).ptCredits, credits + 1);
+          expect(
+            stage.gym.noticesFor(coach.id).first.title,
+            contains('cancelled'),
+          );
+        },
+      );
+    });
+
+    testWidgets('a break that outlasts the plan keeps its days', (
+      tester,
+    ) async {
+      await onStage(
+        tester,
+        const PlanScreen(),
+        as: _me,
+        body: (stage, app) async {
+          final m = stage.gym.memberships[_me]!;
+          final from = showTime.subtract(const Duration(days: 5));
+          final plan = Membership(
+            memberId: _me,
+            planId: m.planId,
+            start: m.start,
+            end: from.add(const Duration(days: 3)),
+            frozenSince: from,
+            frozenUntil: from.add(const Duration(days: 10)),
+            autoRenew: false,
+          );
+          stage.store.set(
+            stage.gym.copyWith(
+              memberships: {...stage.gym.memberships, _me: plan},
+            ),
+          );
+          final end = plan.thaw(plan.frozenUntil!).end;
+          await tester.pumpWidget(app);
+          await wait(tester, 2400);
+          final left = tester.widget<RollingNumber>(
+            find.byType(RollingNumber).first,
+          );
+          expect(left.value, 3);
+          expect(find.text('Renew by itself'), findsOneWidget);
+
+          await reach(tester, find.text('Cancel my plan'));
+          expect(
+            find.textContaining('ends on ${Fmt.fullDate(end)}'),
+            findsOneWidget,
+          );
+          expect(find.textContaining('You can train until'), findsNothing);
+          await tapText(tester, 'Cancel my plan');
+          expect(stage.gym.memberships[_me]!.cancelled, isTrue);
+          expect(
+            find.text('Cancelled. It ends on ${Fmt.fullDate(end)}.'),
+            findsOneWidget,
+          );
+        },
+      );
+    });
+
+    testWidgets('keeping a cancelled plan says when it is charged', (
+      tester,
+    ) async {
+      await onStage(
+        tester,
+        const PlanScreen(),
+        as: _me,
+        body: (stage, app) async {
+          stage.store.cancelPlan();
+          await tester.pumpWidget(app);
+          await wait(tester, 2000);
+          await tapText(tester, 'Keep my plan');
+          final m = stage.gym.memberships[_me]!;
+          expect(m.cancelled, isFalse);
+          expect(m.autoRenew, isTrue);
+          expect(
+            find.textContaining('have you. It renews on ${Fmt.date(m.end)}'),
+            findsOneWidget,
+          );
         },
       );
     });

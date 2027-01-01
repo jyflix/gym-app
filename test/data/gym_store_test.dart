@@ -8,6 +8,7 @@ import 'package:knurl/core/format.dart';
 import 'package:knurl/data/boot.dart';
 import 'package:knurl/data/data.dart';
 import 'package:knurl/data/gym_state.dart';
+import 'package:knurl/data/live_club.dart';
 import 'package:knurl/data/vault.dart';
 
 /// A Wednesday evening, when the club is busy.
@@ -28,6 +29,38 @@ Future<void> club(
   if (who != null) c.read(sessionProvider.notifier).enter(who);
   await body(c, c.read(gymProvider.notifier));
 });
+
+/// Opens [gym] again at another time, signed in as [who].
+Future<void> reopen(
+  GymState gym,
+  DateTime at,
+  Future<void> Function(ProviderContainer c, GymStore store) body, {
+  String? who,
+}) => withClock(Clock.fixed(at), () async {
+  final c = ProviderContainer(
+    overrides: [
+      bootProvider.overrideWithValue(
+        Boot(
+          gym: gym,
+          session: Session(personId: who),
+          vault: MemoryVault(),
+        ),
+      ),
+    ],
+  );
+  addTearDown(c.dispose);
+  c.read(gymProvider);
+  await body(c, c.read(gymProvider.notifier));
+});
+
+/// Storage that takes its time.
+class SlowVault extends MemoryVault {
+  @override
+  Future<void> write(String key, String value) async {
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+    await super.write(key, value);
+  }
+}
 
 Matcher throwsRule([String? containing]) => throwsA(
   isA<GymRule>().having(
@@ -203,6 +236,51 @@ void main() {
     }),
   );
 
+  test(
+    'a missing or damaged shelf leaves the others alone',
+    () => club(null, (c, store) async {
+      final person = store.register(name: 'Noor Ali', phone: '');
+      final g = c.read(gymProvider);
+      final vault = MemoryVault({
+        'schema': '${Boot.schema}',
+        for (final s in gymShelves) 'gym.${s.key}': s.encode(g),
+      });
+      vault.data
+        ..remove('gym.reviews')
+        ..['gym.feed'] = '[{"broken"';
+      final back = (await Boot.load(vault)).gym;
+      expect(back.personOrNull(person.id)?.name, 'Noor Ali');
+      expect(back.reviews, hasLength(g.reviews.length));
+      expect(back.feed, isNotEmpty);
+    }),
+  );
+
+  test(
+    'an older save never lands on top of a newer one',
+    () => withClock(Clock.fixed(evening), () async {
+      final vault = SlowVault();
+      final c = ProviderContainer(
+        overrides: [bootProvider.overrideWithValue(await Boot.load(vault))],
+      );
+      addTearDown(c.dispose);
+      c.read(sessionProvider.notifier).enter(Persona.owner);
+      final saver = c.read(gymSaverProvider);
+      void announce(String title) => c
+          .read(gymProvider.notifier)
+          .announce(title: title, body: '', audience: [Role.trainer]);
+      announce('First');
+      final one = saver.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 3));
+      announce('Second');
+      await Future.wait([one, saver.flush()]);
+      final back = (await Boot.load(vault)).gym;
+      expect(
+        [for (final a in back.announcements.take(2)) a.title],
+        ['Second', 'First'],
+      );
+    }),
+  );
+
   test('catches up after two weeks away', () async {
     late GymState before;
     await club(null, (c, _) async => before = c.read(gymProvider));
@@ -257,6 +335,7 @@ void main() {
       );
       expect(g.allMonths.last.month, DateTime(2027, 5));
       expect(g.allMonths, hasLength(12));
+      expect(march.revenue[PayKind.membership], greaterThan(0));
       // The notes of March were taken care of long ago.
       expect(g.handover.where((h) => h.done), isEmpty);
     });
@@ -391,6 +470,92 @@ void main() {
         );
       }),
     );
+
+    test(
+      'a free class that is called off can be booked again',
+      () => club(Persona.guest, (c, store) async {
+        GymState g() => c.read(gymProvider);
+        final free = [
+          for (final s in g().sessions)
+            if (s.isOpenAt(evening) && !s.isFull) s,
+        ];
+        store.bookClass(free.first.id);
+        expect(
+          () => store.bookClass(free.last.id),
+          throwsRule('Cancel the other class'),
+        );
+        c.read(sessionProvider.notifier).enter(Persona.owner);
+        store.cancelClass(free.first.id, 'The coach is ill.');
+        expect([
+          for (final l in g().trialsOn(free.first.start)) l.personId,
+        ], isNot(contains(Persona.guest)));
+        expect(
+          g().noticesFor(Persona.reception).first.title,
+          'Zoya Kapoor needs a new first visit',
+        );
+        c.read(sessionProvider.notifier).enter(Persona.guest);
+        expect(store.bookClass(free.last.id), BookingResult.booked);
+        expect(g().leadOf(Persona.guest)!.sessionId, free.last.id);
+      }),
+    );
+
+    test(
+      'whoever missed their free class can pick another one',
+      () => club(Persona.guest, (c, store) async {
+        final klass = c
+            .read(gymProvider)
+            .sessions
+            .firstWhere((s) => s.isOpenAt(evening) && !s.isFull);
+        store.bookClass(klass.id);
+        await reopen(
+          c.read(gymProvider),
+          klass.end.add(const Duration(hours: 9)),
+          who: Persona.guest,
+          (c, store) async {
+            final g = c.read(gymProvider);
+            expect(
+              g.session(klass.id)!.attended,
+              isNot(contains(Persona.guest)),
+            );
+            expect(g.hadFreeVisit(Persona.guest), isFalse);
+            final next = g.sessions.firstWhere(
+              (s) => s.isOpenAt(now()) && !s.isFull,
+            );
+            expect(store.bookClass(next.id), BookingResult.booked);
+          },
+        );
+      }),
+    );
+
+    test(
+      'the free visit is used up after the first one',
+      () => club(Persona.guest, (c, store) async {
+        store
+          ..requestVisit(evening)
+          ..checkIn(Persona.guest)
+          ..checkOut(Persona.guest);
+        final klass = c
+            .read(gymProvider)
+            .sessions
+            .firstWhere((s) => s.isOpenAt(evening) && !s.isFull);
+        expect(
+          () => store.bookClass(klass.id),
+          throwsRule('had your free visit'),
+        );
+        expect(
+          () => store.requestVisit(evening.add(const Duration(days: 1))),
+          throwsRule('had your free visit'),
+        );
+        store.cancelVisit();
+        expect(
+          c.read(gymProvider).leadOf(Persona.guest)!.stage,
+          LeadStage.visited,
+        );
+        // The front desk may be generous.
+        c.read(sessionProvider.notifier).enter(Persona.reception);
+        store.bookClass(klass.id, memberId: Persona.guest);
+      }),
+    );
   });
 
   group('bringing a friend', () {
@@ -484,6 +649,60 @@ void main() {
           expect(
             () => store.checkIn(Persona.guest),
             throwsRule('had your free visit'),
+          );
+        });
+      }),
+    );
+
+    test(
+      'keeps an Off-peak plan to its hours',
+      () => club(Persona.member, (c, store) async {
+        store.set(
+          c
+              .read(gymProvider)
+              .copyWith(
+                memberships: {
+                  ...c.read(gymProvider).memberships,
+                  Persona.member: c
+                      .read(gymProvider)
+                      .memberships[Persona.member]!
+                      .copyWith(planId: 'offpeak'),
+                },
+              ),
+        );
+        expect(() => store.checkIn(Persona.member), throwsRule('Off-peak'));
+        // A little early for a class at ten is fine.
+        await withClock(
+          Clock.fixed(DateTime(2027, 3, 11, 9, 50)),
+          () async => store.checkIn(Persona.member),
+        );
+      }),
+    );
+
+    test(
+      'a switched-off account gives its spots back and stays outside',
+      () => club(Persona.reception, (c, store) async {
+        GymState g() => c.read(gymProvider);
+        final mine = [
+          for (final s in g().bookingsOf(Persona.member))
+            if (s.isOpenAt(evening)) s.id,
+        ];
+        expect(mine, isNotEmpty);
+        store.setActive(Persona.member, active: false);
+        for (final id in mine) {
+          final s = g().session(id)!;
+          expect(s.booked, isNot(contains(Persona.member)));
+          expect(s.waitlist, isNot(contains(Persona.member)));
+        }
+        expect(() => store.checkIn(Persona.member), throwsRule('switched off'));
+        // Nobody pays for a door that stays shut.
+        final end = g().memberships[Persona.member]!.end;
+        await reopen(g(), end.add(const Duration(days: 2)), (c, _) async {
+          final after = c.read(gymProvider);
+          expect(after.memberships[Persona.member]!.end, end);
+          expect(
+            after.paymentsOf(Persona.member),
+            hasLength(g().paymentsOf(Persona.member).length),
           );
         });
       }),
@@ -660,6 +879,45 @@ void main() {
         expect(g().noticesFor(who).first.title, contains('is cancelled'));
         final ids = [for (final s in g().sessions) s.id];
         expect(ids.toSet(), hasLength(ids.length));
+      }),
+    );
+
+    test(
+      'moving a class and moving it back keeps its dates',
+      () => club(Persona.owner, (c, store) async {
+        GymState g() => c.read(gymProvider);
+        List<ClassSession> dates(String id) => [
+          for (final s in g().sessions)
+            if (s.slotId == id && s.isOpenAt(evening)) s,
+        ];
+        final old = g().slots.firstWhere(
+          (s) =>
+              dates(s.id).length == 2 &&
+              dates(s.id).every((d) => d.booked.isNotEmpty),
+        );
+        final days = [for (final s in dates(old.id)) s.start];
+        ClassSlot moved({int? weekday, int? minute}) => ClassSlot(
+          id: old.id,
+          typeId: old.typeId,
+          trainerId: old.trainerId,
+          weekday: weekday ?? old.weekday,
+          minute: minute ?? old.minute,
+        );
+        for (final there in [
+          moved(minute: old.minute + 60),
+          moved(weekday: old.weekday % 7 + 1),
+        ]) {
+          store
+            ..saveSlot(there)
+            ..saveSlot(old);
+          expect([for (final s in dates(old.id)) s.start], days);
+        }
+        // Taking it out and putting it back is no different.
+        store
+          ..bookClass(dates(old.id).first.id, memberId: Persona.member)
+          ..removeSlot(old.id)
+          ..saveSlot(old);
+        expect([for (final s in dates(old.id)) s.start], days);
       }),
     );
 
@@ -841,6 +1099,50 @@ void main() {
       store.cancelAppointment(a.id);
       expect(open(), hasLength(before));
       expect(c.read(gymProvider).profileOf(Persona.member).ptCredits, credits);
+    }),
+  );
+
+  test(
+    'a consult that was paid is refunded when it is cancelled',
+    () => club(Persona.member, (c, store) async {
+      final day = evening.add(const Duration(days: 1));
+      final a = store.planAppointment(
+        staffId: Persona.nutritionist,
+        kind: AppointmentKind.nutrition,
+        start: c.read(gymProvider).freeTimes(Persona.nutritionist, day).first,
+      );
+      c.read(sessionProvider.notifier).enter(Persona.nutritionist);
+      store.answerAppointment(a.id, accept: true);
+      c.read(sessionProvider.notifier).enter(Persona.member);
+      store.payInvoice(c.read(gymProvider).invoices.last.id, PayMethod.upi);
+      final paid = c.read(gymProvider).payments.first;
+      expect(paid.personId, Persona.member);
+      c.read(sessionProvider.notifier).enter(Persona.nutritionist);
+      store.cancelAppointment(a.id);
+      final g = c.read(gymProvider);
+      expect(g.payments.firstWhere((p) => p.id == paid.id).refunded, isTrue);
+      expect([
+        for (final n in g.noticesFor(Persona.member).take(2)) n.title,
+      ], contains('Refund of ${Fmt.money(paid.amount)}'));
+    }),
+  );
+
+  test(
+    'announcements leave everyone else\'s notices alone',
+    () => club(Persona.owner, (c, store) async {
+      int of(String id) => c.read(gymProvider).noticesFor(id).length;
+      final before = of(Persona.trainer);
+      expect(before, greaterThan(0));
+      for (var i = 0; i < 70; i++) {
+        store.announce(title: 'News $i', body: '', audience: [Role.member]);
+      }
+      store.tell(Persona.reception, 'Hello');
+      expect(of(Persona.trainer), before);
+      expect(of(Persona.member), 60);
+      expect(
+        c.read(gymProvider).noticesFor(Persona.member).first.title,
+        'News 69',
+      );
     }),
   );
 
@@ -1112,6 +1414,144 @@ void main() {
       final late = evening.add(const Duration(days: 5));
       expect(m.stateAt(late), MembershipState.frozen);
       expect(m.thaw(late).stateAt(late), MembershipState.endingSoon);
+    });
+  });
+
+  group('renewing by itself', () {
+    test(
+      'goes on however long the app was closed',
+      () => club(null, (c, _) async {
+        final before = c.read(gymProvider);
+        bool renews(Membership m) =>
+            m.autoRenew && !m.cancelled && m.end.isAfter(evening);
+        final going = [
+          for (final m in before.memberships.values)
+            if (renews(m)) m.memberId,
+        ];
+        final lapsed = [
+          for (final m in before.memberships.values)
+            if (m.end.isBefore(evening)) m.memberId,
+        ];
+        expect(lapsed, isNotEmpty);
+        await reopen(before, evening.add(const Duration(days: 150)), (
+          c,
+          _,
+        ) async {
+          final g = c.read(gymProvider);
+          for (final id in going) {
+            expect(g.membershipState(id).canEnter, isTrue, reason: id);
+          }
+          for (final id in lapsed) {
+            expect(g.memberships[id]!.end, before.memberships[id]!.end);
+          }
+          for (final m in g.months.reversed.take(3)) {
+            expect(m.revenue[PayKind.membership], greaterThan(0));
+          }
+        });
+      }),
+    );
+
+    test(
+      'gives what the plan promises, and says so',
+      () => club(null, (c, _) async {
+        final before = c.read(gymProvider);
+        final m = before.memberships[Persona.member]!;
+        final plan = before.planById(m.planId)!;
+        await reopen(before, m.end.add(const Duration(days: 3)), (c, _) async {
+          final g = c.read(gymProvider);
+          final next = g.memberships[Persona.member]!;
+          expect(dayOf(next.end), dayOf(addMonths(m.end, plan.months)));
+          expect(next.guestPassesLeft, m.guestPassesLeft + plan.guestPasses);
+          expect(
+            g.profileOf(Persona.member).ptCredits,
+            before.profileOf(Persona.member).ptCredits + plan.ptSessions,
+          );
+          expect(g.paymentsOf(Persona.member).first.at, m.end);
+          final notice = g.noticesFor(Persona.member).first;
+          expect(notice.title, 'Your plan is renewed');
+          expect(notice.body, contains(Fmt.money(plan.price)));
+        });
+      }),
+    );
+
+    test(
+      'waits until a pause is over',
+      () => club(Persona.member, (c, store) async {
+        final end = c.read(gymProvider).memberships[Persona.member]!.end;
+        final paid = c.read(gymProvider).paymentsOf(Persona.member).length;
+        late GymState paused;
+        await withClock(
+          Clock.fixed(end.subtract(const Duration(days: 3))),
+          () async {
+            store.pausePlan(10);
+            paused = c.read(gymProvider);
+          },
+        );
+        await reopen(paused, end.add(const Duration(hours: 8)), (c, _) async {
+          final g = c.read(gymProvider);
+          expect(g.membershipState(Persona.member), MembershipState.frozen);
+          expect(g.paymentsOf(Persona.member), hasLength(paid));
+          await withClock(
+            Clock.fixed(end.add(const Duration(days: 8))),
+            () async {
+              c.read(gymProvider.notifier).catchUp();
+              final m = c.read(gymProvider).memberships[Persona.member]!;
+              expect(dayOf(m.end), DateTime(end.year, end.month, end.day + 10));
+            },
+          );
+        });
+      }),
+    );
+
+    test(
+      'an open bill keeps its price',
+      () => club(Persona.owner, (c, store) async {
+        final bill = c
+            .read(gymProvider)
+            .invoices
+            .firstWhere((i) => i.isOpen && i.reason.contains('renewal'));
+        final plan = c.read(gymProvider).planOf(bill.memberId)!;
+        store
+          ..savePlan(plan.copyWith(price: bill.amount + 500))
+          ..payInvoice(bill.id, PayMethod.cash);
+        final g = c.read(gymProvider);
+        expect(g.payments.first.amount, bill.amount);
+        expect(g.openInvoices(bill.memberId), isEmpty);
+        expect(g.membershipState(bill.memberId).canEnter, isTrue);
+      }),
+    );
+  });
+
+  group('the live club', () {
+    testWidgets('answers, also after the app was left', (tester) async {
+      await club(Persona.member, (c, store) async {
+        final live = c.read(liveClubProvider);
+        Message last() => c.read(gymProvider).messages.last;
+        store.sendMessage(Persona.trainer, 'hi');
+        await tester.pump(const Duration(milliseconds: 1200));
+        expect(c.read(typingProvider), {Persona.trainer});
+        live.pause();
+        expect(c.read(typingProvider), isEmpty);
+        await tester.pump(const Duration(seconds: 5));
+        expect(last().from, Persona.member);
+        live.resume();
+        await tester.pump(const Duration(milliseconds: 1200));
+        await tester.pump(const Duration(seconds: 4));
+        expect(last().from, Persona.trainer);
+        expect(c.read(typingProvider), isEmpty);
+        live.pause();
+      });
+    });
+
+    testWidgets('never speaks for the demo member', (tester) async {
+      await club(Persona.trainer, (c, store) async {
+        final live = c.read(liveClubProvider);
+        store.sendMessage(Persona.member, 'hi');
+        await tester.pump(const Duration(milliseconds: 1200));
+        await tester.pump(const Duration(seconds: 4));
+        expect(c.read(gymProvider).messages.last.from, Persona.trainer);
+        live.pause();
+      });
     });
   });
 

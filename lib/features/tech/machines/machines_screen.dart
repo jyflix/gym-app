@@ -68,6 +68,8 @@ class _MachinesScreenState extends ConsumerState<MachinesScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // The days to the next service count down overnight.
+    ref.watch(gymProvider.select((_) => dayOf(now())));
     final machines = [...ref.watch(gymProvider.select((g) => g.machines))]
       ..sort((a, b) => a.nextService.compareTo(b.nextService));
     final down = machines.where(_Show.down.has).length;

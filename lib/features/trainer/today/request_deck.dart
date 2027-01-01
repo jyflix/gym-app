@@ -120,11 +120,33 @@ class RequestDeck extends ConsumerWidget {
   }
 }
 
-/// The next card comes forward from behind the one that left.
-class _StepUp extends StatelessWidget {
+/// The next card comes forward from behind the one that left. Its buttons are
+/// where the last ones were, so for a moment it takes no answer: a second tap
+/// was meant for the card before.
+class _StepUp extends StatefulWidget {
   const _StepUp({super.key, required this.child});
 
   final Widget child;
+
+  @override
+  State<_StepUp> createState() => _StepUpState();
+}
+
+class _StepUpState extends State<_StepUp> {
+  late final Timer _wait;
+  bool _ready = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _wait = Timer(Motion.slow, () => setState(() => _ready = true));
+  }
+
+  @override
+  void dispose() {
+    _wait.cancel();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => SpringBuilder(
@@ -138,7 +160,7 @@ class _StepUp extends StatelessWidget {
         ..scaleByDouble(.93 + .07 * v, .93 + .07 * v, 1, 1),
       child: Opacity(opacity: (v * 2).clamp(0, 1), child: child),
     ),
-    child: child,
+    child: IgnorePointer(ignoring: !_ready, child: widget.child),
   );
 }
 

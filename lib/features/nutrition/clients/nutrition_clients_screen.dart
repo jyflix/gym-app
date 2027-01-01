@@ -35,9 +35,11 @@ class _NutritionClientsScreenState
 
   Future<void> _add(Person me) async {
     final gym = ref.read(gymProvider);
+    // Someone who left or has another job now looks after nobody.
+    final team = {for (final p in gym.withRole(Role.nutritionist)) p.id};
     final free = [
       for (final p in gym.members)
-        if (gym.profileOf(p.id).nutritionistId == null) p,
+        if (!team.contains(gym.profileOf(p.id).nutritionistId)) p,
     ]..sort((a, b) => a.name.compareTo(b.name));
     final who = await pickPerson(
       context,

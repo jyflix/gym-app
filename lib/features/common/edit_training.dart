@@ -81,12 +81,17 @@ class EditTraining extends ConsumerWidget {
   final TrainingDraft value;
   final ValueChanged<TrainingDraft> onChanged;
 
-  /// Who plans around these answers: "Meera and Ananya".
+  /// Who plans around these answers: "Meera and Ananya". Not someone who left
+  /// or does another job now.
   static String _readers(GymState g, String id) {
     final p = g.profileOf(id);
     return [
-      for (final coach in [p.trainerId, p.nutritionistId])
-        if (g.personOrNull(coach) case final person?) person.firstName,
+      for (final (role, id) in [
+        (Role.trainer, p.trainerId),
+        (Role.nutritionist, p.nutritionistId),
+      ])
+        for (final coach in g.withRole(role))
+          if (coach.id == id) coach.firstName,
     ].join(' and ');
   }
 

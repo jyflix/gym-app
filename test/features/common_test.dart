@@ -811,6 +811,38 @@ void main() {
       );
     });
 
+    testWidgets('a coach without clients reads about the team', (tester) async {
+      await onStage(
+        tester,
+        const InboxScreen(),
+        as: Persona.owner,
+        at: showTime.copyWith(hour: 3),
+        body: (stage, app) async {
+          stage.store.set(stage.gym.copyWith(visits: const []));
+          final fresh = stage.store.hire(
+            name: 'Noor Ali',
+            role: Role.trainer,
+            work: const StaffProfile(id: '', title: 'Coach'),
+          );
+          final session = stage.container.read(sessionProvider.notifier)
+            ..enter(fresh.id);
+          await tester.pumpWidget(app);
+          await pass(tester, 1600);
+          expect(
+            find.text('Nobody from the team is in right now.'),
+            findsOneWidget,
+          );
+
+          session.enter(Persona.trainer);
+          await pass(tester);
+          expect(
+            find.text('None of your clients is in right now.'),
+            findsOneWidget,
+          );
+        },
+      );
+    });
+
     testWidgets('tap someone who stands on the floor', (tester) async {
       await open(
         tester,

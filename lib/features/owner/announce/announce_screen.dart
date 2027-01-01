@@ -39,6 +39,7 @@ class _AnnounceScreenState extends ConsumerState<AnnounceScreen> {
   );
 
   Future<bool> _send(List<Role> to, int people) async {
+    final pinned = _pinned && to.contains(Role.member);
     if (_sending) return false;
     final title = _title.text;
     final body = _body.text;
@@ -46,7 +47,7 @@ class _AnnounceScreenState extends ConsumerState<AnnounceScreen> {
       context,
       () => ref
           .read(gymProvider.notifier)
-          .announce(title: title, body: body, audience: to, pinned: _pinned),
+          .announce(title: title, body: body, audience: to, pinned: pinned),
     );
     if (!sent) return false;
     setState(() => _sending = true);
@@ -86,6 +87,8 @@ class _AnnounceScreenState extends ConsumerState<AnnounceScreen> {
       for (final r in reach.keys)
         if (_to.contains(r)) r,
     ];
+    // Only members have news to stay on top of.
+    final news = to.contains(Role.member);
     final people = to.fold(0, (sum, r) => sum + (reach[r] ?? 0));
     final all = to.length == reach.length;
     return KScreen(
@@ -102,7 +105,7 @@ class _AnnounceScreenState extends ConsumerState<AnnounceScreen> {
                 key: _stage,
                 title: _title.text,
                 body: _body.text,
-                pinned: _pinned,
+                pinned: _pinned && news,
                 roles: [...reach.keys],
                 chosen: {...to},
                 onTap: _toggle,
@@ -149,21 +152,29 @@ class _AnnounceScreenState extends ConsumerState<AnnounceScreen> {
               enabled: !_sending,
               capitalization: TextCapitalization.sentences,
             ),
-            const V(Gap.lg),
-            KGroup(
-              children: [
-                SettingRow(
-                  title: 'Keep it on top',
-                  subtitle: 'Stays first in their news until you remove it.',
-                  control: KSwitch(
-                    value: _pinned,
-                    label: 'Keep it on top',
-                    onChanged: _sending
-                        ? null
-                        : (v) => setState(() => _pinned = v),
-                  ),
-                ),
-              ],
+            SmoothSize(
+              duration: Motion.base,
+              alignment: Alignment.topCenter,
+              child: !news
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: Gap.lg),
+                      child: KGroup(
+                        children: [
+                          SettingRow(
+                            title: 'Keep it on top',
+                            subtitle: 'Stays first in the members\' news until you remove it.',
+                            control: KSwitch(
+                              value: _pinned,
+                              label: 'Keep it on top',
+                              onChanged: _sending
+                                  ? null
+                                  : (v) => setState(() => _pinned = v),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
             ),
           ],
         ),

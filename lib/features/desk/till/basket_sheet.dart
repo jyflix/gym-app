@@ -5,6 +5,7 @@ import '../../../core/core.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../data/data.dart';
 import '../../shared/person_picker.dart';
+import '../member/plan_words.dart';
 import 'basket.dart';
 import 'product_art.dart';
 
@@ -52,6 +53,7 @@ class _LinesState extends ConsumerState<_Lines> {
 
   Future<void> _pickBuyer() async {
     final gym = ref.read(gymProvider);
+    final contacts = ref.read(canProvider(Permission.viewContacts));
     final inside = {for (final v in gym.inside) v.personId: v.inAt};
     final people = gym.members
       ..sort((a, b) {
@@ -65,7 +67,8 @@ class _LinesState extends ConsumerState<_Lines> {
       people: people,
       note: (p) => switch (inside[p.id]) {
         final at? => 'Inside since ${Fmt.time(at)}',
-        null => p.phone,
+        null when contacts => p.phone,
+        null => planWords(gym, p).text,
       },
     );
     if (who != null && mounted) _basket.buyer = who.id;

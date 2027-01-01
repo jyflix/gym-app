@@ -39,6 +39,7 @@ enum Ruling {
   // Everything below keeps the gate shut.
   inside('Already in'),
   paused('Paused'),
+  peak('Peak hours'),
   ended('Plan ended'),
   noPlan('No plan'),
   notYet('Not yet'),
@@ -66,6 +67,7 @@ enum Fix {
   pickPlan('Pick a plan', 'Pick a plan'),
   signUp('Sign them up', 'Sign them up'),
   letIn('Check in for a first visit', 'Let them in'),
+  letInAnyway('Check in anyway', 'Let them in anyway'),
   switchOn('Switch the account on', 'Switch on and let in');
 
   const Fix(this.label, this.atTheGate);
@@ -78,7 +80,7 @@ enum Fix {
 
   /// What the signed-in role must be allowed to do for it.
   Permission get permission => switch (this) {
-    checkOut || letIn => Permission.checkIn,
+    checkOut || letIn || letInAnyway => Permission.checkIn,
     resume || switchOn || signUp => Permission.editMembers,
     renew || payBill || pickPlan => Permission.takePayments,
   };
@@ -107,6 +109,7 @@ class const Verdict(
       : switch (ruling) {
           Ruling.inside ||
           Ruling.paused ||
+          Ruling.peak ||
           Ruling.notYet ||
           Ruling.worksHere ||
           Ruling.oldCode => Tone.warn,
@@ -185,6 +188,14 @@ Verdict _judgeMember(GymState gym, Person who, DateTime at) {
   final m = gym.memberships[who.id];
   final bills = gym.openInvoices(who.id);
   switch (m?.stateAt(at)) {
+    case MembershipState.active || MembershipState.endingSoon
+        when !gym.planCovers(who.id, at, early: gateEarly):
+      return Verdict(
+        Ruling.peak,
+        person: who,
+        reason: 'The Off-peak plan is for weekdays from 10 am to 4 pm.',
+        fix: Fix.letInAnyway,
+      );
     case MembershipState.active || MembershipState.endingSoon:
       return Verdict(Ruling.welcome, person: who, bill: bills.firstOrNull);
     case MembershipState.frozen:

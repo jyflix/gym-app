@@ -323,44 +323,69 @@ class _Verdict extends StatelessWidget {
   final WorkoutLog workout;
   final WorkoutLog? before;
 
+  static int _count(WorkoutLog w, {required bool timed}) => w.sets
+      .where((s) => exerciseById(s.exerciseId).timed == timed)
+      .fold(0, (n, s) => n + s.reps);
+
+  /// Kilos first. Without weights it is the reps that count, then the time.
+  String _compared(WorkoutLog past) {
+    final day = whole(Fmt.date(past.start));
+    int more(num Function(WorkoutLog w) of) => (of(workout) - of(past)).round();
+    for (final (n, words) in [
+      (more((w) => w.volume), (int n) => '${Fmt.number(n)} kg'),
+      (more((w) => _count(w, timed: false)), (int n) => Fmt.count(n, 'rep')),
+      (
+        more((w) => _count(w, timed: true)),
+        (int n) =>
+            n < 60 ? Fmt.count(n, 'second') : Fmt.minutes((n / 60).round()),
+      ),
+    ]) {
+      if (n == 0) continue;
+      return '${words(n.abs())} ${n > 0 ? 'more' : 'less'} than the time '
+          'before, on $day.';
+    }
+    return 'Exactly as much as on $day.';
+  }
+
   @override
   Widget build(BuildContext context) {
     final k = context.k;
     final past = before;
-    final more = past == null ? 0 : (workout.volume - past.volume).round();
+    // Nobody has to say how it felt.
+    final felt = workout.feel.clamp(0, 5);
     return KCard(
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            switch (workout.feel) {
-              <= 1 => Ph.smileyXEyesFill,
-              2 => Ph.smileyNervousFill,
-              3 => Ph.smileyMehFill,
-              4 => Ph.smileyFill,
-              _ => Ph.smileyWinkFill,
-            },
-            size: 40,
-            color: k.accentInk,
-          ),
-          const H(14),
+          if (felt > 0) ...[
+            Icon(
+              switch (felt) {
+                1 => Ph.smileyXEyesFill,
+                2 => Ph.smileyNervousFill,
+                3 => Ph.smileyMehFill,
+                4 => Ph.smileyFill,
+                _ => Ph.smileyWinkFill,
+              },
+              size: 40,
+              color: k.accentInk,
+            ),
+            const H(14),
+          ],
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  'Felt ${feelWord(workout.feel)}',
-                  style: KType.heading.tint(k.ink),
-                ),
-                const V(3),
+                if (felt > 0) ...[
+                  Text(
+                    'Felt ${feelWord(felt)}',
+                    style: KType.heading.tint(k.ink),
+                  ),
+                  const V(3),
+                ],
                 Text(
                   past == null
                       ? 'The first time you did this one.'
-                      : more == 0
-                      ? 'Exactly as much as on ${whole(Fmt.date(past.start))}.'
-                      : '${Fmt.number(more.abs())} kg '
-                            '${more > 0 ? 'more' : 'less'} than the time '
-                            'before, on ${whole(Fmt.date(past.start))}.',
+                      : _compared(past),
                   style: KType.body.tint(k.muted),
                 ),
                 if (workout.note.isNotEmpty) ...[
@@ -407,10 +432,17 @@ class _ExerciseRow extends StatelessWidget {
     if (before.isNotEmpty) {
       final a = _top(before);
       final b = _top(sets);
-      by = b.kg != a.kg ? b.kg - a.kg : b.reps - a.reps;
+      final max = maxDecides(a, b);
+      by = max
+          ? b.oneRepMax - a.oneRepMax
+          : b.kg != a.kg
+          ? b.kg - a.kg
+          : b.reps - a.reps;
       final sign = by > 0 ? '+' : '−';
       change = by == 0
           ? 'Same as before'
+          : max
+          ? '$sign${Fmt.kg(by.abs())} max'
           : b.kg != a.kg
           ? '$sign${Fmt.kg(by.abs())}'
           : exercise.timed

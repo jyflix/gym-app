@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/actions.dart';
+import '../../app/new_day.dart';
 import '../../core/charts/charts.dart';
 import '../../core/core.dart';
 import '../../core/figure/body_map.dart';
@@ -16,11 +17,16 @@ import 'play/telling_pose.dart';
 
 /// What my training is like: the programme and how far along it is, which
 /// muscles it reaches, and what was done lately.
-class TrainScreen extends ConsumerWidget {
+class TrainScreen extends ConsumerStatefulWidget {
   const TrainScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<TrainScreen> createState() => _TrainScreenState();
+}
+
+class _TrainScreenState extends ConsumerState<TrainScreen> with NewDay {
+  @override
+  Widget build(BuildContext context) {
     final me = ref.watch(sessionProvider.select((s) => s.personId)) ?? '';
     final next = ref.watch(gymProvider.select((g) => g.nextWorkout(me)));
     final over = ref.watch(gymProvider.select((g) => _isOver(g, me)));
@@ -29,7 +35,7 @@ class TrainScreen extends ConsumerWidget {
       subtitle: next == null
           ? 'No programme yet.'
           : over
-          ? 'All ${next.program.weeks} weeks done. What a run.'
+          ? '${next.program.weeks == 1 ? 'The week is' : 'All ${next.program.weeks} weeks'} done. What a run.'
           : 'Week ${next.week} of ${next.program.weeks}',
       leading: const MeButton(),
       actions: [bell(context, ref)],
@@ -141,7 +147,14 @@ class _Programme extends ConsumerWidget {
                 const V(Gap.sm),
                 FloorButton(
                   'Go round again',
-                  onTap: () => context.push('/member/play'),
+                  onTap: () {
+                    // The weeks count from the start again.
+                    final again = attempt(
+                      context,
+                      ref.read(gymProvider.notifier).restartProgram,
+                    );
+                    if (again) context.push('/member/play');
+                  },
                 ),
               ] else
                 KButton(

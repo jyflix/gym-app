@@ -44,6 +44,16 @@ jobs:
           flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
       - run: flutter pub get
+      # One key for every run, so a new APK installs over the last one. Without
+      # the secret each run makes its own key.
+      - name: Restore the demo signing key
+        env:
+          DEBUG_KEYSTORE: ${{ secrets.DEBUG_KEYSTORE }}
+        run: |
+          if [ -n "$DEBUG_KEYSTORE" ]; then
+            mkdir -p ~/.android
+            echo "$DEBUG_KEYSTORE" | base64 --decode > ~/.android/debug.keystore
+          fi
       - run: flutter build apk --release
       # Download it from the run's summary page and install it on a phone.
       - uses: actions/upload-artifact@v4

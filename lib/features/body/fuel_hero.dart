@@ -228,17 +228,22 @@ class _DayPlateState extends ConsumerState<_DayPlate> {
         : left.kcal >= 0
         ? 'kcal left'
         : 'kcal over';
+    final parts = [
+      (left.protein, 'protein'),
+      (left.carbs, 'carbs'),
+      (left.fat, 'fat'),
+    ];
     final words = today
-        ? [
-            _amount(left.protein, 'protein'),
-            _amount(left.carbs, 'carbs'),
-            _amount(left.fat, 'fat'),
-          ]
+        ? [for (final (n, name) in parts) _amount(n, name)]
         : [
             '${eaten.protein.round()} g protein',
             '${eaten.carbs.round()} g carbs',
             '${eaten.fat.round()} g fat',
           ];
+    final spoken = [
+      for (final (i, word) in words.indexed)
+        today && parts[i].$1 >= .5 ? '$word to go' : word,
+    ];
     final middle = ExcludeSemantics(
       child: SizedBox(
         width: size * .58,
@@ -277,9 +282,7 @@ class _DayPlateState extends ConsumerState<_DayPlate> {
             onTap: () => showTargets(context, memberId: memberId, day: day),
             scale: .97,
             radius: size / 2,
-            label:
-                '$shown $unit. ${words.join(', ')}'
-                '${today ? ' to go' : ''}.',
+            label: '$shown $unit. ${spoken.join(', ')}.',
             hint: 'Shows the targets',
             child: DinnerPlate(
               shares: rimShares(eaten, target),

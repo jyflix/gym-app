@@ -76,6 +76,35 @@ void main() {
     expect(born, hasLength(1));
   });
 
+  testWidgets('a scene turns around without a jump', (tester) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const SizedBox()),
+        GoRoute(
+          path: '/scene',
+          pageBuilder: (_, state) => scene(state, const Text('Pass')),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      MaterialApp.router(
+        theme: buildKTheme(Plate.green, Brightness.light),
+        routerConfig: router,
+      ),
+    );
+    router.push('/scene');
+    await tester.beat(360);
+    double top() => tester.getTopLeft(find.text('Pass')).dy;
+    final before = top();
+    router.pop();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(top(), moreOrLessEquals(before, epsilon: 60));
+    await tester.beat(900);
+    expect(find.text('Pass'), findsNothing);
+  });
+
   testWidgets('springs land exactly on their target', (tester) async {
     var value = 0.0;
     Widget spring(double to) => _app(

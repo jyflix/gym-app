@@ -34,7 +34,11 @@ enum RosterPhase {
 /// the app is open. Without an entry a class started when it was planned.
 class ClassClocks extends Notifier<Map<String, DateTime>> {
   @override
-  Map<String, DateTime> build() => const {};
+  Map<String, DateTime> build() {
+    // A fresh club has the same classes again, and none of them has started.
+    ref.watch(demoRoundProvider);
+    return const {};
+  }
 
   void start(String id) => state = {...state, id: now()};
 }

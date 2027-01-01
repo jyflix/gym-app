@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -186,6 +187,15 @@ class _WorkoutTrailerState extends State<WorkoutTrailer>
     if (_many && !Motion.reduced(context) && !_clock.isAnimating) {
       _clock.forward();
     }
+  }
+
+  @override
+  void didUpdateWidget(WorkoutTrailer old) {
+    super.didUpdateWidget(old);
+    if (listEquals(old.motions, widget.motions)) return;
+    _at = 0;
+    _clock.reset();
+    if (_many && !Motion.reduced(context)) _clock.forward();
   }
 
   void _next() {

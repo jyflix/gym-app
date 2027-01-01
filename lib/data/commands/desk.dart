@@ -81,6 +81,7 @@ mixin DeskCommands on GymCommands, ScheduleCommands {
     if (lead == null) {
       throw const GymRule('You are already a member. Just come in!');
     }
+    if (state.hadFreeVisit(who.id)) throw const GymRule(hadVisitRule);
     _dropVisit(lead);
     _putLead(lead.withoutVisit().copyWith(stage: LeadStage.trial, trialAt: at));
     tellRole(
@@ -97,6 +98,7 @@ mixin DeskCommands on GymCommands, ScheduleCommands {
     final lead = state.leadOf(me.id);
     final at = lead?.trialAt;
     if (lead == null || at == null || !lead.stage.isOpen) return;
+    if (lead.stage == LeadStage.visited) return;
     _dropVisit(lead);
     _putLead(lead.withoutVisit());
     tellRole(

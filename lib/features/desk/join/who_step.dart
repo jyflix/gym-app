@@ -16,6 +16,7 @@ class WhoStep extends StatelessWidget {
     required this.phone,
     required this.goal,
     required this.lead,
+    required this.hidden,
     required this.onGoal,
     required this.onLead,
     required this.onDone,
@@ -28,6 +29,9 @@ class WhoStep extends StatelessWidget {
 
   /// The contact this sign-up continues from.
   final Lead? lead;
+
+  /// We have their number, but this role may not see it.
+  final bool hidden;
   final ValueChanged<Goal> onGoal;
   final ValueChanged<Lead> onLead;
   final VoidCallback onDone;
@@ -56,8 +60,10 @@ class WhoStep extends StatelessWidget {
             keyboardType: TextInputType.phone,
             textInputAction: TextInputAction.done,
             inputFormatters: phoneInput,
+            hint: hidden ? 'We have it. Fill in to change it' : null,
             onSubmitted: (_) => onDone(),
-            validator: phoneError,
+            validator: (v) =>
+                hidden && (v ?? '').trim().isEmpty ? null : phoneError(v),
           ),
           ListenableBuilder(
             listenable: phone,

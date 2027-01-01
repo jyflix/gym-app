@@ -64,8 +64,19 @@ extension PeopleQueries on GymState {
         p,
   ]..sort((a, b) => a.name.compareTo(b.name));
 
+  /// Who to ask about food: the member's own nutritionist, or else whoever works
+  /// as one.
+  Person? nutritionistOf(String memberId) {
+    final team = withRole(Role.nutritionist);
+    final id = profileOf(memberId).nutritionistId;
+    return _find(team, (p) => p.id == id) ?? team.firstOrNull;
+  }
+
   bool can(Role role, Permission p) => access[role]?.contains(p) ?? false;
 }
+
+/// What the bill for [a] says.
+String billText(Appointment a) => '${a.kind.label}, ${Fmt.date(a.start)}';
 
 /// Questions about plans and money.
 extension MoneyQueries on GymState {
@@ -75,6 +86,19 @@ extension MoneyQueries on GymState {
   MembershipState membershipState(String memberId) =>
       memberships[memberId]?.stateAt(now()) ?? MembershipState.none;
 
+  /// Whether the plan is good for this time of day. Off-peak is for weekdays from
+  /// 10 am to 4 pm, every other plan is good around the clock. At the gate people
+  /// may be a little [early].
+  bool planCovers(
+    String memberId,
+    DateTime at, {
+    Duration early = Duration.zero,
+  }) {
+    if (memberships[memberId]?.planId != 'offpeak') return true;
+    bool offPeak(DateTime t) => t.weekday <= 5 && t.hour >= 10 && t.hour < 16;
+    return offPeak(at) || offPeak(at.add(early));
+  }
+
   List<Invoice> openInvoices([String? memberId]) => [
     for (final i in invoices)
       if (i.isOpen && (memberId == null || i.memberId == memberId)) i,
@@ -82,6 +106,16 @@ extension MoneyQueries on GymState {
 
   int owedBy(String memberId) =>
       openInvoices(memberId).fold(0, (s, i) => s + i.amount);
+
+  /// The bill for a session without a prepaid one, paid or not. Null when there
+  /// was none.
+  Invoice? billFor(Appointment a) => _find(
+    invoices,
+    (i) =>
+        i.memberId == a.memberId &&
+        i.reason == billText(a) &&
+        i.due.isAtSameMomentAs(a.start),
+  );
 
   List<Payment> paymentsOf(String personId) => [
     for (final p in payments)
@@ -566,22 +600,6 @@ extension FoodQueries on GymState {
     for (final n in dietNotes)
       if (n.memberId == memberId) n,
   ];
-
-  /// How close the last [days] finished days came to the energy target, 0 to 1,
-  /// oldest first. Null for days without entries.
-  List<double?> dietAdherence(String memberId, {int days = 7}) {
-    final target = dietOf(memberId).target.kcal;
-    final today = dayOf(now());
-    return [
-      for (var i = days; i >= 1; i--)
-        () {
-          final day = DateTime(today.year, today.month, today.day - i);
-          final kcal = eatenOn(memberId, day).kcal;
-          if (kcal == 0) return null;
-          return (1 - (kcal - target).abs() / target).clamp(0.0, 1.0);
-        }(),
-    ];
-  }
 }
 
 /// Questions about the building.
@@ -729,6 +747,14 @@ extension DeskQueries on GymState {
 
   Lead? leadOf(String personId) => _find(leads, (l) => l.personId == personId);
 
+  /// Whether a new user has used the free first visit: they came through the
+  /// gate, or a coach saw them in their class.
+  bool hadFreeVisit(String personId) {
+    final lead = leadOf(personId);
+    return lead?.stage == LeadStage.visited ||
+        (session(lead?.sessionId)?.attended.contains(personId) ?? false);
+  }
+
   /// Friends [memberId] brings along on a guest pass, soonest first. Yesterday's
   /// are left out.
   List<Lead> guestsOf(String memberId) {
@@ -747,14 +773,22 @@ extension DeskQueries on GymState {
       if (l.stage == stage) l,
   ];
 
-  /// First visits planned for [day], by time.
+  /// First visits planned for [day], by time. Nobody comes for a class that was
+  /// called off.
   List<Lead> trialsOn(DateTime day) => [
     for (final l in leads)
       if (l.trialAt != null &&
           sameDay(l.trialAt!, day) &&
-          l.stage == LeadStage.trial)
+          l.stage == LeadStage.trial &&
+          !_isOff(l))
         l,
   ]..sort((a, b) => a.trialAt!.compareTo(b.trialAt!));
+
+  /// A tour that was planned later takes the place of the class.
+  bool _isOff(Lead lead) => switch (session(lead.sessionId)) {
+    final s? => s.isCancelled && s.start == lead.trialAt,
+    null => false,
+  };
 
   /// Share of finished leads that joined, 0 to 1.
   double get conversion {

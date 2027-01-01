@@ -197,7 +197,7 @@ class KSegmented<T> extends StatelessWidget {
           color: track,
           borderRadius: BorderRadius.circular(Corner.control),
         ),
-        padding: const EdgeInsets.all(4),
+        padding: const EdgeInsets.symmetric(horizontal: 4),
         child: LayoutBuilder(
           builder: (context, box) {
             final w = box.maxWidth / options.length;
@@ -206,10 +206,15 @@ class KSegmented<T> extends StatelessWidget {
                 _ElasticThumb(
                   index: index,
                   width: w,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: thumb,
-                      borderRadius: BorderRadius.circular(Corner.control - 4),
+                  // Inside the thumb, so the options answer over the full
+                  // height.
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 4),
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        color: thumb,
+                        borderRadius: BorderRadius.circular(Corner.control - 4),
+                      ),
                     ),
                   ),
                 ),

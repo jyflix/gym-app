@@ -65,7 +65,11 @@ class _SpringBuilderState extends State<SpringBuilder>
     _wait?.cancel();
     if (Motion.reduced(context)) {
       _c.value = widget.to;
-      widget.onRest?.call();
+      // Not right now: the tree is being built, and the callback may want to
+      // change it.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) widget.onRest?.call();
+      });
       return;
     }
     if (delay == Duration.zero) {

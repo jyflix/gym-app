@@ -9,6 +9,7 @@ import 'package:knurl/features/trainer/builder/draft.dart';
 import 'package:knurl/features/trainer/builder/exercise_card.dart';
 import 'package:knurl/features/trainer/builder/program_math.dart';
 import 'package:knurl/features/trainer/builder/spring_reorder.dart';
+import 'package:knurl/features/trainer/classes/class_row.dart';
 import 'package:knurl/features/trainer/classes/classes_screen.dart';
 import 'package:knurl/features/trainer/programs/program_menu.dart';
 import 'package:knurl/features/trainer/programs/programs_screen.dart';
@@ -388,6 +389,74 @@ void main() {
       );
     });
 
+    testWidgets('a row can be dragged while another one folds away', (t) async {
+      for (final wait in [60, 200, 350]) {
+        await onStage(
+          t,
+          myProgram,
+          as: meera,
+          size: const Size(390, 1200),
+          body: (stage, app) async {
+            await t.pumpWidget(app);
+            await t.beat(1400);
+            final first = exerciseById(order(t).first).name;
+            await t.tap(find.text(first));
+            await t.beat();
+            final rest = order(t).skip(1).toList();
+            await t.tap(find.bySemanticsLabel('Remove $first'));
+            for (var i = 0; i < wait; i += 10) {
+              await t.pump(const Duration(milliseconds: 10));
+            }
+            // The second of those that stay goes to the end.
+            final g = await t.startGesture(
+              t.getCenter(
+                find.descendant(
+                  of: card(rest[1]),
+                  matching: find.byType(SpringHandle),
+                ),
+              ),
+            );
+            for (var i = 0; i < 40; i++) {
+              await g.moveBy(const Offset(0, 9));
+              await t.pump(const Duration(milliseconds: 16));
+            }
+            await t.beat(600);
+            expect(t.takeException(), isNull, reason: 'after $wait ms');
+            await g.up();
+            await t.beat();
+            expect(t.takeException(), isNull, reason: 'after $wait ms');
+            expect(order(t), [rest[0], ...rest.skip(2), rest[1]]);
+          },
+        );
+      }
+    });
+
+    testWidgets('removing works with less motion', (t) async {
+      await onStage(
+        t,
+        myProgram,
+        as: meera,
+        size: const Size(390, 1200),
+        lessMotion: true,
+        body: (stage, app) async {
+          await t.pumpWidget(app);
+          await t.beat(600);
+          final before = order(t);
+          final first = exerciseById(before.first).name;
+          await t.tap(find.text(first));
+          await t.beat(200);
+          await t.tap(find.bySemanticsLabel('Remove $first'));
+          await t.beat(200);
+          expect(t.takeException(), isNull);
+          expect(order(t), before.skip(1));
+          await t.tap(find.text('Undo'));
+          await t.beat(200);
+          expect(t.takeException(), isNull);
+          expect(order(t), before);
+        },
+      );
+    });
+
     testWidgets('dragging works with less motion', (t) async {
       await onStage(
         t,
@@ -706,6 +775,66 @@ void main() {
           );
           await t.beat();
           expect(others, findsWidgets);
+        },
+      );
+    });
+
+    testWidgets('a class that is over says how it went', (t) async {
+      late ClassSession s;
+      await onStage(
+        t,
+        Consumer(
+          builder: (context, ref, _) => ClassRow(
+            session: ref.watch(gymProvider.select((g) => g.session(s.id)))!,
+            mine: s.trainerId == meera,
+          ),
+        ),
+        as: meera,
+        body: (stage, app) async {
+          s = stage.gym.sessions.firstWhere(
+            (s) =>
+                s.trainerId == meera &&
+                s.status == SessionStatus.done &&
+                s.booked.length > 2,
+          );
+          void put(SessionStatus status, List<String> attended) =>
+              stage.store.set(
+                stage.gym.copyWith(
+                  sessions: [
+                    for (final x in stage.gym.sessions)
+                      x.id == s.id
+                          ? x.copyWith(status: status, attended: attended)
+                          : x,
+                  ],
+                ),
+              );
+          final extra = stage.gym.members
+              .firstWhere((p) => !s.booked.contains(p.id))
+              .id;
+          final n = s.booked.length;
+
+          // One stayed away, and someone else came along.
+          put(SessionStatus.done, [...s.booked.skip(1), extra]);
+          await t.pumpWidget(app);
+          await t.beat(1000);
+          expect(find.text('$n of ${n + 1} came'), findsOneWidget);
+
+          put(SessionStatus.scheduled, const []);
+          await t.beat(400);
+          expect(find.text('Finish it'), findsOneWidget);
+          expect(find.textContaining('came'), findsNothing);
+
+          stage.store.set(
+            stage.gym.copyWith(
+              access: {
+                ...stage.gym.access,
+                Role.trainer: {...?stage.gym.access[Role.trainer]}
+                  ..remove(Permission.takeAttendance),
+              },
+            ),
+          );
+          await t.beat(400);
+          expect(find.text('$n booked'), findsOneWidget);
         },
       );
     });

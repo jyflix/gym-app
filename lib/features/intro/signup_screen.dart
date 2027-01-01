@@ -51,15 +51,22 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
     enterAs(context, ref, person.id);
   }
 
+  /// To the name and number, with everything still filled in.
+  void _back() {
+    KToast.dismiss();
+    setState(() => _step = _Step.name);
+  }
+
   @override
-  Widget build(BuildContext context) {
-    final back = _step == _Step.name
-        ? null
-        : KIconButton(
-            Ph.arrowLeft,
-            label: 'Back',
-            onPressed: () => setState(() => _step = _Step.name),
-          );
+  Widget build(BuildContext context) => PopScope(
+    canPop: _step == _Step.name,
+    onPopInvokedWithResult: (popped, _) {
+      if (!popped) _back();
+    },
+    child: _screen(),
+  );
+
+  Widget _screen() {
     return switch (_step) {
       _Step.name => KScreen(
         key: const ValueKey(_Step.name),
@@ -107,7 +114,7 @@ class _SignupScreenState extends ConsumerState<SignupScreen> {
       _Step.code => KScreen(
         key: const ValueKey(_Step.code),
         title: 'Check your messages',
-        leading: back,
+        leading: KIconButton(Ph.arrowLeft, label: 'Back', onPressed: _back),
         children: [
           CodeEntry(
             sentTo: _phone.text.trim(),

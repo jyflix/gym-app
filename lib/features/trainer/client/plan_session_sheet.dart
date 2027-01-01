@@ -343,11 +343,28 @@ class _PlanButton extends ConsumerWidget {
       final end = time.add(const Duration(minutes: 60));
       final other = gym
           .bookingsOf(member)
-          .where((s) => s.start.isBefore(end) && s.end.isAfter(time))
+          .where(
+            (s) =>
+                s.booked.contains(member) &&
+                s.start.isBefore(end) &&
+                s.end.isAfter(time),
+          )
           .firstOrNull;
       if (other != null) {
         return (
           '$name is booked into ${gym.classType(other.typeId).name} at ${Fmt.time(other.start)}.',
+          Tone.warn,
+        );
+      }
+      final meeting = gym
+          .appointmentsFor(member)
+          .where(
+            (a) => a.isOpen && a.start.isBefore(end) && a.end.isAfter(time),
+          )
+          .firstOrNull;
+      if (meeting != null) {
+        return (
+          '$name has a session with ${gym.person(meeting.staffId).firstName} at ${Fmt.time(meeting.start)}.',
           Tone.warn,
         );
       }

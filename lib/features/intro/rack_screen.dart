@@ -14,7 +14,11 @@ import '../../data/data.dart';
 /// Pick a role by rolling its plate in front of you, then step through the hole
 /// in the middle.
 class RackScreen extends ConsumerStatefulWidget {
-  const RackScreen({super.key});
+  const RackScreen({super.key, this.role});
+
+  /// The plate to start with. Without one it is the plate of whoever is signed
+  /// in.
+  final Role? role;
 
   @override
   ConsumerState<RackScreen> createState() => _RackScreenState();
@@ -31,9 +35,19 @@ class _RackScreenState extends ConsumerState<RackScreen> {
   @override
   void initState() {
     super.initState();
-    final role = ref.read(meProvider)?.role;
-    _at = role == null ? 1 : _roles.indexOf(role);
+    final role = widget.role ?? ref.read(meProvider)?.role ?? Role.member;
+    _at = _roles.indexOf(role);
     _pages = PageController(viewportFraction: .68, initialPage: _at);
+  }
+
+  @override
+  void didUpdateWidget(RackScreen old) {
+    super.didUpdateWidget(old);
+    final role = widget.role;
+    if (role == null || role == old.role) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _roll(_roles.indexOf(role));
+    });
   }
 
   @override
@@ -41,6 +55,12 @@ class _RackScreenState extends ConsumerState<RackScreen> {
     _pages.dispose();
     super.dispose();
   }
+
+  Future<void> _roll(int i) => _pages.animateToPage(
+    i,
+    duration: const Duration(milliseconds: 620),
+    curve: const Cubic(.3, 1, .4, 1),
+  );
 
   Future<void> _enter(String personId) async {
     if (_leaving) return;
@@ -126,13 +146,7 @@ class _RackScreenState extends ConsumerState<RackScreen> {
                       Haptics.fire(Haptic.medium);
                       setState(() => _at = i);
                     },
-                    onTap: (i) => i == _at
-                        ? _enter(who.id)
-                        : _pages.animateToPage(
-                            i,
-                            duration: const Duration(milliseconds: 620),
-                            curve: const Cubic(.3, 1, .4, 1),
-                          ),
+                    onTap: (i) => i == _at ? _enter(who.id) : _roll(i),
                   ),
                 ),
                 Padding(

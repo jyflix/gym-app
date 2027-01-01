@@ -71,12 +71,13 @@ class _Lockers extends ConsumerWidget {
           ),
           const V(Gap.xl),
         ],
-        Text(
-          free.isEmpty
-              ? 'Every locker is taken right now.'
-              : '${free.length} are free. ${mine == null ? 'Tap one to hand it over.' : 'Tap another one to swap.'}',
-          style: KType.body.tint(k.muted),
-        ),
+        Text(switch ((free.length, mine == null)) {
+          (0, _) => 'Every locker is taken right now.',
+          (1, true) => 'One is free. Tap it to hand it over.',
+          (1, false) => 'One is free. Tap it to swap.',
+          (final n, true) => '$n are free. Tap one to hand it over.',
+          (final n, false) => '$n are free. Tap another one to swap.',
+        }, style: KType.body.tint(k.muted)),
         const V(Gap.md),
         LayoutBuilder(
           builder: (context, box) {

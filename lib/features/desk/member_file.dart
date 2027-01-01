@@ -5,9 +5,9 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/actions.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
+import '../shared/call.dart';
 import 'member/about_card.dart';
 import 'member/bills.dart';
-import 'member/call.dart';
 import 'member/member_hero.dart';
 import 'member/payments_card.dart';
 import 'member/plan_rows.dart';
@@ -53,7 +53,11 @@ class MemberFile extends ConsumerWidget {
           BarAction(
             Ph.phone,
             'Call ${who.firstName}',
-            () => callPerson(context, who),
+            () => callNumber(
+              context,
+              name: who.firstName,
+              phone: who.phone,
+            ),
           ),
         BarAction(
           Ph.chatCircle,
@@ -86,12 +90,16 @@ class _SwitchOff extends ConsumerWidget {
   final Person who;
 
   Future<void> _ask(BuildContext context, WidgetRef ref) async {
-    final inside = ref.read(gymProvider).isInside(who.id);
+    final gym = ref.read(gymProvider);
+    final inside = gym.isInside(who.id);
+    final booked = gym.bookingsOf(who.id).any((s) => s.isOpenAt(now()));
     final sure = await confirmSheet(
       context,
       title: 'Switch off this account?',
       body:
-          '${who.firstName} can\'t log in or come in any more${inside ? ', and is checked out now' : ''}. Nothing is deleted, and you can switch it on again.',
+          '${who.firstName} can\'t log in or come in any more${inside ? ', and is checked out now' : ''}. '
+          '${booked ? 'Their places in classes go to others. ' : ''}'
+          'Nothing is deleted, and you can switch it on again.',
       confirm: 'Switch it off',
     );
     if (!sure || !context.mounted) return;

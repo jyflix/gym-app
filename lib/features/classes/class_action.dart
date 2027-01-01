@@ -9,6 +9,7 @@ import '../../data/data.dart';
 import 'booking.dart';
 import 'class_kind.dart';
 import 'class_words.dart';
+import 'free_class.dart';
 import 'stamped_ticket.dart';
 
 /// The one thing to do with a class right now: get a spot, give it back, or
@@ -89,7 +90,7 @@ class ClassAction extends ConsumerWidget {
   }
 
   String? _freeNote(WidgetRef ref) =>
-      ref.watch(gymProvider.select((g) => g.leadOf(me.id)?.sessionId)) == null
+      ref.watch(gymProvider.select((g) => freeClassLeft(g, me.id)))
       ? 'Free for you. No plan, no payment.'
       : null;
 }

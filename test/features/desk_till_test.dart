@@ -1,8 +1,12 @@
+import 'dart:async';
+
+import 'package:clock/clock.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:knurl/app/router.dart';
 import 'package:knurl/core/core.dart';
 import 'package:knurl/data/data.dart';
 import 'package:knurl/features/desk/lead/lead_screen.dart';
@@ -11,10 +15,12 @@ import 'package:knurl/features/desk/lockers/locker_door.dart';
 import 'package:knurl/features/desk/lockers/locker_kind.dart';
 import 'package:knurl/features/desk/lockers/locker_wall.dart';
 import 'package:knurl/features/desk/lockers/lockers_screen.dart';
+import 'package:knurl/features/desk/member/plan_words.dart';
 import 'package:knurl/features/desk/receipt/receipt_screen.dart';
 import 'package:knurl/features/desk/till/till_screen.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
+import '../support/app.dart';
 import '../support/stage.dart';
 
 const desk = Persona.reception;
@@ -257,6 +263,33 @@ void main() {
     });
   });
 
+  group('sign-ups in the app', () {
+    testWidgets('a card that changes column flies home once', (t) async {
+      await onApp(
+        t,
+        as: desk,
+        route: '/desk/leads',
+        body: (c, app) async {
+          await t.pumpWidget(app);
+          await t.beat();
+          final lead = c
+              .read(gymProvider)
+              .leads
+              .firstWhere((l) => l.stage == LeadStage.fresh);
+          unawaited(c.read(routerProvider).push('/desk/lead/${lead.id}'));
+          await t.beat();
+          c.read(gymProvider.notifier).moveLead(lead.id, LeadStage.contacted);
+          await t.beat();
+          c.read(routerProvider).pop();
+          for (var i = 0; i < 40; i++) {
+            await t.pump(const Duration(milliseconds: 16));
+            expect(t.takeException(), isNull);
+          }
+        },
+      );
+    });
+  });
+
   group('till', () {
     testWidgets('a sale takes stock and makes a receipt', (t) async {
       await onStage(
@@ -310,6 +343,58 @@ void main() {
             s.gym.leads.firstWhere((l) => l.name == 'Omar Field').stage,
             LeadStage.visited,
           );
+        },
+      );
+    });
+
+    testWidgets('a new day starts at nothing', (t) async {
+      await onStage(
+        t,
+        const TillScreen(),
+        as: desk,
+        body: (s, app) async {
+          await t.pumpWidget(app);
+          await t.beat(1600);
+          expect(find.text('${Fmt.money(0)} taken today'), findsNothing);
+          final morning = showTime.add(const Duration(hours: 15));
+          await withClock(Clock.fixed(morning), () async {
+            s.store.catchUp();
+            await t.beat(600);
+            expect(find.text('${Fmt.money(0)} taken today'), findsOneWidget);
+          });
+        },
+      );
+    });
+
+    testWidgets('picks a buyer without showing numbers it must not', (t) async {
+      await onStage(
+        t,
+        const TillScreen(),
+        as: desk,
+        body: (s, app) async {
+          asOwner(
+            s,
+            () => s.store.setAccess(
+              Role.reception,
+              Permission.viewContacts,
+              allowed: false,
+            ),
+          );
+          await t.pumpWidget(app);
+          await t.beat(1600);
+          await tapOn(t, find.bySemanticsLabel(RegExp('^Water')));
+          await t.tap(find.text('1 item'));
+          await t.beat();
+          await t.tap(find.text('Walk-in guest'));
+          await t.beat();
+          final who = s.gym.members.firstWhere(
+            (p) => p.active && !s.gym.isInside(p.id) && p.phone.isNotEmpty,
+          );
+          await t.enterText(find.byType(TextField).last, who.name);
+          await t.beat(400);
+          expect(find.text(who.name), findsWidgets);
+          expect(find.text(who.phone), findsNothing);
+          expect(find.text(planWords(s.gym, who).text), findsWidgets);
         },
       );
     });

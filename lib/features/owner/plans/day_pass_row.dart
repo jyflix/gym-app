@@ -11,11 +11,12 @@ class DayPassRow extends ConsumerWidget {
   const DayPassRow({super.key});
 
   Future<void> _edit(BuildContext context, WidgetRef ref) async {
+    final before = ref.read(gymProvider).info.dayPass;
     final price = await showKSheet<int>(
       context,
       title: 'Day pass',
       subtitle: 'What the front desk takes from someone without a plan.',
-      builder: (_) => _PriceForm(ref.read(gymProvider).info.dayPass),
+      builder: (_) => _PriceForm(before),
     );
     if (price == null || !context.mounted) return;
     attempt(

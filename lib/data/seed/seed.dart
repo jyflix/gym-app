@@ -106,17 +106,13 @@ List<ClassSession> extendTimetable(
       if (rng.nextDouble() > left / (8 - day.weekday) * early) continue;
       final plan = g.memberships[p.id];
       if (plan == null || plan.frozenSince != null) continue;
-      final offPeak = plan.planId == 'offpeak';
       // Each class they could take, by how much they feel like it.
       final wish = [
         for (final (i, c) in open.indexed)
           if (c.start.isAfter(plan.end) ||
               c.start.isBefore(p.joined) ||
               waiting[i].length > 2 ||
-              (offPeak &&
-                  (day.weekday > 5 ||
-                      c.slot.minute < 600 ||
-                      c.slot.minute >= 960)) ||
+              !g.planCovers(p.id, c.start) ||
               (busy[(p.id, day)] ?? const []).any(
                 (a) =>
                     a.status != AppointmentStatus.cancelled &&
@@ -224,7 +220,8 @@ List<Visit> arrivals(GymState g, DateTime t) {
       if (_lookedAfter.contains(id) && rng.nextBool()) id,
   };
   final need = (typicalCrowd(t) - inside.length).clamp(0, pool.length);
-  for (final (i, id) in {...known, ...pool}.take(need).indexed) {
+  final coming = {...known, ...pool}.where((id) => g.planCovers(id, t));
+  for (final (i, id) in coming.take(need).indexed) {
     enter(
       id,
       t.subtract(Duration(minutes: 2 + rng.nextInt(70), seconds: i % 60)),
@@ -1760,6 +1757,7 @@ class _Seeder {
           at: _day(-1, 10, 30),
           by: Persona.technician,
           text: 'Pulley bearing is worn. New one ordered, arrives in two days.',
+          order: true,
         ),
       ],
       cost: 1850,

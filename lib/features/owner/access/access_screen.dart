@@ -137,7 +137,7 @@ class _AccessScreenState extends ConsumerState<AccessScreen> {
     final changes = changesSoFar(access);
     final kilos = [
       for (final r in _roles)
-        math.max(0, (access[r]?.length ?? 0) - (_inAir[r] ?? 0)),
+        math.max(0, switchedOn(access, r) - (_inAir[r] ?? 0)),
     ];
     if (!may) {
       return const KScreen(

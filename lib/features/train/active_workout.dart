@@ -23,6 +23,10 @@ class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
   /// Time to get into position before a timed set starts to count.
   static const lead = Duration(seconds: 4);
 
+  /// Nobody trains on after standing around this long. Anything shorter may be a
+  /// warm-up, or sets that are ticked off afterwards.
+  static const _idle = Duration(minutes: 90);
+
   @override
   ActiveWorkout? build() {
     final me = ref.watch(sessionProvider.select((s) => s.personId));
@@ -152,6 +156,23 @@ class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
     );
   });
 
+  /// The workout without the hours in which nothing happened before a set that
+  /// is finished at [t]: it was opened early, or goes on the next day.
+  ActiveWorkout _awake(
+    ActiveWorkout w,
+    Exercise e,
+    WorkoutSet set,
+    DateTime t,
+  ) {
+    final last = w.lastSetAt;
+    final since = last != null && last.isAfter(w.start) ? last : w.start;
+    final work = Duration(seconds: e.timed ? set.reps : 0);
+    final idle = t.difference(since) - work;
+    return idle < _idle
+        ? w
+        : w.startingAt(w.start.add(idle - const Duration(minutes: 5)));
+  }
+
   /// Marks the set that is up as done and moves on. [reps] is what was really
   /// done, when that differs. Returns whether it beat the best so far.
   bool complete({int? reps}) {
@@ -162,7 +183,7 @@ class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
     final t = now();
     final set = item.sets[next].change(reps: reps).finish(t);
     final best = toBeat(item.exerciseId);
-    final done = w.withItem(
+    final done = _awake(w, item.exercise, set, t).withItem(
       w.at,
       item.withSets([
         for (final (i, s) in item.sets.indexed) i == next ? set : s,
@@ -238,30 +259,55 @@ class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
 
   void stopClock() => _edit((w) => w.clock == null ? w : w.timing());
 
+  /// The phone's clock was put back, so a break or a timed set seems to have
+  /// more left than it ever had. It starts over.
+  void mendTime() => _edit((w) {
+    final t = now();
+    return w.timing(
+      rest: switch (w.rest) {
+        final r? when r.until.difference(t) > r.length => RestBreak(
+          from: t,
+          until: t.add(r.length),
+        ),
+        final r => r,
+      },
+      clock: switch (w.clock) {
+        final c? when c.difference(t) > lead => t.add(lead),
+        final c => c,
+      },
+    );
+  });
+
   // The whole list ------------------------------------------------------------
 
   void editSet(int item, int set, {double? kg, int? reps}) => _edit((w) {
     final x = w.items[item];
-    return w.withItem(
+    final next = w.withItem(
       item,
       x.withSets([
         for (final (i, s) in x.sets.indexed)
           i == set ? s.change(kg: kg, reps: reps) : s,
       ]),
     );
+    return reps != null && w.isCounting(item, set)
+        ? next.timing(rest: w.rest)
+        : next;
   });
 
   /// Ticks a set off by hand, or takes the tick back.
   void tickSet(int item, int set) => _edit((w) {
     final x = w.items[item];
-    final next = w.withItem(
+    final t = now();
+    final old = x.sets[set];
+    final ticked = old.isDone ? old.reopened : old.finish(t);
+    final from = ticked.isDone ? _awake(w, x.exercise, ticked, t) : w;
+    final next = from.withItem(
       item,
-      x.withSets([
-        for (final (i, s) in x.sets.indexed)
-          i == set ? (s.isDone ? s.reopened : s.finish(now())) : s,
-      ]),
+      x.withSets([for (final (i, s) in x.sets.indexed) i == set ? ticked : s]),
     );
-    return _onward(next);
+    // Taking back an earlier tick puts another set up as well.
+    final moved = item == w.at && next.item?.next != x.next;
+    return _onward(moved ? next.timing(rest: w.rest) : next);
   });
 
   /// Adds a set like the last one.
@@ -279,8 +325,9 @@ class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
   void removeSet(int item, int set) => _edit((w) {
     final x = w.items[item];
     if (x.sets.length < 2) return w;
+    final from = w.isCounting(item, set) ? w.timing(rest: w.rest) : w;
     return _onward(
-      w.withItem(
+      from.withItem(
         item,
         x.withSets([
           for (final (i, s) in x.sets.indexed)

@@ -61,7 +61,7 @@ Future<Fixed> applyFix(
       return Fixed.nothing;
     case Fix.checkOut:
       return await letOut(context, ref, who) ? Fixed.letOut : Fixed.nothing;
-    case Fix.letIn:
+    case Fix.letIn || Fix.letInAnyway:
       return open();
     case Fix.resume:
       if (!attempt(context, () => store.resumePlan(memberId: who.id))) {

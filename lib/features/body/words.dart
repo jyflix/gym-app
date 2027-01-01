@@ -21,10 +21,10 @@ String backThen(DateTime d) {
   };
 }
 
-/// How a workout felt, 1 to 5.
+/// How a workout felt, 1 to 5, in the words of the question after it.
 String feelWord(int feel) => switch (feel) {
   <= 1 => 'rough',
-  2 => 'hard',
+  2 => 'heavy',
   3 => 'okay',
   4 => 'good',
   _ => 'great',

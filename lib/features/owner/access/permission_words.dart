@@ -6,7 +6,8 @@ extension PermissionWords on Permission {
   String get words => switch (this) {
     Permission.viewMembers => 'Names, plans and visits of everyone.',
     Permission.editMembers => 'Change details, pause a plan or end it.',
-    Permission.viewContacts => 'Needed to call or write to someone.',
+    Permission.viewContacts =>
+      'Needed to call or email someone. Chat works without it.',
     Permission.manageStaff => 'Hire people, set their pay and their hours.',
     Permission.checkIn => 'Open the gate, and book classes for others.',
     Permission.manageLeads => 'Follow up on people who might join.',
@@ -36,8 +37,58 @@ final int everyPermission = Permission.values.length;
 
 /// The switches that do something for [role]. New users and members only look
 /// after their own things, so there is little to give or take.
-List<Permission> switchesOf(Role role) =>
-    role.isStaff ? Permission.values : const [Permission.reportIssues];
+List<Permission> switchesOf(Role role) => [
+  for (final p in Permission.values)
+    if (_inUse[role]?.contains(p) ?? true) p,
+];
+
+/// What a role has a screen for. Anything else would be a switch without an
+/// effect. The owner runs the club and has them all.
+const _inUse = <Role, Set<Permission>>{
+  Role.guest: {Permission.reportIssues},
+  Role.member: {Permission.reportIssues},
+  Role.reception: {
+    Permission.viewMembers,
+    Permission.editMembers,
+    Permission.viewContacts,
+    Permission.checkIn,
+    Permission.manageLeads,
+    Permission.takePayments,
+    Permission.refund,
+    Permission.manageLockers,
+    Permission.reportIssues,
+  },
+  Role.trainer: {
+    Permission.viewMembers,
+    Permission.viewContacts,
+    Permission.checkIn,
+    Permission.manageLeads,
+    Permission.takeAttendance,
+    Permission.manageSchedule,
+    Permission.writePrograms,
+    Permission.viewProgress,
+    Permission.reportIssues,
+  },
+  Role.nutritionist: {
+    Permission.viewMembers,
+    Permission.editMembers,
+    Permission.manageLeads,
+    Permission.viewProgress,
+    Permission.editDiets,
+    Permission.viewMeals,
+    Permission.reportIssues,
+  },
+  Role.technician: {
+    Permission.viewMembers,
+    Permission.manageLeads,
+    Permission.reportIssues,
+    Permission.manageTickets,
+  },
+};
+
+/// How many of its switches are on, which is what the plate of a role weighs.
+int switchedOn(Map<Role, Set<Permission>> access, Role role) =>
+    switchesOf(role).where((p) => access[role]?.contains(p) ?? false).length;
 
 /// Who feels a change for a role, such as "Dev and Nisha".
 String whoFeels(List<Person> people, {required String? me}) {
@@ -58,7 +109,10 @@ String? whoIsLeft(GymState g, Role role, Permission p, {required String? me}) {
   if (g.can(role, p) || !standard.contains(p)) return null;
   final left = [
     for (final other in Role.values)
-      if (other != role && g.can(other, p) && g.withRole(other).isNotEmpty)
+      if (other != role &&
+          g.can(other, p) &&
+          switchesOf(other).contains(p) &&
+          g.withRole(other).isNotEmpty)
         other,
   ];
   if (left.isEmpty) return 'Nobody can do this now.';

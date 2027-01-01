@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/actions.dart';
+import '../../app/new_day.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'journey.dart';
@@ -20,22 +21,8 @@ class StartScreen extends ConsumerStatefulWidget {
   ConsumerState<StartScreen> createState() => _StartScreenState();
 }
 
-class _StartScreenState extends ConsumerState<StartScreen> {
-  late final AppLifecycleListener _life;
-
-  @override
-  void initState() {
-    super.initState();
-    // A visit that was tomorrow may be today when they come back to the app.
-    _life = AppLifecycleListener(onShow: () => setState(() {}));
-  }
-
-  @override
-  void dispose() {
-    _life.dispose();
-    super.dispose();
-  }
-
+/// A visit that was tomorrow is today after midnight, so they can check in.
+class _StartScreenState extends ConsumerState<StartScreen> with NewDay {
   @override
   Widget build(BuildContext context) => Late(
     value: ref.watch(journeyProvider),

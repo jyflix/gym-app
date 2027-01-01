@@ -120,7 +120,7 @@ class _DoneScreenState extends ConsumerState<DoneScreen> {
       () => saveWorkout(
         ref.read(gymProvider.notifier),
         w,
-        feel: _feel ?? 3,
+        feel: _feel ?? 0,
         note: _note.text,
       ),
       done: 'Workout saved',

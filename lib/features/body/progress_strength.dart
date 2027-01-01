@@ -54,8 +54,7 @@ class _StrengthViewState extends ConsumerState<StrengthView> {
         Finding(
           lift.isNew
               ? 'No change yet. Give it a few weeks.'
-              : '${lift.gainText.substring(1)} up since '
-                    '${backThen(lift.firstAt)}',
+              : '${lift.rise} since ${backThen(lift.firstAt)}',
         ),
         LiftBoard(memberId: widget.memberId, lift: lift),
         KGroup(

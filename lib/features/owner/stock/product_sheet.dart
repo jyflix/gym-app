@@ -115,7 +115,8 @@ class _RestockState extends ConsumerState<_Restock> {
           ? '$count more of ${p.name}, ${Fmt.money(cost)} booked'
           : '$count more of ${p.name}',
     );
-    Navigator.pop(context);
+    // Somebody may have closed it meanwhile, and then it is on its way out.
+    if (ModalRoute.of(context)?.isCurrent ?? false) Navigator.pop(context);
   }
 
   @override

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../control/parts.dart';
 import 'audit_row.dart';
 import 'audit_words.dart';
 import 'people_filter.dart';
@@ -54,7 +55,7 @@ class _AuditScreenState extends ConsumerState<AuditScreen> {
     if (!ref.watch(canProvider(Permission.viewAudit))) {
       return const KScreen(
         title: 'Activity',
-        children: [Needs(Permission.viewAudit, child: SizedBox.shrink())],
+        children: [OwnerMay(Permission.viewAudit, child: SizedBox.shrink())],
       );
     }
     final audit = ref.watch(gymProvider.select((g) => g.audit));

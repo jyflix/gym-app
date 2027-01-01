@@ -34,6 +34,8 @@ class _Targets extends ConsumerWidget {
     final eaten = gym.eatenOn(memberId, day);
     final goal = diet.target;
     final author = gym.personOrNull(diet.authorId);
+    // Whoever set them may not do this job any more.
+    final coach = author == null ? null : gym.nutritionistOf(memberId);
     (String, double, double, String) grams(String name, double a, double b) =>
         (name, a, b, '${a.round()} of ${b.round()} g');
     return Column(
@@ -64,15 +66,15 @@ class _Targets extends ConsumerWidget {
               : 'Set by ${author.firstName} on ${Fmt.date(diet.updated)}.',
           style: KType.caption.tint(k.muted),
         ),
-        if (author != null) ...[
+        if (coach != null) ...[
           const V(Gap.lg),
           KButton(
-            'Ask ${author.firstName} to change them',
+            'Ask ${coach.firstName} to change them',
             kind: KButtonKind.tonal,
             size: KButtonSize.medium,
             onPressed: () {
               Navigator.pop(context);
-              context.push('/chat/${author.id}');
+              context.push('/chat/${coach.id}');
             },
           ),
         ],

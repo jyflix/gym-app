@@ -15,11 +15,12 @@ class GuestPasses extends ConsumerWidget {
   final Membership membership;
 
   Future<void> _invite(BuildContext context, WidgetRef ref) async {
+    final info = ref.read(gymProvider).info;
     final friend = await showKSheet<_Friend>(
       context,
       title: 'Who comes along?',
       subtitle: 'The front desk puts them on the list. It is free for them.',
-      builder: (_) => _FriendForm(info: ref.read(gymProvider).info),
+      builder: (_) => _FriendForm(info: info),
     );
     if (friend == null || !context.mounted) return;
     attempt(

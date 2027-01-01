@@ -17,7 +17,11 @@ class WhereFrom extends StatelessWidget {
   /// "Memberships are 70% of it".
   static String _words(MonthBook b) {
     final top = b.income.entries.reduce((a, c) => c.value > a.value ? c : a);
-    return '${top.key.label} ${top.key == PayKind.membership ? 'are' : 'is'} ${Fmt.percent(top.value / b.came)} of it';
+    final verb = switch (top.key) {
+      PayKind.membership || PayKind.dayPass => 'are',
+      _ => 'is',
+    };
+    return '${top.key.label} $verb ${Fmt.percent(top.value / b.came)} of it';
   }
 
   @override

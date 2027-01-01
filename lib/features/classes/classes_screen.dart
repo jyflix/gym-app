@@ -9,6 +9,7 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'class_kind.dart';
 import 'day_rail.dart';
+import 'free_class.dart';
 import 'minute_clock.dart';
 import 'timetable_day.dart';
 
@@ -279,12 +280,13 @@ class _ClassesScreenState extends ConsumerState<ClassesScreen>
 
   String _subtitle(GymState gym, Person me, ClassFilter filter) {
     if (me.role == Role.guest) {
-      final id = gym.leadOf(me.id)?.sessionId;
-      return id == null
-          ? 'Your first class is free.'
-          : gym.session(id)?.end.isAfter(time) ?? false
+      if (freeClassLeft(gym, me.id)) return 'Your first class is free.';
+      final mine = gym.bookingsOf(me.id).firstOrNull;
+      return mine == null
+          ? 'Liked it? A plan gets you all of them.'
+          : mine.booked.contains(me.id)
           ? 'Your free class is booked.'
-          : 'Liked it? A plan gets you all of them.';
+          : 'You are in line for your free class.';
     }
     final left = [
       for (final s in gym.sessionsOn(_dateOf(_day)))

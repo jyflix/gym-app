@@ -82,8 +82,9 @@ class SpringReorderState extends State<SpringReorder>
   /// The row in the hand, and after that the one that is still landing.
   _Row? _held;
   bool _holding = false;
-  int _from = 0;
-  int _to = 0;
+
+  /// The row whose place it takes when it is put down now.
+  _Row? _over;
   Offset _finger = Offset.zero;
   Offset _grab = Offset.zero;
   double _side = 0;
@@ -140,11 +141,16 @@ class SpringReorderState extends State<SpringReorder>
     for (final (i, r) in before.indexed) {
       if (ids.contains(r.id)) continue;
       r.leaving = true;
+      if (r == _held) _putDown();
+      if (Motion.reduced(context)) {
+        // Nothing folds, so it is gone at once.
+        r.away.dispose();
+        continue;
+      }
       final above = before
           .take(i)
           .lastWhere((x) => next.contains(x), orElse: () => r);
       next.insert(above == r ? 0 : next.indexOf(above) + 1, r);
-      if (r == _held) _putDown();
     }
     if (moved) {
       // Everyone stays where they are seen, and travels to the new place.
@@ -200,7 +206,7 @@ class SpringReorderState extends State<SpringReorder>
     setState(() {
       _held = row;
       _holding = true;
-      _from = _to = i;
+      _over = row;
       _finger = at;
       _grab = box.globalToLocal(at);
       // -1 held at the left edge, 1 at the right.
@@ -219,11 +225,13 @@ class SpringReorderState extends State<SpringReorder>
   /// Puts the row down where it is.
   void release() {
     if (!_holding) return;
-    final from = _from;
-    final to = _to;
+    // Rows that are folding away are no longer in the list.
+    final ids = widget.ids;
+    final from = ids.indexOf(_held?.id ?? -1);
+    final to = ids.indexOf(_over?.id ?? -1);
     _putDown();
     Haptics.fire(Haptic.light);
-    if (from != to) {
+    if (from >= 0 && to >= 0 && from != to) {
       widget.onMove(from, to);
       return;
     }
@@ -258,11 +266,14 @@ class SpringReorderState extends State<SpringReorder>
     if (row == null || column is! RenderBox) return;
     _scroll(dt);
 
+    // Its place changes when a row above it has folded away.
+    final from = _rows.indexOf(row);
+    if (from < 0) return;
     final tops = _tops(_rows);
     final height = row.height;
     final y = column.globalToLocal(_finger).dy - _grab.dy;
     final before = row.away.value;
-    row.away.value = y - tops[_from];
+    row.away.value = y - tops[from];
     if (dt > 0 && !Motion.reduced(context)) {
       _speed +=
           ((row.away.value - before) / dt - _speed) * math.min(1, dt * 16);
@@ -273,24 +284,25 @@ class SpringReorderState extends State<SpringReorder>
     }
 
     final middle = y + height / 2;
-    var to = _from;
+    var to = from;
     for (final (i, r) in _rows.indexed) {
+      if (r.leaving) continue;
       final half = tops[i] + r.height / 2;
-      if (i > _from && middle > half) to = i;
-      if (i < _from && middle < half) {
+      if (i > from && middle > half) to = i;
+      if (i < from && middle < half) {
         to = i;
         break;
       }
     }
-    if (to != _to) {
-      _to = to;
+    if (_rows[to] != _over) {
+      _over = _rows[to];
       Haptics.fire(Haptic.select);
     }
     for (final (i, r) in _rows.indexed) {
       if (r == row) continue;
-      final goal = i > _from && i <= _to
+      final goal = i > from && i <= to
           ? -height
-          : i < _from && i >= _to
+          : i < from && i >= to
           ? height
           : 0.0;
       if (goal == r.goal) continue;

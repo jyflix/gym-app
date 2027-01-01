@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knurl/core/core.dart';
@@ -7,6 +9,7 @@ import 'package:knurl/features/desk/member_file.dart';
 import 'package:knurl/features/guest/checkout_screen.dart';
 import 'package:knurl/features/guest/plans_screen.dart' as guest;
 import 'package:knurl/features/owner/access/access_screen.dart';
+import 'package:knurl/features/owner/access/permission_words.dart';
 import 'package:knurl/features/owner/announce/announce_screen.dart';
 import 'package:knurl/features/owner/building/building_screen.dart';
 import 'package:knurl/features/owner/club/club_screen.dart';
@@ -422,6 +425,19 @@ void main() {
         expect(code.used, over.used);
       });
     });
+
+    testWidgets('a code that is used up gets room for more', (t) async {
+      await play(t, const PlansScreen(), (stage) async {
+        final code = stage.gym.promos.firstWhere((p) => p.worksAt(showTime));
+        stage.store.savePromo(code.copyWith(used: code.limit));
+        expect(stage.gym.promo(code.id)!.worksAt(showTime), isFalse);
+        await t.beat();
+        await tapText(t, code.id);
+        await tapText(t, 'Save and switch on');
+        expect(stage.gym.promo(code.id)!.used, code.limit);
+        expect(stage.gym.promo(code.id)!.worksAt(showTime), isTrue);
+      });
+    });
   });
 
   group('access', () {
@@ -472,6 +488,33 @@ void main() {
         expect(stage.gym.access, defaultAccess);
       });
     });
+
+    test('every switch does something for its role', () {
+      String source(String folder) => [
+        for (final f in Directory(
+          'lib/features/$folder',
+        ).listSync(recursive: true))
+          if (f is File && f.path.endsWith('.dart')) f.readAsStringSync(),
+      ].join();
+      final shared = source('common');
+      const folders = {
+        Role.reception: 'desk',
+        Role.trainer: 'trainer',
+        Role.nutritionist: 'nutrition',
+        Role.technician: 'tech',
+      };
+      for (final MapEntry(key: role, value: folder) in folders.entries) {
+        final screens = source(folder) + shared;
+        for (final p in switchesOf(role)) {
+          expect(
+            screens,
+            matches(RegExp('Permission\\.${p.name}\\b')),
+            reason: '$role has no use for $p',
+          );
+        }
+      }
+      expect(switchesOf(Role.owner), Permission.values);
+    });
   });
 
   testWidgets('an announcement reaches the chosen roles only', (t) async {
@@ -500,6 +543,8 @@ void main() {
         );
         await t.beat(4000);
 
+        // Only members have news where something can stay on top.
+        expect(find.text('Keep it on top'), findsNothing);
         final sent = stage.gym.announcements.first;
         expect(sent.title, 'New rowers on Friday');
         expect(sent.audience, [Role.trainer]);
@@ -530,6 +575,22 @@ void main() {
       expect(stage.gym.product(low.id)?.stock, low.stock + 12);
       expect(stage.gym.expenses, hasLength(costs + 1));
       expect(stage.gym.expenses.first.amount, 900);
+    });
+  });
+
+  testWidgets('closing the sheet after a restock leaves the shop open', (
+    t,
+  ) async {
+    await play(t, const ControlScreen(), reallyOpen: true, (stage) async {
+      await tapText(t, 'Shop stock');
+      expect(find.byType(StockScreen), findsOne);
+      await tapText(t, stage.gym.products.firstWhere((p) => p.isLow).name);
+      await tapText(t, '12');
+      await tapText(t, 'Put 12 on the shelf', 780);
+      await t.tapAt(const Offset(195, 60));
+      await t.beat(1800);
+      expect(find.text('How many came in'), findsNothing);
+      expect(find.byType(StockScreen), findsOne);
     });
   });
 

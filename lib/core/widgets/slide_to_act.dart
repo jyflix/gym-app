@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../haptics.dart';
 import '../icons.dart';
+import '../motion/focus_ring.dart';
 import '../motion/springs.dart';
 import '../paint/plate.dart';
 import '../theme/palette.dart';
@@ -91,6 +93,12 @@ class _SlideToActState extends State<SlideToAct> with TickerProviderStateMixin {
     }
   }
 
+  KeyEventResult _key(KeyEvent event) {
+    if (!FocusRing.presses(event)) return KeyEventResult.ignored;
+    if (event is KeyDownEvent) _finish();
+    return KeyEventResult.handled;
+  }
+
   @override
   Widget build(BuildContext context) {
     final k = context.k;
@@ -102,109 +110,117 @@ class _SlideToActState extends State<SlideToAct> with TickerProviderStateMixin {
       hint: 'Double tap to confirm',
       onTap: _finish,
       excludeSemantics: true,
-      child: SizedBox(
-        height: _height,
-        child: LayoutBuilder(
-          builder: (context, box) {
-            _travel = math.max(1, box.maxWidth - _thumb - _inset * 2);
-            return DecoratedBox(
-              decoration: BoxDecoration(
-                color: track,
-                borderRadius: BorderRadius.circular(_height / 2),
-              ),
-              child: AnimatedBuilder(
-                animation: Listenable.merge([_x, _hint]),
-                builder: (context, _) {
-                  final v = _x.value.clamp(-.02, 1.02);
-                  final dx = _inset + _travel * v;
-                  return Stack(
-                    children: [
-                      // The bar fills behind the plate.
-                      Positioned(
-                        left: 0,
-                        top: 0,
-                        bottom: 0,
-                        width: dx + _thumb + _inset,
-                        child: Opacity(
-                          opacity: (v * 3).clamp(0, 1),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: k.accent.withValues(alpha: .38),
-                              borderRadius: BorderRadius.circular(_height / 2),
-                            ),
-                          ),
-                        ),
-                      ),
-                      Positioned.fill(
-                        left: _thumb + _inset * 2,
-                        right: 20,
-                        child: Opacity(
-                          opacity: (1 - v * 2.2).clamp(0, 1),
-                          child: Center(
-                            child: ShaderMask(
-                              blendMode: BlendMode.srcIn,
-                              shaderCallback: (r) => LinearGradient(
-                                colors: [
-                                  text.withValues(alpha: .62),
-                                  text,
-                                  text.withValues(alpha: .62),
-                                ],
-                                stops: const [.3, .5, .7],
-                                transform: _Slide(_hint.value * 2.4 - 1.2),
-                              ).createShader(r),
-                              child: Text(
-                                widget.label,
-                                style: KType.label.size(16),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
+      child: FocusRing(
+        radius: _height / 2,
+        onKey: _key,
+        child: SizedBox(
+          height: _height,
+          child: LayoutBuilder(
+            builder: (context, box) {
+              _travel = math.max(1, box.maxWidth - _thumb - _inset * 2);
+              return DecoratedBox(
+                decoration: BoxDecoration(
+                  color: track,
+                  borderRadius: BorderRadius.circular(_height / 2),
+                ),
+                child: AnimatedBuilder(
+                  animation: Listenable.merge([_x, _hint]),
+                  builder: (context, _) {
+                    final v = _x.value.clamp(-.02, 1.02);
+                    final dx = _inset + _travel * v;
+                    return Stack(
+                      children: [
+                        // The bar fills behind the plate.
+                        Positioned(
+                          left: 0,
+                          top: 0,
+                          bottom: 0,
+                          width: dx + _thumb + _inset,
+                          child: Opacity(
+                            opacity: (v * 3).clamp(0, 1),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                color: k.accent.withValues(alpha: .38),
+                                borderRadius: BorderRadius.circular(
+                                  _height / 2,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                      Positioned(
-                        left: dx,
-                        top: _inset,
-                        child: GestureDetector(
-                          behavior: HitTestBehavior.opaque,
-                          onHorizontalDragStart: _done
-                              ? null
-                              : (_) {
-                                  Haptics.fire(Haptic.light);
-                                  _x.stop();
-                                },
-                          onHorizontalDragUpdate: _done
-                              ? null
-                              : (d) =>
-                                    _x.value = (_x.value + d.delta.dx / _travel)
-                                        .clamp(0, 1),
-                          onHorizontalDragEnd: (d) =>
-                              _release(d.velocity.pixelsPerSecond.dx),
-                          child: PlateDisc(
-                            plate: k.plate,
-                            size: _thumb,
-                            detail: PlateDetail.simple,
-                            turn: _travel * v / (math.pi * _thumb),
-                            child: AnimatedSwitcher(
-                              duration: Motion.base,
-                              transitionBuilder: (child, a) =>
-                                  ScaleTransition(scale: a, child: child),
-                              child: Icon(
-                                _done ? widget.doneIcon : widget.icon,
-                                key: ValueKey(_done),
-                                color: k.plate.onFill,
-                                size: 22,
+                        Positioned.fill(
+                          left: _thumb + _inset * 2,
+                          right: 20,
+                          child: Opacity(
+                            opacity: (1 - v * 2.2).clamp(0, 1),
+                            child: Center(
+                              child: ShaderMask(
+                                blendMode: BlendMode.srcIn,
+                                shaderCallback: (r) => LinearGradient(
+                                  colors: [
+                                    text.withValues(alpha: .62),
+                                    text,
+                                    text.withValues(alpha: .62),
+                                  ],
+                                  stops: const [.3, .5, .7],
+                                  transform: _Slide(_hint.value * 2.4 - 1.2),
+                                ).createShader(r),
+                                child: Text(
+                                  widget.label,
+                                  style: KType.label.size(16),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    ],
-                  );
-                },
-              ),
-            );
-          },
+                        Positioned(
+                          left: dx,
+                          top: _inset,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onHorizontalDragStart: _done
+                                ? null
+                                : (_) {
+                                    Haptics.fire(Haptic.light);
+                                    _x.stop();
+                                  },
+                            onHorizontalDragUpdate: _done
+                                ? null
+                                : (d) => _x.value =
+                                      (_x.value + d.delta.dx / _travel).clamp(
+                                        0,
+                                        1,
+                                      ),
+                            onHorizontalDragEnd: (d) =>
+                                _release(d.velocity.pixelsPerSecond.dx),
+                            child: PlateDisc(
+                              plate: k.plate,
+                              size: _thumb,
+                              detail: PlateDetail.simple,
+                              turn: _travel * v / (math.pi * _thumb),
+                              child: AnimatedSwitcher(
+                                duration: Motion.base,
+                                transitionBuilder: (child, a) =>
+                                    ScaleTransition(scale: a, child: child),
+                                child: Icon(
+                                  _done ? widget.doneIcon : widget.icon,
+                                  key: ValueKey(_done),
+                                  color: k.plate.onFill,
+                                  size: 22,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              );
+            },
+          ),
         ),
       ),
     );
@@ -250,6 +266,9 @@ class _HoldButtonState extends State<HoldButton>
     vsync: this,
     duration: widget.duration,
     reverseDuration: const Duration(milliseconds: 260),
+    // This is a safety catch and not decoration, so it takes as long for
+    // someone who switched animations off.
+    animationBehavior: AnimationBehavior.preserve,
   )..addStatusListener(_status);
   int _beat = 0;
 
@@ -280,6 +299,14 @@ class _HoldButtonState extends State<HoldButton>
     if (!_c.isCompleted) _c.reverse();
   }
 
+  /// Holding a key down is holding the button.
+  KeyEventResult _key(KeyEvent event) {
+    if (!FocusRing.presses(event)) return KeyEventResult.ignored;
+    if (event is KeyDownEvent) _down();
+    if (event is KeyUpEvent) _up();
+    return KeyEventResult.handled;
+  }
+
   @override
   void dispose() {
     _c.dispose();
@@ -301,48 +328,53 @@ class _HoldButtonState extends State<HoldButton>
       hint: 'Double tap and hold to confirm',
       onLongPress: widget.onDone,
       excludeSemantics: true,
-      child: GestureDetector(
-        onTapDown: (_) => _down(),
-        onTapUp: (_) => _up(),
-        onTapCancel: _up,
-        child: AnimatedBuilder(
-          animation: _c,
-          builder: (context, _) {
-            final v = _c.value;
-            Widget label(Color c) => Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                if (widget.icon != null) ...[
-                  Icon(widget.icon, size: 21, color: c),
-                  const SizedBox(width: 8),
+      child: FocusRing(
+        radius: 17,
+        onKey: _key,
+        onLeft: _up,
+        child: GestureDetector(
+          onTapDown: (_) => _down(),
+          onTapUp: (_) => _up(),
+          onTapCancel: _up,
+          child: AnimatedBuilder(
+            animation: _c,
+            builder: (context, _) {
+              final v = _c.value;
+              Widget label(Color c) => Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (widget.icon != null) ...[
+                    Icon(widget.icon, size: 21, color: c),
+                    const SizedBox(width: 8),
+                  ],
+                  Flexible(
+                    child: Text(
+                      v > .04 ? widget.holdingLabel : widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KType.label.size(16).wide(105 - 22 * v).tint(c),
+                    ),
+                  ),
                 ],
-                Flexible(
-                  child: Text(
-                    v > .04 ? widget.holdingLabel : widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: KType.label.size(16).wide(105 - 22 * v).tint(c),
+              );
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(17),
+                child: SizedBox(
+                  height: 56,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(color: base, child: label(ink)),
+                      ClipRect(
+                        clipper: _LeftPart(v),
+                        child: ColoredBox(color: fill, child: label(onFill)),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            );
-            return ClipRRect(
-              borderRadius: BorderRadius.circular(17),
-              child: SizedBox(
-                height: 56,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(color: base, child: label(ink)),
-                    ClipRect(
-                      clipper: _LeftPart(v),
-                      child: ColoredBox(color: fill, child: label(onFill)),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

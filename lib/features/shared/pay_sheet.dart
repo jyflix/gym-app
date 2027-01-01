@@ -4,7 +4,8 @@ import '../../core/core.dart';
 import '../../domain/domain.dart';
 
 /// Asks how someone pays, plays the payment and returns the method once it went
-/// through. Returns null when it is closed.
+/// through. Returns null when it is closed before that. Once it says "Paid" it is
+/// paid, however the sheet goes away.
 ///
 /// [atDesk] is for staff taking money: it offers cash and says "Take".
 Future<PayMethod?> payWith(
@@ -12,19 +13,32 @@ Future<PayMethod?> payWith(
   required int amount,
   required String title,
   bool atDesk = false,
-}) => showKSheet<PayMethod>(
-  context,
-  title: title,
-  builder: (context) => _PaySheet(amount: amount, atDesk: atDesk),
-);
+}) async {
+  PayMethod? paid;
+  await showKSheet<void>(
+    context,
+    title: title,
+    builder: (context) => _PaySheet(
+      amount: amount,
+      atDesk: atDesk,
+      onPaid: (method) => paid = method,
+    ),
+  );
+  return paid;
+}
 
 enum _Stage { choose, working, paid }
 
 class _PaySheet extends StatefulWidget {
-  const _PaySheet({required this.amount, required this.atDesk});
+  const _PaySheet({
+    required this.amount,
+    required this.atDesk,
+    required this.onPaid,
+  });
 
   final int amount;
   final bool atDesk;
+  final ValueChanged<PayMethod> onPaid;
 
   @override
   State<_PaySheet> createState() => _PaySheetState();
@@ -48,15 +62,18 @@ class _PaySheetState extends State<_PaySheet> {
   };
 
   Future<void> _pay() async {
+    final sheet = ModalRoute.of(context);
     setState(() => _stage = _Stage.working);
     await Future<void>.delayed(
       Duration(milliseconds: _method == PayMethod.cash ? 350 : 1100),
     );
-    if (!mounted) return;
+    // It is still around for a moment while it slides away.
+    if (!mounted || !(sheet?.isActive ?? true)) return;
     Haptics.fire(Haptic.heavy);
+    widget.onPaid(_method);
     setState(() => _stage = _Stage.paid);
     await Future<void>.delayed(const Duration(milliseconds: 850));
-    if (mounted) Navigator.pop(context, _method);
+    if (mounted && (sheet?.isCurrent ?? true)) Navigator.pop(context);
   }
 
   @override

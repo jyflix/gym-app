@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/actions.dart';
+import '../../../app/new_day.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../../shared/pay_sheet.dart';
@@ -13,11 +14,16 @@ import 'receipt_toast.dart';
 import 'training_card.dart';
 
 /// What a member pays for, and until when.
-class PlanScreen extends ConsumerWidget {
+class PlanScreen extends ConsumerStatefulWidget {
   const PlanScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<PlanScreen> createState() => _PlanScreenState();
+}
+
+class _PlanScreenState extends ConsumerState<PlanScreen> with NewDay {
+  @override
+  Widget build(BuildContext context) {
     final me = ref.watch(meProvider);
     if (me == null) return const SizedBox.shrink();
     final m = ref.watch(gymProvider.select((g) => g.memberships[me.id]));
@@ -36,7 +42,7 @@ class PlanScreen extends ConsumerWidget {
         ],
       );
     }
-    final running = !now().isAfter(m.end);
+    final running = stillRuns(m);
     return KScreen(
       title: plan.name,
       subtitle:
@@ -130,7 +136,7 @@ class _Settings extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final m = membership;
     final state = m.stateAt(now());
-    final running = !now().isAfter(m.end);
+    final running = stillRuns(m);
     return KGroup(
       children: [
         KRow(
@@ -142,8 +148,8 @@ class _Settings extends ConsumerWidget {
           SettingRow(
             title: 'Renew by itself',
             subtitle: m.autoRenew
-                ? '${Fmt.money(plan.price)} on ${Fmt.date(lastDay(m))}'
-                : 'Ends on ${Fmt.date(lastDay(m))}. Nothing is charged.',
+                ? '${Fmt.money(plan.price)} on ${Fmt.date(m.lastDay)}'
+                : 'Ends on ${Fmt.date(m.lastDay)}. Nothing is charged.',
             control: KSwitch(
               value: m.autoRenew,
               label: 'Renew by itself',

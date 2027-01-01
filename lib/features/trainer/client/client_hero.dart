@@ -1,7 +1,5 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 import '../../../app/actions.dart';
 import '../../../core/core.dart';
@@ -232,26 +230,5 @@ class _NotesFormState extends ConsumerState<_NotesForm> {
       const V(Gap.lg),
       KButton('Save notes', expand: true, onPressed: _save),
     ],
-  );
-}
-
-/// Starts a phone call, or shows the number when this device can't call.
-Future<void> callPerson(BuildContext context, Person who) async {
-  final number = who.phone.replaceAll(RegExp('[^0-9+]'), '');
-  var calling = false;
-  try {
-    calling = await launchUrl(Uri(scheme: 'tel', path: number));
-  } on PlatformException {
-    calling = false;
-  } on MissingPluginException {
-    calling = false;
-  }
-  if (calling || !context.mounted) return;
-  KToast.show(
-    context,
-    '${who.firstName} is at ${who.phone}',
-    icon: Ph.phoneFill,
-    tone: Tone.neutral,
-    stay: const Duration(seconds: 6),
   );
 }

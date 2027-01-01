@@ -6,6 +6,13 @@ import '../gym_queries.dart';
 import '../seed/seed.dart';
 import 'base.dart';
 
+/// How long before their hours start the gate opens for an Off-peak plan, so
+/// people are in time for a class at ten.
+const gateEarly = Duration(minutes: 15);
+
+/// Points for the first visit of a day.
+const visitXp = 15;
+
 /// Coming in, going out and lockers.
 mixin VisitCommands on GymCommands {
   /// Lets someone in. Members scan themselves; staff can do it for them.
@@ -14,6 +21,9 @@ mixin VisitCommands on GymCommands {
     final who = state.person(personId);
     if (state.isInside(personId)) {
       throw GymRule('${who.firstName} is already inside.');
+    }
+    if (!who.active) {
+      throw GymRule('${who.firstName}\'s account is switched off.');
     }
     final t = now();
     if (who.role == Role.member) {
@@ -30,14 +40,19 @@ mixin VisitCommands on GymCommands {
         case MembershipState.none:
           throw GymRule('${who.firstName} has no plan yet.');
         case MembershipState.active || MembershipState.endingSoon:
+          // The front desk may look at the clock more kindly.
+          if (me.id == personId &&
+              !state.planCovers(personId, t, early: gateEarly)) {
+            throw const GymRule(
+              'The Off-peak plan is for weekdays from 10 am to 4 pm.',
+            );
+          }
       }
     }
     final lead = state.leadOf(personId);
     if (who.role == Role.guest && me.id == personId) {
       if (lead?.stage == LeadStage.visited) {
-        throw const GymRule(
-          'You have had your free visit. Pick a plan to come back.',
-        );
+        throw const GymRule(hadVisitRule);
       }
       final day = lead?.trialAt;
       if (day == null) {
@@ -73,7 +88,7 @@ mixin VisitCommands on GymCommands {
     set(state.copyWith(visits: [visit, ...state.visits]));
 
     if (who.role == Role.member) {
-      if (firstToday) addXp(personId, 15);
+      if (firstToday) addXp(personId, visitXp);
       checkAwards(personId);
       final trainer = state.profileOf(personId).trainerId;
       if (trainer != null && (state.staff[trainer]?.worksAt(t) ?? false)) {
@@ -108,6 +123,48 @@ mixin VisitCommands on GymCommands {
     }
     _leave(open, now());
     log(AuditKind.desk, 'Checked out ${state.person(personId).name}');
+  }
+
+  /// Takes back a check-in that was a mistake, as if nobody had come.
+  void undoCheckIn(String visitId) {
+    need(Permission.checkIn);
+    final visit = state.visits.where((v) => v.id == visitId).firstOrNull;
+    if (visit == null) return;
+    final who = state.person(visit.personId);
+    // Their locker was for this visit.
+    if (visit.isInside) _leave(visit, now());
+    set(
+      state.copyWith(
+        visits: [
+          for (final v in state.visits)
+            if (v.id != visitId) v,
+        ],
+      ),
+    );
+    final only = !state.visits.any(
+      (v) => v.personId == who.id && sameDay(v.inAt, visit.inAt),
+    );
+    if (only && who.role == Role.member) addXp(who.id, -visitXp);
+    log(AuditKind.desk, 'Took back the check-in of ${who.name}');
+  }
+
+  /// Someone was checked out by mistake and never left.
+  void undoCheckOut(String visitId) {
+    need(Permission.checkIn);
+    final visit = state.visits.where((v) => v.id == visitId).firstOrNull;
+    if (visit == null || visit.isInside) return;
+    final who = state.person(visit.personId);
+    if (state.isInside(who.id)) {
+      throw GymRule('${who.firstName} is already inside.');
+    }
+    set(
+      state.copyWith(
+        visits: [
+          for (final v in state.visits) v.id == visitId ? v.reopened : v,
+        ],
+      ),
+    );
+    log(AuditKind.desk, 'Took back the check-out of ${who.name}');
   }
 
   void _leave(Visit visit, DateTime at) => set(
@@ -221,7 +278,8 @@ mixin VisitCommands on GymCommands {
           if (p.id != self &&
               demoCrowd.contains(p.id) &&
               !wasIn.contains(p.id) &&
-              state.membershipState(p.id).canEnter)
+              state.membershipState(p.id).canEnter &&
+              state.planCovers(p.id, t))
             p,
       ];
       if (outside.isEmpty) return;

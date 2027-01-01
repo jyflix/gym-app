@@ -16,7 +16,10 @@ Future<Payment?> sellPlan(
   Person who,
 ) async {
   final gym = ref.read(gymProvider);
-  final m = gym.memberships[who.id];
+  final held = gym.memberships[who.id];
+  // Buying ends a pause, and the days of it come back first.
+  final paused = held?.frozenSince != null;
+  final m = paused ? held!.thaw(now()) : held;
   final left = m == null ? 0 : daysBetween(now(), m.end);
   final choice = ValueNotifier<_Choice>((
     plan:
@@ -28,13 +31,16 @@ Future<Payment?> sellPlan(
     context,
     title: m == null ? 'Pick a plan' : 'Renew or change',
     subtitle: left > 0
-        ? '${who.firstName} has ${Fmt.count(left, 'day')} left. The new time comes on top.'
+        ? '${who.firstName} has ${Fmt.count(left, 'day')} left. The new time comes on top${paused ? ', and the pause ends' : ''}.'
+        : paused
+        ? 'The pause ends with it.'
         : null,
     builder: (_) => _Plans(
       choice: choice,
       gym: gym,
       who: who,
       current: m?.planId,
+      left: left,
       base: left > 0 ? m!.end : now(),
     ),
     footer: (_) => _TakeButton(choice: choice, who: who),
@@ -52,6 +58,7 @@ class _Plans extends StatelessWidget {
     required this.gym,
     required this.who,
     required this.current,
+    required this.left,
     required this.base,
   });
 
@@ -61,6 +68,9 @@ class _Plans extends StatelessWidget {
 
   /// Id of the plan they have now.
   final String? current;
+
+  /// Days that are paid for already.
+  final int left;
 
   /// The day the new time starts.
   final DateTime base;
@@ -80,6 +90,20 @@ class _Plans extends StatelessWidget {
               value: picked.plan.id,
               current: current,
               onChanged: (p) => choice.value = (plan: p, code: picked.code),
+            ),
+            // The days that are left move over to the new plan.
+            SmoothSize(
+              duration: Motion.base,
+              alignment: Alignment.topLeft,
+              child: left <= 0 || picked.plan.id == current
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: Gap.md),
+                      child: Text(
+                        '${picked.plan.name} starts today. It also counts for the ${Fmt.count(left, 'day')} they have left.',
+                        style: KType.caption.size(14).tint(k.warn),
+                      ),
+                    ),
             ),
             const V(Gap.xl),
             PromoChips(

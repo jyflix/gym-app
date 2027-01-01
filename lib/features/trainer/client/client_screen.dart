@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../../shared/call.dart';
 import 'client_hero.dart';
 import 'history_pane.dart';
 import 'plan_pane.dart';
@@ -87,7 +88,11 @@ class _ClientScreenState extends ConsumerState<ClientScreen> {
           BarAction(
             Ph.phone,
             'Call ${who.firstName}',
-            () => callPerson(context, who),
+            () => callNumber(
+              context,
+              name: who.firstName,
+              phone: who.phone,
+            ),
           ),
         BarAction(
           Ph.chatCircle,

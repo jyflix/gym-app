@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,6 +22,7 @@ import 'package:knurl/features/desk/member_file.dart';
 import 'package:knurl/features/desk/members/member_filter.dart';
 import 'package:knurl/features/desk/members/members_screen.dart';
 import 'package:knurl/features/desk/routes.dart';
+import 'package:knurl/features/desk/scan/scan_foot.dart';
 import 'package:knurl/features/desk/scan/scan_screen.dart';
 import 'package:knurl/features/desk/scan/verdict.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
@@ -32,6 +34,11 @@ const desk = Persona.reception;
 /// A camera that sees whatever the test holds in front of it.
 class FakeCamera extends MobileScannerPlatform {
   final codes = StreamController<BarcodeCapture?>.broadcast();
+
+  /// Why it does not start, if it doesn't.
+  MobileScannerErrorCode? trouble;
+  int starts = 0;
+  bool running = false;
 
   void show(String code) =>
       codes.add(BarcodeCapture(barcodes: [Barcode(rawValue: code)]));
@@ -47,15 +54,22 @@ class FakeCamera extends MobileScannerPlatform {
     CameraFacing? facing,
   }) async => {CameraLensType.normal};
   @override
-  Future<MobileScannerViewAttributes> start(StartOptions o) async =>
-      MobileScannerViewAttributes(
-        cameraDirection: o.cameraDirection,
-        currentTorchMode: TorchState.off,
-        numberOfCameras: 1,
-        size: const Size(480, 640),
-      );
+  Future<MobileScannerViewAttributes> start(StartOptions o) async {
+    starts++;
+    if (trouble case final code?) {
+      throw MobileScannerException(errorCode: code);
+    }
+    running = true;
+    return MobileScannerViewAttributes(
+      cameraDirection: o.cameraDirection,
+      currentTorchMode: TorchState.off,
+      numberOfCameras: 1,
+      size: const Size(480, 640),
+    );
+  }
+
   @override
-  Future<void> stop() async {}
+  Future<void> stop() async => running = false;
   @override
   Future<void> pause() async {}
   @override
@@ -64,6 +78,31 @@ class FakeCamera extends MobileScannerPlatform {
   Future<void> dispose() async {}
   @override
   Widget buildCameraView() => const SizedBox.expand();
+}
+
+/// Puts a [FakeCamera] into the phone for one test.
+FakeCamera useCamera() {
+  final real = MobileScannerPlatform.instance;
+  addTearDown(() => MobileScannerPlatform.instance = real);
+  final camera = FakeCamera();
+  MobileScannerPlatform.instance = camera;
+  return camera;
+}
+
+/// Leaves the app for a moment, as a system dialog does.
+Future<void> leaveAndReturn(WidgetTester t) async {
+  t.binding
+    ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+    ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+  await t.beat(600);
+}
+
+/// Takes [p] away from the front desk.
+void forbid(Stage s, Permission p) {
+  final session = s.container.read(sessionProvider.notifier);
+  session.enter(Persona.owner);
+  s.store.setAccess(Role.reception, p, allowed: false);
+  session.enter(desk);
 }
 
 /// The desk on one side, the owner's view of a member on the other. Shows that
@@ -109,6 +148,13 @@ Person outside(GymState g, bool Function(MembershipState s) fits) =>
     g.members.firstWhere(
       (p) => p.active && !g.isInside(p.id) && fits(g.membershipState(p.id)),
     );
+
+/// The first member outside who can walk right in.
+Person goodPlan(GymState g) => g.members.firstWhere(
+  (p) =>
+      g.membershipState(p.id) == MembershipState.active &&
+      judge(g, p, showTime).opens,
+);
 
 Membership until(
   GymState g,
@@ -271,6 +317,31 @@ void main() {
         expect(v.ruling, Ruling.paused);
         expect(v.fix, Fix.resume);
         expect(v.reason, contains(Fmt.date(back)));
+      }),
+    );
+
+    test(
+      'the off-peak plan is for its own hours',
+      () => judging(() {
+        final g = club.copyWith(
+          memberships: {
+            ...club.memberships,
+            id: club.memberships[id]!.copyWith(planId: 'offpeak'),
+          },
+        );
+        Verdict at(DateTime t) => judge(g, g.person(id), t);
+        final evening = at(showTime);
+        expect(evening.ruling, Ruling.peak);
+        expect(evening.fix, Fix.letInAnyway);
+        expect(at(DateTime(2027, 3, 10, 9, 30)).opens, isFalse);
+        expect(at(DateTime(2027, 3, 10, 10)).opens, isTrue);
+        expect(at(DateTime(2027, 3, 10, 15, 59)).opens, isTrue);
+        // A Saturday.
+        expect(at(DateTime(2027, 3, 13, 12)).opens, isFalse);
+        for (final (who, hint) in tryOut(g)) {
+          if (hint != 'Good plan') continue;
+          expect(judge(g, who, showTime).opens, isTrue);
+        }
       }),
     );
 
@@ -525,16 +596,13 @@ void main() {
 
   group('the scanner', () {
     testWidgets('lets a good pass in once, and only once', (t) async {
-      final real = MobileScannerPlatform.instance;
-      addTearDown(() => MobileScannerPlatform.instance = real);
-      final camera = FakeCamera();
-      MobileScannerPlatform.instance = camera;
+      final camera = useCamera();
       await onStage(
         t,
         const ScanScreen(),
         as: desk,
         body: (stage, app) async {
-          final who = outside(stage.gym, (s) => s == MembershipState.active);
+          final who = goodPlan(stage.gym);
           await start(t, app);
           expect(find.text('Hold a pass in the frame'), findsOneWidget);
           camera.show('https://example.com');
@@ -558,6 +626,122 @@ void main() {
       );
     });
 
+    testWidgets('someone scanned while a card leaves gets an answer', (
+      t,
+    ) async {
+      final camera = useCamera();
+      await onStage(
+        t,
+        const ScanScreen(),
+        as: desk,
+        body: (stage, app) async {
+          final good = goodPlan(stage.gym);
+          final ended = outside(stage.gym, (s) => s == MembershipState.expired);
+          await start(t, app);
+          for (final ms in [120, 160, 200]) {
+            camera.show(codeFor(good.id, showTime));
+            await t.beat(900);
+            await t.tapAt(const Offset(30, 200));
+            await t.beat(ms);
+            camera.show(codeFor(ended.id, showTime));
+            await t.beat(900);
+            expect(find.text('Plan ended'), findsOneWidget, reason: '$ms ms');
+            await t.tapAt(const Offset(30, 200));
+            await t.beat(900);
+          }
+        },
+      );
+    });
+
+    testWidgets('asks for the camera once, and sees when it is allowed', (
+      t,
+    ) async {
+      final camera = useCamera()
+        ..trouble = MobileScannerErrorCode.permissionDenied;
+      const plugin = MethodChannel(
+        'dev.steenbakker.mobile_scanner/scanner/method',
+      );
+      var allowed = 2;
+      t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        plugin,
+        (call) async => call.method == 'state' ? allowed : null,
+      );
+      addTearDown(
+        () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          plugin,
+          null,
+        ),
+      );
+      await onStage(
+        t,
+        const ScanScreen(),
+        as: desk,
+        body: (stage, app) async {
+          await start(t, app);
+          for (var i = 0; i < 3; i++) {
+            await leaveAndReturn(t);
+          }
+          expect(camera.starts, 1);
+          expect(find.text('The camera is off'), findsOneWidget);
+          await t.tap(find.text('Ask for the camera again'));
+          await t.beat(600);
+          expect(camera.starts, 2);
+          // Allowed in the settings of the phone.
+          allowed = 1;
+          camera.trouble = null;
+          await leaveAndReturn(t);
+          expect(camera.running, isTrue);
+          expect(find.text('Hold a pass in the frame'), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('a camera that was busy gets another chance', (t) async {
+      final camera = useCamera()..trouble = MobileScannerErrorCode.genericError;
+      await onStage(
+        t,
+        const ScanScreen(),
+        as: desk,
+        body: (stage, app) async {
+          await start(t, app);
+          expect(find.text('The camera did not start'), findsOneWidget);
+          await t.tap(find.text('Try the camera again'));
+          await t.beat(600);
+          expect(camera.starts, 2);
+          camera.trouble = null;
+          await leaveAndReturn(t);
+          expect(find.text('Hold a pass in the frame'), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('the camera rests behind a file', (t) async {
+      final camera = useCamera();
+      await onStage(
+        t,
+        const ScanScreen(),
+        as: desk,
+        body: (stage, app) async {
+          final ended = outside(stage.gym, (s) => s == MembershipState.expired);
+          await start(t, app);
+          camera.show(codeFor(ended.id, showTime));
+          await t.beat();
+          expect(camera.running, isTrue);
+          await t.tap(find.text('Open their file'));
+          await t.beat();
+          expect(stage.visited.last, '/desk/member/${ended.id}');
+          expect(camera.running, isFalse);
+          await leaveAndReturn(t);
+          expect(camera.running, isFalse);
+          final page = t.element(find.text('/desk/member/${ended.id}').first);
+          GoRouter.of(page).pop();
+          await t.beat();
+          expect(camera.running, isTrue);
+          expect(find.text('Hold a pass in the frame'), findsOneWidget);
+        },
+      );
+    });
+
     testWidgets('works without a camera, and resumes a paused plan', (t) async {
       await onStage(
         t,
@@ -565,7 +749,7 @@ void main() {
         as: desk,
         body: (stage, app) async {
           await start(t, app, 2400);
-          expect(find.text('No camera here'), findsOneWidget);
+          expect(find.text('The camera did not start'), findsOneWidget);
           await t.tap(find.text('Paused'));
           await t.beat();
           final paused = find.text('Resume and let in');
@@ -691,6 +875,68 @@ void main() {
       );
     });
 
+    testWidgets('hides the emergency contact in the form as well', (t) async {
+      await onStage(
+        t,
+        const MemberFile(id: Persona.member),
+        as: desk,
+        body: (stage, app) async {
+          final before = stage.gym.profileOf(Persona.member).emergency;
+          expect(before, isNotEmpty);
+          forbid(stage, Permission.viewContacts);
+          await start(t, app);
+          await tapOn(t, find.text('Edit'));
+          expect(find.text('Notes for the team'), findsOneWidget);
+          expect(find.textContaining(before), findsNothing);
+          await t.tap(find.text('Save'));
+          await t.beat();
+          expect(stage.gym.profileOf(Persona.member).emergency, before);
+        },
+      );
+    });
+
+    testWidgets('renewing a paused plan counts the days of the pause', (
+      t,
+    ) async {
+      await onStage(
+        t,
+        const MemberFile(id: Persona.member),
+        as: desk,
+        body: (stage, app) async {
+          final m = stage.gym.memberships[Persona.member]!;
+          stage.store.set(
+            stage.gym.copyWith(
+              memberships: {
+                ...stage.gym.memberships,
+                m.memberId: m.freeze(
+                  showTime.subtract(const Duration(days: 10)),
+                  showTime.add(const Duration(days: 4)),
+                ),
+              },
+            ),
+          );
+          await start(t, app);
+          await tapOn(t, find.text('Plan'));
+          await t.tap(find.text('Renew or change'));
+          await t.beat();
+          expect(find.textContaining('the pause ends'), findsOneWidget);
+          final months = stage.gym.planById(m.planId)!.months;
+          final until = addMonths(
+            stage.gym.memberships[m.memberId]!.thaw(showTime).end,
+            months,
+          );
+          expect(find.text(Fmt.fullDate(until)), findsOneWidget);
+          await t.tap(find.textContaining(RegExp('^Take ')).last);
+          await t.beat();
+          await pay(t);
+          expect(
+            sameDay(stage.gym.memberships[m.memberId]!.end, until),
+            isTrue,
+          );
+        },
+      );
+    });
+
     testWidgets('switches an account off after asking', (t) async {
       await onStage(
         t,
@@ -773,6 +1019,106 @@ void main() {
             stage.gym.members.where((p) => p.name == lead.name),
             hasLength(1),
           );
+        },
+      );
+    });
+
+    testWidgets('a known contact gets a plan, not the day pass from before', (
+      t,
+    ) async {
+      await onStage(
+        t,
+        const JoinScreen(name: 'Zebulon Pike', phone: '+91 90000 00001'),
+        as: desk,
+        body: (stage, app) async {
+          await start(t, app);
+          final lead = stage.gym.leads.firstWhere(
+            (l) => l.stage.isOpen && l.personId == null && l.phone.isNotEmpty,
+          );
+          await t.tap(find.text('Pick a plan'));
+          await t.beat();
+          await tapOn(t, find.text('Day pass'));
+          await t.binding.handlePopRoute();
+          await t.beat();
+          await t.enterText(find.byType(EditableText).last, lead.phone);
+          await t.beat(600);
+          await t.tap(find.text('Continue'));
+          await t.beat(600);
+          await t.tap(find.text('Pick a plan'));
+          await t.beat();
+          final popular = stage.gym.plans.firstWhere(
+            (p) => p.active && p.popular,
+          );
+          expect(find.text('Take ${Fmt.money(popular.price)}'), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('what is put right at the counter is kept', (t) async {
+      late Lead lead;
+      await onStage(
+        t,
+        Consumer(
+          builder: (context, ref, _) {
+            lead = ref
+                .read(gymProvider)
+                .leads
+                .firstWhere((l) => l.personId == Persona.guest);
+            return JoinScreen(leadId: lead.id);
+          },
+        ),
+        as: desk,
+        body: (stage, app) async {
+          await start(t, app);
+          await t.enterText(find.byType(EditableText).first, 'Zoe Kapoor');
+          await t.enterText(find.byType(EditableText).last, '+91 90000 00002');
+          await t.tap(find.text('Pick a plan'));
+          await t.beat();
+          await t.tap(find.textContaining(RegExp('^Take ')));
+          await t.beat();
+          await pay(t);
+          await t.beat(2000);
+          final who = stage.gym.person(Persona.guest);
+          expect(who.role, Role.member);
+          expect(who.name, 'Zoe Kapoor');
+          expect(who.phone, '+91 90000 00002');
+          expect(find.text('Welcome, Zoe'), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('keeps a number this role may not see', (t) async {
+      late Lead lead;
+      await onStage(
+        t,
+        Builder(builder: (_) => JoinScreen(leadId: lead.id)),
+        as: desk,
+        body: (stage, app) async {
+          lead = stage.gym.leads
+              .firstWhere(
+                (l) =>
+                    l.stage.isOpen && l.personId == null && l.phone.isNotEmpty,
+              )
+              .copyWith(email: 'hello@example.com');
+          stage.store.set(
+            stage.gym.copyWith(
+              leads: [
+                for (final l in stage.gym.leads) l.id == lead.id ? lead : l,
+              ],
+            ),
+          );
+          forbid(stage, Permission.viewContacts);
+          await start(t, app);
+          expect(find.textContaining(lead.phone), findsNothing);
+          await t.tap(find.text('Pick a plan'));
+          await t.beat();
+          await t.tap(find.textContaining(RegExp('^Take ')));
+          await t.beat();
+          await pay(t);
+          await t.beat(2000);
+          final who = stage.gym.person(stage.gym.lead(lead.id)!.personId!);
+          expect(who.phone, lead.phone);
+          expect(who.email, lead.email);
         },
       );
     });

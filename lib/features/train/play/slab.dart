@@ -16,7 +16,6 @@ class Slab extends StatelessWidget {
     required this.share,
     required this.label,
     required this.face,
-    this.icon,
     this.onTap,
     this.progress,
   });
@@ -32,7 +31,6 @@ class Slab extends StatelessWidget {
   /// Fills the button from the left, for a set that is counted in seconds.
   final ValueGetter<double>? progress;
   final String label;
-  final IconData? icon;
   final VoidCallback? onTap;
 
   /// Shown on the plate.
@@ -79,15 +77,7 @@ class Slab extends StatelessWidget {
                             child: FittedBox(
                               key: ValueKey(label),
                               fit: BoxFit.scaleDown,
-                              child: Row(
-                                children: [
-                                  if (icon != null) ...[
-                                    Icon(icon, size: 25, color: k.onAccent),
-                                    const H(10),
-                                  ],
-                                  Text(label, style: style.tint(k.onAccent)),
-                                ],
-                              ),
+                              child: Text(label, style: style.tint(k.onAccent)),
                             ),
                           ),
                         ),

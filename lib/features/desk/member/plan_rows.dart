@@ -68,9 +68,10 @@ class PlanRows extends ConsumerWidget {
   static String _planText(Membership? m, Plan? plan) {
     if (m == null) return 'No plan yet';
     final name = plan?.name ?? 'Plan';
-    final end = Fmt.fullDate(m.end);
+    final end = Fmt.fullDate(m.lastDay);
     return switch (m.stateAt(now())) {
-      MembershipState.frozen => '$name, paused',
+      MembershipState.frozen =>
+        '$name, paused${m.cancelled ? ', leaves on $end' : ''}',
       MembershipState.expired ||
       MembershipState.cancelled => '$name, ended on $end',
       _ when m.cancelled => '$name, leaves on $end',
@@ -120,13 +121,15 @@ class _PlanSheet extends ConsumerWidget {
   Future<void> _cancel(
     BuildContext context,
     WidgetRef ref,
-    DateTime end,
+    Membership plan,
   ) async {
+    final end = Fmt.date(plan.lastDay);
+    final paused = plan.frozenSince != null;
     final sure = await confirmSheet(
       context,
       title: 'Cancel the plan?',
       body:
-          '${who.firstName} can come in until ${Fmt.date(end)}. After that the gate stays shut.',
+          '${paused ? 'With the days of the break it runs until $end' : '${who.firstName} can come in until $end'}. After that the gate stays shut.',
       confirm: 'Cancel the plan',
     );
     if (!sure || !context.mounted) return;
@@ -134,11 +137,11 @@ class _PlanSheet extends ConsumerWidget {
     attempt(
       context,
       () => store.cancelPlan(memberId: who.id),
-      done: 'Cancelled. Good until ${Fmt.date(end)}.',
+      done: 'Cancelled. Good until $end.',
       action: 'Undo',
       onAction: () {
         try {
-          store.setAutoRenew(on: true, memberId: who.id);
+          store.setAutoRenew(on: plan.autoRenew, memberId: who.id);
         } on GymRule {
           // The plan is gone, so there is nothing to bring back.
         }
@@ -154,6 +157,7 @@ class _PlanSheet extends ConsumerWidget {
     final sells = ref.watch(canProvider(Permission.takePayments));
     final state = m?.stateAt(now()) ?? MembershipState.none;
     final runs = m != null && state.canEnter;
+    final ends = m != null && !m.cancelled && (runs || state == MembershipState.frozen);
     final store = ref.read(gymProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -187,12 +191,12 @@ class _PlanSheet extends ConsumerWidget {
                   );
                 },
               ),
-            if (edits && runs && !m.cancelled)
+            if (edits && ends)
               SettingRow(
                 title: 'Renew by itself',
                 subtitle: m.autoRenew
-                    ? '${Fmt.money(plan?.price ?? 0)} on ${Fmt.date(m.end)}'
-                    : 'It just ends on ${Fmt.date(m.end)}',
+                    ? '${Fmt.money(plan?.price ?? 0)} on ${Fmt.date(m.lastDay)}'
+                    : 'It just ends on ${Fmt.date(m.lastDay)}',
                 control: KSwitch(
                   value: m.autoRenew,
                   label: 'Renew by itself',
@@ -204,13 +208,13 @@ class _PlanSheet extends ConsumerWidget {
               ),
           ],
         ),
-        if (edits && runs && !m.cancelled) ...[
+        if (edits && ends) ...[
           const V(Gap.lg),
           KButton(
             'Cancel the plan',
             kind: KButtonKind.danger,
             expand: true,
-            onPressed: () => _cancel(context, ref, m.end),
+            onPressed: () => _cancel(context, ref, m),
           ),
         ],
       ],

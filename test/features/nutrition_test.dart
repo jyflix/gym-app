@@ -3,8 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:knurl/core/core.dart';
+import 'package:knurl/data/boot.dart';
 import 'package:knurl/data/data.dart';
+import 'package:knurl/data/vault.dart';
 import 'package:knurl/features/body/fuel_screen.dart';
+import 'package:knurl/features/nutrition/client/day_strip.dart';
+import 'package:knurl/features/nutrition/client/day_words.dart';
 import 'package:knurl/features/nutrition/client/nutrition_client_screen.dart';
 import 'package:knurl/features/nutrition/clients/nutrition_clients_screen.dart';
 import 'package:knurl/features/nutrition/foods/nutrition_foods_screen.dart';
@@ -326,6 +330,29 @@ void main() {
       });
     });
 
+    testWidgets('a note survives trying a suggestion', (t) async {
+      await openPlan(t, (stage) async {
+        await t.tap(find.text('Muscle'));
+        await t.beat();
+        final note = find.bySemanticsLabel('A note to Aarav');
+        for (var i = 0; i < 20 && note.evaluate().isEmpty; i++) {
+          await t.drag(find.byType(Scrollable).first, const Offset(0, -240));
+          await t.beat(200);
+        }
+        await t.enterText(find.byType(EditableText).last, 'Eat at your desk.');
+        await t.beat(300);
+        await t.drag(find.byType(Scrollable).first, const Offset(0, 4000));
+        await t.beat();
+        await t.tap(find.text('Fat loss'));
+        await t.beat();
+        await t.tap(find.text('Undo'));
+        await t.beat();
+        await t.tap(find.text('Save plan'));
+        await t.beat();
+        expect(stage.gym.dietOf(aarav).note, 'Eat at your desk.');
+      });
+    });
+
     testWidgets('meal ideas and a note arrive', (t) async {
       await openPlan(t, (stage) async {
         await tapOn(t, find.text('Lunch'));
@@ -472,6 +499,55 @@ void main() {
       });
     });
 
+    test('only food that can be looked at is waiting', () async {
+      final boot = await Boot.load(MemoryVault());
+      final who = boot.gym.person(aarav);
+      ClientLog ate(int daysAgo) => logOf(
+        boot.gym.copyWith(
+          dietNotes: const [],
+          meals: [
+            MealEntry(
+              id: 'test_meal',
+              memberId: aarav,
+              at: DateTime(2027, 3, 10 - daysAgo, 13),
+              slot: MealSlot.lunch,
+              foodId: 'roti',
+            ),
+          ],
+        ),
+        who,
+        dayOf(showTime),
+      );
+      for (final n in [0, 1, logDays]) {
+        expect(ate(n).unseen, 1, reason: '$n days ago');
+        expect(firstLook(ate(n)), n);
+        expect(n, lessThan(DayStrip.days));
+      }
+      expect(ate(logDays + 1).unseen, 0);
+      expect(ate(logDays + 1).lastMeal, isNotNull);
+    });
+
+    testWidgets('counts down to tomorrow in days', (t) async {
+      await onStage(
+        t,
+        const NutritionTodayScreen(),
+        as: ananya,
+        // The card is drawn again just after the full minute.
+        at: showTime.add(const Duration(milliseconds: 20)),
+        body: (stage, app) async {
+          onlyConsults(stage, [
+            consult(
+              AppointmentStatus.confirmed,
+              showTime.add(const Duration(days: 1)),
+            ),
+          ]);
+          await t.pumpWidget(app);
+          await t.beat(2200);
+          expect(find.bySemanticsLabel(RegExp('1 day to go')), findsOneWidget);
+        },
+      );
+    });
+
     testWidgets('accepting a request books it', (t) async {
       final at = showTime.add(const Duration(days: 1, minutes: -260));
       await open(
@@ -576,6 +652,39 @@ void main() {
         },
       );
     });
+  });
+
+  testWidgets('takes on the clients of someone who left', (t) async {
+    await open(
+      t,
+      const NutritionClientsScreen(),
+      (stage) async {
+        await t.tap(find.bySemanticsLabel('Add a client'));
+        await t.beat();
+        await t.enterText(
+          find.byType(EditableText).last,
+          stage.gym.person(aarav).name,
+        );
+        await t.beat();
+        expect(find.textContaining('Nobody by that name'), findsNothing);
+        await t.tap(find.text(stage.gym.person(aarav).name).last);
+        await t.beat();
+        expect(stage.gym.profileOf(aarav).nutritionistId, ananya);
+      },
+      before: (stage) {
+        as(stage, Persona.owner);
+        final left = stage.store.hire(
+          name: 'Noor Ali',
+          role: Role.nutritionist,
+          work: stage.gym.staff[ananya]!,
+        );
+        stage.store
+          ..assignCoach(aarav, left.id)
+          ..setActive(left.id, active: false)
+          ..setAccess(Role.nutritionist, Permission.editMembers, allowed: true);
+        as(stage, ananya);
+      },
+    );
   });
 
   group('one client', () {

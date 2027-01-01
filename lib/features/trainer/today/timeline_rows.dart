@@ -203,14 +203,17 @@ class _Faded extends StatelessWidget {
 }
 
 /// How a class or session went, or what is left to do for it.
-class _DutyState extends StatelessWidget {
+class _DutyState extends ConsumerWidget {
   const _DutyState({required this.duty, required this.t});
 
   final Duty duty;
   final DateTime t;
 
+  /// It took place, but nobody wrote it up.
+  static const _finish = StatusTag('Finish it', tone: Tone.accent);
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final k = context.k;
     Widget tick() => Icon(
       Ph.checkCircleFill,
@@ -222,14 +225,16 @@ class _DutyState extends StatelessWidget {
       MeetingDuty(:final appointment) => switch (appointment.status) {
         AppointmentStatus.done => tick(),
         AppointmentStatus.missed => const StatusTag('Missed', tone: Tone.warn),
-        // It took place, but nobody wrote it up.
-        _ when duty.isOverAt(t) => const StatusTag(
-          'Finish it',
-          tone: Tone.accent,
-        ),
+        _ when duty.isOverAt(t) => _finish,
         _ => const SizedBox.shrink(),
       },
-      ClassDuty() => duty.isOverAt(t) ? tick() : const SizedBox.shrink(),
+      ClassDuty() when !duty.isOverAt(t) => const SizedBox.shrink(),
+      ClassDuty(:final session) => switch (session.status) {
+        SessionStatus.scheduled || SessionStatus.live
+            when ref.watch(canProvider(Permission.takeAttendance)) =>
+          _finish,
+        _ => tick(),
+      },
     };
   }
 }

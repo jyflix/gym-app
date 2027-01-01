@@ -2,6 +2,7 @@
 library;
 
 export '../domain/domain.dart';
+export 'commands/visits.dart' show gateEarly;
 export 'exercises.dart';
 export 'foods.dart';
 export 'gym_queries.dart';

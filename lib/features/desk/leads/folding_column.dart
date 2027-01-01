@@ -112,12 +112,19 @@ class _FoldingColumnState extends State<FoldingColumn>
               child: Opacity(opacity: v.clamp(0, 1), child: child),
             );
           },
+          // The one that leaves may already be back in the column next to it.
           child: IgnorePointer(
             ignoring: f.leaving,
-            child: Container(
-              width: double.infinity,
-              padding: EdgeInsets.only(bottom: widget.gap),
-              child: f.child,
+            child: ExcludeSemantics(
+              excluding: f.leaving,
+              child: HeroMode(
+                enabled: !f.leaving,
+                child: Container(
+                  width: double.infinity,
+                  padding: EdgeInsets.only(bottom: widget.gap),
+                  child: f.child,
+                ),
+              ),
             ),
           ),
         ),

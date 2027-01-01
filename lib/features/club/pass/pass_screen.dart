@@ -52,7 +52,11 @@ class _PassScreenState extends ConsumerState<PassScreen> {
     if (me.role == Role.guest) {
       final lead = g.leadOf(me.id);
       if (lead?.stage == LeadStage.visited) return _Door.visited;
-      return lead?.trialAt == null ? _Door.noVisit : _Door.open;
+      final at = lead?.trialAt;
+      // A day that went by without them is as good as none.
+      return at == null || at.isBefore(dayOf(now()))
+          ? _Door.noVisit
+          : _Door.open;
     }
     return switch (g.membershipState(me.id)) {
       MembershipState.active || MembershipState.endingSoon => _Door.open,

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../haptics.dart';
@@ -102,28 +104,35 @@ class KButton extends StatelessWidget {
       scale: expand ? .975 : .95,
       radius: radius,
       label: label,
-      child: AnimatedContainer(
-        duration: Motion.base,
-        width: expand ? double.infinity : null,
-        constraints: BoxConstraints(minHeight: height, minWidth: height),
-        padding: EdgeInsets.symmetric(
-          horizontal: kind == KButtonKind.ghost ? pad * .6 : pad,
-          vertical: 6,
-        ),
-        decoration: BoxDecoration(
-          color: faded && kind != KButtonKind.ghost ? k.sunken : bg,
-          borderRadius: BorderRadius.circular(radius),
-        ),
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            AnimatedOpacity(
-              opacity: busy ? 0 : 1,
-              duration: Motion.fast,
-              child: content,
-            ),
-            if (busy) SpinningPlate(size: iconSize + 5, color: color),
-          ],
+      child: Padding(
+        // Keeps the touch target at 44 without making a small one look tall.
+        padding: EdgeInsets.symmetric(vertical: math.max(0, (44 - height) / 2)),
+        child: AnimatedContainer(
+          duration: Motion.base,
+          width: expand ? double.infinity : null,
+          constraints: BoxConstraints(
+            minHeight: height,
+            minWidth: math.max(44, height),
+          ),
+          padding: EdgeInsets.symmetric(
+            horizontal: kind == KButtonKind.ghost ? pad * .6 : pad,
+            vertical: 6,
+          ),
+          decoration: BoxDecoration(
+            color: faded && kind != KButtonKind.ghost ? k.sunken : bg,
+            borderRadius: BorderRadius.circular(radius),
+          ),
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              AnimatedOpacity(
+                opacity: busy ? 0 : 1,
+                duration: Motion.fast,
+                child: content,
+              ),
+              if (busy) SpinningPlate(size: iconSize + 5, color: color),
+            ],
+          ),
         ),
       ),
     );

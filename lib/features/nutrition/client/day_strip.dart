@@ -4,8 +4,8 @@ import '../../../core/core.dart';
 import '../log/client_log.dart';
 import '../log/day_dots.dart';
 
-/// The last seven days on the floor. Each has its tiny plate, the chosen one
-/// stands on a tray that slides along.
+/// The last seven days and today, on the floor. Each has its tiny plate, the
+/// chosen one stands on a tray that slides along.
 class DayStrip extends StatelessWidget {
   const DayStrip({
     super.key,
@@ -20,7 +20,7 @@ class DayStrip extends StatelessWidget {
   final int daysAgo;
   final ValueChanged<int> onChanged;
 
-  static const days = 7;
+  static const days = logDays + 1;
 
   @override
   Widget build(BuildContext context) {

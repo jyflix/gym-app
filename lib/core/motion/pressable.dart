@@ -67,6 +67,11 @@ class _PressableState extends State<Pressable>
     widget.onTap?.call();
   }
 
+  void _hold() {
+    Haptics.fire(Haptic.medium);
+    widget.onLongPress?.call();
+  }
+
   @override
   void dispose() {
     _press.dispose();
@@ -105,6 +110,9 @@ class _PressableState extends State<Pressable>
       hint: widget.hint,
       excludeSemantics: widget.label != null,
       onTap: widget.label != null && widget.onTap != null ? _tap : null,
+      onLongPress: widget.label != null && widget.onLongPress != null
+          ? _hold
+          : null,
       child: FocusableActionDetector(
         enabled: _enabled,
         mouseCursor: _enabled ? SystemMouseCursors.click : MouseCursor.defer,
@@ -123,12 +131,7 @@ class _PressableState extends State<Pressable>
           onTapUp: _enabled ? _up : null,
           onTapCancel: _enabled ? _up : null,
           onTap: widget.onTap == null ? null : _tap,
-          onLongPress: widget.onLongPress == null
-              ? null
-              : () {
-                  Haptics.fire(Haptic.medium);
-                  widget.onLongPress!();
-                },
+          onLongPress: widget.onLongPress == null ? null : _hold,
           child: child,
         ),
       ),

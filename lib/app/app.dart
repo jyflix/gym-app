@@ -1,3 +1,4 @@
+import 'package:flutter/gestures.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -20,6 +21,7 @@ class KnurlApp extends ConsumerWidget {
     return MaterialApp.router(
       title: 'KNURL',
       debugShowCheckedModeBanner: false,
+      scrollBehavior: const _Hands(),
       routerConfig: ref.watch(routerProvider),
       theme: buildKTheme(plate, Brightness.light, colourless: colourless),
       darkTheme: buildKTheme(plate, Brightness.dark, colourless: colourless),
@@ -33,6 +35,18 @@ class KnurlApp extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// Lists move under a mouse as they do under a thumb, for tablets with a mouse
+/// and for the preview in a browser.
+class _Hands extends MaterialScrollBehavior {
+  const _Hands();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => PointerDeviceKind.values.toSet();
+
+  @override
+  Widget buildScrollbar(_, Widget child, _) => child;
 }
 
 /// Applies comfort settings on top of what the phone asks for.

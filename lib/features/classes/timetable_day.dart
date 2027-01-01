@@ -9,6 +9,7 @@ import '../../data/data.dart';
 import 'booking.dart';
 import 'class_kind.dart';
 import 'class_words.dart';
+import 'free_class.dart';
 import 'session_ticket.dart';
 
 /// The classes of one day, by time. Today has a line where now is, and folds
@@ -71,7 +72,7 @@ class _TimetableDayState extends ConsumerState<TimetableDay> {
     }
 
     final guest = me.role == Role.guest;
-    final free = guest && gym.leadOf(me.id)?.sessionId == null;
+    final free = guest && freeClassLeft(gym, me.id);
     Widget ticket(ClassSession s) {
       final spot = Spot.of(s, me.id, t);
       return Padding(

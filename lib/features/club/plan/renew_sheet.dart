@@ -14,7 +14,11 @@ Future<Payment?> renewPlan(BuildContext context, WidgetRef ref) async {
   final gym = ref.read(gymProvider);
   final me = ref.read(meProvider);
   if (me == null) return null;
-  final mine = gym.memberships[me.id];
+  // Paying ends a break, and the days of it come back first.
+  final mine = switch (gym.memberships[me.id]) {
+    final m? when m.frozenSince != null => m.thaw(now()),
+    final m => m,
+  };
   final left = mine == null ? 0 : daysBetween(now(), mine.end);
   final choice = _Choice(
     ref.read(gymProvider.notifier),
@@ -31,9 +35,10 @@ Future<Payment?> renewPlan(BuildContext context, WidgetRef ref) async {
       choice: choice,
       plans: gym.plans,
       current: mine?.planId,
+      left: left,
       base: left > 0 ? mine!.end : now(),
     ),
-    footer: (context) => _PayButton(choice: choice, memberId: me.id),
+    footer: (context) => _PayButton(choice: choice),
   );
   // The sheet still shows the choice while it slides away.
   Future.delayed(const Duration(milliseconds: 400), choice.dispose);
@@ -101,12 +106,16 @@ class _Plans extends StatefulWidget {
     required this.choice,
     required this.plans,
     required this.current,
+    required this.left,
     required this.base,
   });
 
   final _Choice choice;
   final List<Plan> plans;
   final String? current;
+
+  /// Days that are paid for already.
+  final int left;
 
   /// The day the new time starts.
   final DateTime base;
@@ -147,6 +156,20 @@ class _PlansState extends State<_Plans> {
               value: plan.id,
               current: widget.current,
               onChanged: choice.pick,
+            ),
+            // The days that are left move over to the new plan.
+            SmoothSize(
+              duration: Motion.base,
+              alignment: Alignment.topLeft,
+              child: widget.left <= 0 || plan.id == widget.current
+                  ? const SizedBox(width: double.infinity)
+                  : Padding(
+                      padding: const EdgeInsets.only(top: Gap.md),
+                      child: Text(
+                        '${plan.name} starts today. It also counts for the ${Fmt.count(widget.left, 'day')} you have left.',
+                        style: KType.caption.tint(k.warn),
+                      ),
+                    ),
             ),
             const V(Gap.xl),
             Shake(
@@ -220,10 +243,9 @@ class _PlansState extends State<_Plans> {
 }
 
 class _PayButton extends ConsumerStatefulWidget {
-  const _PayButton({required this.choice, required this.memberId});
+  const _PayButton({required this.choice});
 
   final _Choice choice;
-  final String memberId;
 
   @override
   ConsumerState<_PayButton> createState() => _PayButtonState();
@@ -239,15 +261,12 @@ class _PayButtonState extends ConsumerState<_PayButton> {
     );
     if (method == null || !mounted) return;
     final store = ref.read(gymProvider.notifier);
-    final m = ref.read(gymProvider).memberships[widget.memberId];
     Payment? payment;
-    final ok = attempt(context, () {
-      // Someone who cancelled and comes back keeps the days that are left.
-      if (m != null && m.cancelled && m.end.isAfter(now())) {
-        store.setAutoRenew(on: true);
-      }
-      payment = store.buyPlan(choice.plan.id, method, code: choice.code);
-    });
+    final ok = attempt(
+      context,
+      () =>
+          payment = store.buyPlan(choice.plan.id, method, code: choice.code),
+    );
     if (ok && mounted) Navigator.pop(context, payment);
   }
 

@@ -227,18 +227,16 @@ class _FallingState extends State<_Falling> with TickerProviderStateMixin {
       builder: (context, child) {
         final space = _space.value.clamp(0.0, 1.0);
         final glow = 1 - Curves.easeIn.transform(_glow.value);
-        return ClipRect(
-          child: Align(
-            alignment: Alignment.bottomCenter,
-            heightFactor: space,
-            child: Transform.translate(
-              offset: Offset(0, -34 * (1 - _fall.value)),
-              child: Opacity(
-                opacity: widget.leaving ? space : 1,
-                child: ColoredBox(
-                  color: Color.lerp(k.surface, k.accentSoft, glow)!,
-                  child: child,
-                ),
+        return FoldAway(
+          amount: space,
+          alignment: Alignment.bottomCenter,
+          child: Transform.translate(
+            offset: Offset(0, -34 * (1 - _fall.value)),
+            child: Opacity(
+              opacity: widget.leaving ? space : 1,
+              child: ColoredBox(
+                color: Color.lerp(k.surface, k.accentSoft, glow)!,
+                child: child,
               ),
             ),
           ),

@@ -120,6 +120,16 @@ class const Visit({
     'by': ?by,
   };
 
+  /// The same visit, as if nobody had left.
+  Visit get reopened => Visit(
+    id: id,
+    personId: personId,
+    inAt: inAt,
+    zone: zone,
+    kind: kind,
+    by: by,
+  );
+
   Visit copyWith({DateTime? outAt, Zone? zone}) => Visit(
     id: id,
     personId: personId,

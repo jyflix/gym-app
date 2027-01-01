@@ -46,20 +46,39 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
   void initState() {
     super.initState();
     final gym = ref.read(gymProvider);
-    _planId =
-        (gym.plans.where((p) => p.active && p.popular).firstOrNull ??
-                gym.plans.where((p) => p.active).firstOrNull)
-            ?.id;
+    _planId = _firstChoice;
     final lead = widget.leadId == null ? null : gym.lead(widget.leadId!);
     if (lead != null) _use(lead);
   }
 
+  String? get _firstChoice {
+    final plans = ref.read(gymProvider).plans.where((p) => p.active);
+    return (plans.where((p) => p.popular).firstOrNull ?? plans.firstOrNull)?.id;
+  }
+
   void _use(Lead lead) {
     _lead = lead;
-    _name.text = lead.name;
-    _phone.text = lead.phone;
+    _name.text = _account?.name ?? lead.name;
+    if (ref.read(canProvider(Permission.viewContacts))) {
+      _phone.text = _onFile;
+    }
     _goal = lead.goal;
+    // There is no day pass for them, so it can't stay picked.
+    _planId ??= _firstChoice;
   }
+
+  /// The account of the contact, when they have one already.
+  Person? get _account => ref.read(gymProvider).personOrNull(_lead?.personId);
+
+  /// The number of the contact that we know.
+  String get _onFile => switch (_account?.phone) {
+    final phone? when phone.isNotEmpty => phone,
+    _ => _lead?.phone ?? '',
+  };
+
+  /// What was typed, or what we know when they may not see it.
+  String get _number =>
+      _phone.text.trim().isEmpty ? _onFile : _phone.text.trim();
 
   @override
   void dispose() {
@@ -101,15 +120,22 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
       if (plan == null) {
         final payment = store.sellDayPass(
           name: _name.text,
-          phone: _phone.text,
+          phone: _number,
           method: method,
         );
         joined = (personId: payment.personId ?? '', payment: payment);
         return;
       }
+      // What they put right at the counter goes into their account.
+      final name = _name.text.trim();
+      if (_account case final who?
+          when who.name != name || who.phone != _number) {
+        store.savePerson(who.copyWith(name: name, phone: _number));
+      }
       final person = store.registerMember(
-        name: _name.text,
-        phone: _phone.text,
+        name: name,
+        phone: _number,
+        email: _lead?.email ?? '',
         planId: plan.id,
         method: method,
         goal: _goal,
@@ -197,6 +223,9 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
                     phone: _phone,
                     goal: _goal,
                     lead: _lead,
+                    hidden:
+                        _onFile.isNotEmpty &&
+                        !ref.watch(canProvider(Permission.viewContacts)),
                     onGoal: (g) => setState(() => _goal = g),
                     onLead: (lead) => setState(() => _use(lead)),
                     onDone: _toPlan,

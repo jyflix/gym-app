@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -311,6 +312,36 @@ void main() {
       );
     });
 
+    testWidgets('closing the sheet once the bolt is tight finishes the job', (
+      tester,
+    ) async {
+      await onStage(
+        tester,
+        const JobsScreen(),
+        as: _ravi,
+        routes: techRoutes,
+        body: (stage, app) async {
+          final job = _job(stage, (t) => t.status == TicketStatus.doing);
+          await tester.open(app);
+          // At once, and while the sheet would close by itself.
+          await tester.hit(find.text(job.title));
+          await tester.hit(find.text('Finish'));
+          final g = await tester.startGesture(
+            tester.getCenter(find.byType(TightenButton)),
+          );
+          await tester.beat(1700);
+          await g.up();
+          expect(find.text('Tight'), findsWidgets);
+          await tester.beat(400);
+          await tester.tapAt(const Offset(200, 20));
+          await tester.beat(1600);
+          expect(_again(stage, job).status, TicketStatus.done);
+          // The page below is still there.
+          expect(find.byType(JobScreen), findsOneWidget);
+        },
+      );
+    });
+
     testWidgets('a finished job tells everyone who should know', (
       tester,
     ) async {
@@ -581,6 +612,31 @@ void main() {
           expect(left(), 1);
           expect(find.text('1 to go'), findsWidgets);
           expect(find.text('Looks good'), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('starts over the next morning', (tester) async {
+      await onStage(
+        tester,
+        const RoundScreen(),
+        as: _ravi,
+        body: (stage, app) async {
+          for (final c in stage.gym.rounds) {
+            if (!c.doneOn(showTime)) stage.store.tickRound(c.id);
+          }
+          await tester.open(app);
+          expect(find.text('Round done'), findsWidgets);
+          final morning = showTime.add(const Duration(hours: 15));
+          await withClock(Clock.fixed(morning), () async {
+            stage.store.catchUp();
+            await tester.beat();
+            expect(find.text('Round done'), findsNothing);
+            await tester.hit(find.text('Looks good'));
+            expect(stage.gym.rounds.where((c) => c.doneOn(morning)), [
+              isA<RoundCheck>(),
+            ]);
+          });
         },
       );
     });

@@ -7,6 +7,7 @@ import '../domain/domain.dart';
 import 'gym_queries.dart';
 import 'gym_store.dart';
 import 'prefs.dart';
+import 'seed/seed.dart';
 import 'session.dart';
 
 /// People who are writing to the signed-in person right now.
@@ -16,6 +17,7 @@ class TypingNow extends Notifier<Set<String>> {
 
   void start(String id) => state = {...state, id};
   void stop(String id) => state = {...state}..remove(id);
+  void clear() => state = const {};
 }
 
 final typingProvider = NotifierProvider<TypingNow, Set<String>>(TypingNow.new);
@@ -27,7 +29,7 @@ class LiveClub {
   LiveClub(this._ref) {
     _ref.listen<bool>(
       prefsProvider.select((p) => p.liveClub),
-      (_, on) => on ? _start() : _stop(),
+      (_, on) => on ? _start() : pause(),
       fireImmediately: true,
     );
     _ref.listen<int>(gymProvider.select((g) => g.messages.length), (
@@ -64,10 +66,19 @@ class LiveClub {
   }
 
   /// Pause while the app is in the background.
-  void pause() => _stop();
+  void pause() {
+    _stop();
+    // Whoever was writing would do so forever.
+    if (_ref.read(typingProvider).isNotEmpty) {
+      _ref.read(typingProvider.notifier).clear();
+    }
+  }
 
   void resume() {
-    if (_ref.read(prefsProvider).liveClub) _start();
+    if (!_ref.read(prefsProvider).liveClub) return;
+    _start();
+    // The answer that was on its way.
+    _maybeAnswer();
   }
 
   void _maybeAnswer() {
@@ -77,6 +88,8 @@ class LiveClub {
     final last = gym.messages.lastOrNull;
     if (last == null || last.from != me) return;
     final other = gym.person(last.to);
+    // The demo member and people who signed up speak for themselves.
+    if (!other.role.isStaff && !demoCrowd.contains(other.id)) return;
     _later(1100, () {
       // They open the message before they start to write.
       _ref.read(gymProvider.notifier).readThread(last.from, reader: other.id);

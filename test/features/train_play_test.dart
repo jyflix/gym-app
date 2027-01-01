@@ -1,4 +1,4 @@
-import 'package:clock/clock.dart';
+import 'package:clock/clock.dart' hide now;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -800,6 +800,293 @@ void main() {
       await third.read(activeWorkoutProvider.notifier).ready;
       expect(third.read(activeWorkoutProvider), isNull);
     });
+  });
+
+  /// A workout of two planks, whose clock has just been started.
+  Future<void> onPlank(
+    WidgetTester tester,
+    Future<void> Function(Stage stage) body,
+  ) => onStage(
+    tester,
+    const WorkoutPlayer(),
+    as: Persona.member,
+    body: (stage, app) => _livingClock(tester, () async {
+      _workoutOf(stage).begin(
+        name: 'Core',
+        plan: const [PlannedExercise(exerciseId: 'plank', sets: 3, reps: 20)],
+      );
+      await tester.pumpWidget(app);
+      await tester.beat(1500);
+      await tester.tap(find.byType(Slab));
+      await tester.beat(6000);
+      expect(_running(stage)!.clock, isNotNull);
+      await body(stage);
+    }),
+  );
+
+  testWidgets('a running clock counts for no other set', (tester) async {
+    await onPlank(tester, (stage) async {
+      _workoutOf(stage).tickSet(0, 0);
+      await tester.beat(900);
+      expect(_running(stage)!.clock, isNull);
+      await tester.beat(30 * 1000);
+      expect(_running(stage)!.setsDone, 1);
+    });
+    await onPlank(tester, (stage) async {
+      _workoutOf(stage).removeSet(0, 0);
+      await tester.beat(30 * 1000);
+      expect(_running(stage)!.setsDone, 0);
+    });
+    await onPlank(tester, (stage) async {
+      _workoutOf(stage).editSet(0, 0, reps: 60);
+      await tester.beat(30 * 1000);
+      expect(_running(stage)!.setsDone, 0);
+    });
+    // What happens to a later set is nothing to stop for.
+    await onPlank(tester, (stage) async {
+      _workoutOf(stage)
+        ..editSet(0, 2, reps: 60)
+        ..removeSet(0, 1);
+      await tester.beat(30 * 1000);
+      expect(_running(stage)!.setsDone, 1);
+    });
+  });
+
+  testWidgets('a double tap does one thing', (tester) async {
+    await onStage(
+      tester,
+      const WorkoutPlayer(),
+      as: Persona.member,
+      routes: trainRoutes,
+      body: (stage, app) => _livingClock(tester, () async {
+        stage.container
+            .read(prefsProvider.notifier)
+            .change((p) => p.copyWith(autoRest: false));
+        _workoutOf(stage).begin(
+          name: 'Short',
+          plan: const [PlannedExercise(exerciseId: 'push_up', sets: 2)],
+        );
+        await tester.pumpWidget(app);
+        await tester.beat(1500);
+        for (final done in [1, 2]) {
+          await tester.tap(find.byType(Slab));
+          await tester.beat(120);
+          await tester.tap(find.byType(Slab));
+          await tester.beat(900);
+          expect(_running(stage)!.setsDone, done);
+        }
+        expect(find.byType(WorkoutPlayer), findsOneWidget);
+        await _press(tester);
+        expect(find.byType(DoneScreen), findsOneWidget);
+      }),
+    );
+  });
+
+  testWidgets('a clock that is put back does not stretch a break', (
+    tester,
+  ) async {
+    await onStage(
+      tester,
+      const WorkoutPlayer(),
+      as: Persona.member,
+      body: (stage, app) async {
+        var back = Duration.zero;
+        final from = tester.binding.clock.now();
+        DateTime time() => showTime
+            .add(tester.binding.clock.now().difference(from))
+            .subtract(back);
+        Future<void> away() async {
+          back += const Duration(hours: 1);
+          for (final s in const [
+            AppLifecycleState.inactive,
+            AppLifecycleState.hidden,
+            AppLifecycleState.inactive,
+            AppLifecycleState.resumed,
+          ]) {
+            tester.binding.handleAppLifecycleStateChanged(s);
+          }
+          await tester.beat(900);
+        }
+
+        await withClock(Clock(time), () async {
+          _workoutOf(stage).begin(
+            name: 'Core',
+            plan: const [PlannedExercise(exerciseId: 'plank', reps: 20)],
+          );
+          _doSets(_workoutOf(stage), 1);
+          final length = _running(stage)!.rest!.length;
+          await tester.pumpWidget(app);
+          await tester.beat(1500);
+          await away();
+          final rest = _running(stage)!.rest!;
+          expect(rest.length, length);
+          expect(rest.until.difference(now()), lessThanOrEqualTo(length));
+
+          await tester.tap(find.text('Skip rest'));
+          await tester.beat(900);
+          await tester.tap(find.byType(Slab));
+          await tester.beat(900);
+          await away();
+          expect(
+            _running(stage)!.clock!.difference(now()),
+            lessThanOrEqualTo(ActiveWorkoutStore.lead),
+          );
+          await tester.beat(25 * 1000);
+          expect(_running(stage)!.setsDone, 2);
+        });
+      },
+    );
+  });
+
+  testWidgets('hours without a set are not part of the workout', (
+    tester,
+  ) async {
+    await onStage(
+      tester,
+      const SizedBox(),
+      as: Persona.member,
+      body: (stage, _) async {
+        final store = _workoutOf(stage);
+        int minutesAfter(List<(Duration, VoidCallback)> steps) {
+          var t = showTime;
+          return withClock(Clock(() => t), () {
+            store
+              ..drop()
+              ..begin(
+                name: 'Mixed',
+                plan: const [
+                  PlannedExercise(exerciseId: 'push_up', sets: 9),
+                  PlannedExercise(exerciseId: 'run', sets: 1, reps: 7200),
+                ],
+              );
+            for (final (wait, act) in steps) {
+              t = t.add(wait);
+              act();
+            }
+            store.finish();
+            return _running(stage)!.elapsed(t).inMinutes;
+          });
+        }
+
+        // Opened at noon, trained in the evening.
+        const pause = Duration(minutes: 3);
+        for (final first in [store.complete, () => store.tickSet(0, 0)]) {
+          final m = minutesAfter([
+            (const Duration(hours: 6), first),
+            (pause, store.complete),
+          ]);
+          expect(m, inInclusiveRange(3, 15));
+        }
+        // Left open overnight, with one more set the next day.
+        expect(
+          minutesAfter([
+            (const Duration(minutes: 10), store.complete),
+            (const Duration(minutes: 30), store.complete),
+            (const Duration(hours: 20), store.complete),
+            // Taking the last one back and ticking it again changes nothing.
+            (pause, () => store.tickSet(0, 2)),
+            (pause, () => store.tickSet(0, 2)),
+          ]),
+          inInclusiveRange(40, 55),
+        );
+        // A long warm-up counts, and so does a run of two hours.
+        expect(
+          minutesAfter([(const Duration(minutes: 45), store.complete)]),
+          45,
+        );
+        expect(
+          minutesAfter([
+            (Duration.zero, () => store.goTo(1)),
+            (const Duration(minutes: 125), store.complete),
+          ]),
+          125,
+        );
+      },
+    );
+  });
+
+  testWidgets('going round again starts at week one', (tester) async {
+    await onStage(
+      tester,
+      const TrainScreen(),
+      as: Persona.member,
+      routes: trainRoutes,
+      body: (stage, app) => _livingClock(tester, () async {
+        const day = ProgramDay(
+          name: 'Only day',
+          items: [PlannedExercise(exerciseId: 'push_up', sets: 1)],
+        );
+        final program = stage.gym
+            .programOf(Persona.member)!
+            .copyWith(weeks: 1, days: const [day]);
+        stage.container.read(sessionProvider.notifier).enter(Persona.trainer);
+        stage.store.saveProgram(program);
+        stage.store.assignProgram(Persona.member, program.id);
+        stage.container.read(sessionProvider.notifier).enter(Persona.member);
+        stage.store.finishWorkout(
+          name: day.name,
+          start: now(),
+          minutes: 5,
+          sets: const [LoggedSet(exerciseId: 'push_up', reps: 10)],
+          programId: program.id,
+        );
+        await tester.pumpWidget(app);
+        await tester.beat(1500);
+        expect(find.textContaining('weeks done'), findsOneWidget);
+        await tester.tap(find.text('Go round again'));
+        await tester.beat(1500);
+        expect(find.byType(WorkoutPlayer), findsOneWidget);
+        final a = stage.gym.assignments[Persona.member]!;
+        expect(a.programId, program.id);
+        expect(a.done, 0);
+        await tester.tap(_said('Leave the workout running'));
+        await tester.beat(1500);
+        expect(find.text('Week 1 of 1'), findsOneWidget);
+      }),
+    );
+  });
+
+  testWidgets('nobody has to say how it felt', (tester) async {
+    await onStage(
+      tester,
+      _After((s) {
+        s.beginNext();
+        _doSets(s, 1);
+        s.finish();
+      }, const DoneScreen()),
+      as: Persona.member,
+      body: (stage, app) => _livingClock(tester, () async {
+        await tester.pumpWidget(app);
+        await tester.beat(9000);
+        await tester.tap(find.text('Done'));
+        await tester.beat(900);
+        expect(stage.gym.workoutsOf(Persona.member).first.feel, 0);
+      }),
+    );
+  });
+
+  testWidgets('the strip is easy to hit, and the list leads there too', (
+    tester,
+  ) async {
+    await onStage(
+      tester,
+      const WorkoutPlayer(),
+      as: Persona.member,
+      body: (stage, app) => _livingClock(tester, () async {
+        await tester.pumpWidget(app);
+        await tester.beat(1500);
+        final next = _running(stage)!.items[1];
+        final label =
+            '${next.exercise.name}, 0 of ${next.sets.length} sets done';
+        expect(tester.getSize(_said(label)).height, greaterThanOrEqualTo(44));
+        await tester.tap(_said('All sets'));
+        await tester.beat(900);
+        await tester.tap(find.text(next.exercise.name).last);
+        await tester.beat(900);
+        expect(_running(stage)!.at, 1);
+        expect(find.text('Add an exercise'), findsNothing);
+      }),
+    );
   });
 
   group('loading the bar', () {

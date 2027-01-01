@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../haptics.dart';
 import '../icons.dart';
+import '../motion/fold_away.dart';
 import '../motion/spring_builder.dart';
 import '../motion/springs.dart';
 import '../theme/palette.dart';
@@ -176,9 +177,10 @@ class _SwipeAwayState extends State<SwipeAway> with TickerProviderStateMixin {
       CustomSemanticsAction(label: widget.label): () =>
           _leave(widget.deletes ? -1 : 1),
     },
-    child: SizeTransition(
-      sizeFactor: _space.drive(CurveTween(curve: Motion.move)),
-      alignment: Alignment.topCenter,
+    child: AnimatedBuilder(
+      animation: _space,
+      builder: (context, child) =>
+          FoldAway(amount: Motion.move.transform(_space.value), child: child!),
       child: GestureDetector(
         onHorizontalDragStart: (_) => _gone ? null : _x.stop(),
         onHorizontalDragUpdate: _drag,

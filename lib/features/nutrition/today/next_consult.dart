@@ -157,7 +157,7 @@ class _Countdown extends StatelessWidget {
         ? (minutes, 'min')
         : minutes < 60 * 24
         ? (minutes ~/ 60, 'h')
-        : (left.inHours ~/ 24, left.inHours < 48 ? 'day' : 'days');
+        : (minutes ~/ (60 * 24), minutes < 60 * 48 ? 'day' : 'days');
     return _Stack(
       unit: unit,
       label: '$n $unit to go',

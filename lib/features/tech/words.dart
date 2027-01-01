@@ -52,11 +52,18 @@ extension JobWords on Ticket {
   DateTime? get workingSince =>
       status == TicketStatus.doing ? resumed ?? started ?? opened : null;
 
-  /// When it began to wait for parts.
-  DateTime get waitingSince => updates.lastOrNull?.at ?? started ?? opened;
+  /// What was written when the parts were ordered. Notes can come after it.
+  TicketUpdate? get _order =>
+      updates.where((u) => u.order).lastOrNull ?? updates.lastOrNull;
 
-  /// The last thing somebody wrote.
-  String get lastWord => updates.lastOrNull?.text ?? '';
+  /// When it began to wait for parts.
+  DateTime get waitingSince => _order?.at ?? started ?? opened;
+
+  /// What matters most of all that was written: the order while it waits for
+  /// parts, the last words otherwise.
+  String get lastWord =>
+      (status == TicketStatus.waiting ? _order : updates.lastOrNull)?.text ??
+      '';
 }
 
 extension MachineWords on Machine {

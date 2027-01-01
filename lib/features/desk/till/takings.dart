@@ -36,6 +36,7 @@ class _TakingsState extends ConsumerState<Takings> {
   Widget build(BuildContext context) {
     final k = context.k;
     ref.watch(gymProvider.select((g) => g.payments));
+    ref.watch(gymProvider.select((_) => dayOf(now())));
     final sales = takenToday(ref.read(gymProvider));
     if (sales.isEmpty) {
       return EmptyState(

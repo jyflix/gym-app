@@ -35,15 +35,25 @@ class _PauseState extends ConsumerState<_Pause> {
       if (s.start.isAfter(now()) && s.start.isBefore(_back)) s,
   ];
 
+  /// Time with a coach or for food that would fall into the break, too.
+  List<Appointment> get _sessions => [
+    for (final a in ref.read(gymProvider).appointmentsFor(_me.id))
+      if (a.isOpen && a.start.isAfter(now()) && a.start.isBefore(_back)) a,
+  ];
+
   void _pause() {
     final store = ref.read(gymProvider.notifier);
     final missed = _missed;
+    final sessions = _sessions;
     final ok = attempt(
       context,
       () {
         store.pausePlan(_days.round());
         for (final s in missed) {
           store.cancelBooking(s.id);
+        }
+        for (final a in sessions) {
+          store.cancelAppointment(a.id);
         }
       },
       done: 'Paused. See you on ${Fmt.date(_back)}.',
@@ -52,11 +62,32 @@ class _PauseState extends ConsumerState<_Pause> {
     if (ok) Navigator.pop(context);
   }
 
+  /// What they give up for the break, or null when nothing is planned.
+  String? _warning() {
+    final missed = _missed.length;
+    final sessions = _sessions;
+    if (missed + sessions.length == 0) return null;
+    final what = [
+      if (missed > 0) missed == 1 ? 'a class' : '$missed classes',
+      if (sessions case [final one])
+        'a session with ${ref.read(gymProvider).person(one.staffId).firstName}'
+      else if (sessions.isNotEmpty)
+        '${sessions.length} sessions',
+    ].join(' and ');
+    final late = sessions.any(
+      (a) =>
+          a.status == AppointmentStatus.confirmed &&
+          a.start.difference(now()).inHours < 4,
+    );
+    return 'You have $what in that time. We cancel ${missed + sessions.length == 1 ? 'it' : 'them'} for you.'
+        '${late ? ' What starts in less than four hours is still charged.' : ''}';
+  }
+
   @override
   Widget build(BuildContext context) {
     final k = context.k;
     final days = _days.round();
-    final missed = _missed.length;
+    final warning = _warning();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -81,23 +112,18 @@ class _PauseState extends ConsumerState<_Pause> {
             _DateRow('Back on', Fmt.date(_back)),
             _DateRow(
               'The plan then ends',
-              Fmt.fullDate(_plan.end.add(Duration(days: days))),
+              Fmt.fullDate(_plan.freeze(now(), _back).lastDay),
             ),
           ],
         ),
         SmoothSize(
           duration: Motion.base,
           alignment: Alignment.topLeft,
-          child: missed == 0
+          child: warning == null
               ? const SizedBox(width: double.infinity)
               : Padding(
                   padding: const EdgeInsets.only(top: Gap.md),
-                  child: Text(
-                    missed == 1
-                        ? 'You booked a class in that time. We give the spot to someone else.'
-                        : 'You booked $missed classes in that time. We give the spots to others.',
-                    style: KType.caption.tint(k.warn),
-                  ),
+                  child: Text(warning, style: KType.caption.tint(k.warn)),
                 ),
         ),
         const V(Gap.xl),

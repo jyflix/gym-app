@@ -68,7 +68,7 @@ String dayName(DateTime day) => switch (daysBetween(now(), day)) {
 /// The day a nutritionist looks at first: the latest one that is over and has
 /// food on it. Today when there is none.
 int firstLook(ClientLog log) {
-  for (var ago = 1; ago < logDays; ago++) {
+  for (var ago = 1; ago <= logDays; ago++) {
     if (log.daysAgo(ago) != null) return ago;
   }
   return 0;

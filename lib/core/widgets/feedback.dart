@@ -215,6 +215,12 @@ class Delta extends StatelessWidget {
               : Ph.arrowDown,
           size: 13,
           color: color,
+          // Said out loud, unless the text has a sign of its own.
+          semanticLabel: flat || text.startsWith(RegExp('[+−-]'))
+              ? null
+              : change > 0
+              ? 'Up'
+              : 'Down',
         ),
         const H(3),
         Flexible(

@@ -57,6 +57,9 @@ class const MealEntry({
 
   /// Servings.
   final double qty = 1,
+
+  /// When it was written down, which can be days after [at].
+  final DateTime? logged,
 }) {
   new fromJson(Json j)
     : this(
@@ -66,7 +69,10 @@ class const MealEntry({
         slot: enumIn(MealSlot.values, j['slot'], MealSlot.snack),
         foodId: j['foodId'] as String,
         qty: (j['qty'] as num? ?? 1).toDouble(),
+        logged: dateInOrNull(j['logged']),
       );
+
+  DateTime get written => logged ?? at;
 
   MealEntry copyWith({double? qty}) => MealEntry(
     id: id,
@@ -75,6 +81,7 @@ class const MealEntry({
     slot: slot,
     foodId: foodId,
     qty: qty ?? this.qty,
+    logged: logged,
   );
 
   Json toJson() => {
@@ -84,6 +91,7 @@ class const MealEntry({
     'slot': slot.name,
     'foodId': foodId,
     'qty': qty,
+    if (logged != null) 'logged': dateOut(logged!),
   };
 }
 

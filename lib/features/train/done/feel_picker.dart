@@ -10,6 +10,7 @@ class FeelPicker extends StatelessWidget {
   final int? value;
   final ValueChanged<int> onChanged;
 
+  /// The history uses the same ones.
   static const words = ['Rough', 'Heavy', 'Okay', 'Good', 'Great'];
 
   @override

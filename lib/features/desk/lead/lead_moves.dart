@@ -5,6 +5,7 @@ import 'package:url_launcher/url_launcher.dart';
 import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../../shared/call.dart';
 import '../leads/lead_words.dart';
 
 /// Opens [uri] outside the app. Returns false when this device can't.
@@ -16,20 +17,14 @@ Future<bool> launchOutside(Uri uri) async {
   }
 }
 
-/// Starts a phone call. Shows the number when this device can't call, unless
-/// [quiet].
-Future<void> dial(BuildContext context, Lead lead, {bool quiet = false}) async {
-  final number = lead.phone.replaceAll(RegExp('[^0-9+]'), '');
-  final calling = await launchOutside(Uri(scheme: 'tel', path: number));
-  if (calling || quiet || !context.mounted) return;
-  KToast.show(
-    context,
-    '${firstNameOf(lead)} is at ${lead.phone}',
-    icon: Ph.phoneFill,
-    tone: Tone.neutral,
-    stay: const Duration(seconds: 6),
-  );
-}
+/// Calls [lead]. Shows the number when this device can't call, unless [quiet].
+Future<void> dial(BuildContext context, Lead lead, {bool quiet = false}) =>
+    callNumber(
+      context,
+      name: firstNameOf(lead),
+      phone: lead.phone,
+      quiet: quiet,
+    );
 
 /// Opens WhatsApp with a greeting that fits where they are.
 Future<void> writeOnWhatsApp(

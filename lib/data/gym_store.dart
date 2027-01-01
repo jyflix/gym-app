@@ -89,6 +89,82 @@ class GymStore extends GymCommands
       );
     }
 
+    // Pauses that ran out, and renewals. The traffic history ends on the day
+    // before the club was last brought up to date. What had run out by then
+    // stays that way.
+    final last = g.traffic.isEmpty
+        ? today
+        : DateTime(
+            g.traffic.last.day.year,
+            g.traffic.last.day.month,
+            g.traffic.last.day.day + 1,
+          );
+    final memberships = <String, Membership>{};
+    final profiles = {...g.profiles};
+    final renewals = <Payment>[];
+    final told = <Notice>[];
+    var changed = false;
+    for (final MapEntry(key: id, value: m) in g.memberships.entries) {
+      var next = m;
+      if (m.frozenUntil != null && !t.isBefore(m.frozenUntil!)) {
+        next = next.thaw(m.frozenUntil!);
+      }
+      final plan = g.planById(next.planId);
+      final who = g.person(id);
+      while (plan != null &&
+          who.active &&
+          next.autoRenew &&
+          !next.cancelled &&
+          next.frozenSince == null &&
+          next.end.isBefore(t) &&
+          !next.end.isBefore(last)) {
+        final at = next.end;
+        final key = '${id}_${at.millisecondsSinceEpoch ~/ 1000}';
+        next = paidPlan(id, plan, at, old: next);
+        final profile = profiles[id] ?? MemberProfile(id: id);
+        profiles[id] = profile.copyWith(
+          ptCredits: profile.ptCredits + plan.ptSessions,
+        );
+        renewals.add(
+          Payment(
+            id: 'p_auto_$key',
+            personId: id,
+            who: who.name,
+            amount: plan.price,
+            kind: PayKind.membership,
+            method: PayMethod.card,
+            at: at,
+            lines: [
+              SaleLine(name: '${plan.name} plan', qty: 1, price: plan.price),
+            ],
+          ),
+        );
+        told.add(
+          Notice(
+            id: 'o_auto_$key',
+            to: id,
+            at: at,
+            title: 'Your plan is renewed',
+            body:
+                '${plan.name} for ${Fmt.money(plan.price)}, until ${Fmt.fullDate(next.end)}',
+            kind: NoticeKind.payment,
+            route: '/member/plan',
+          ),
+        );
+      }
+      changed |= !identical(next, m);
+      memberships[id] = next;
+    }
+    if (changed) g = g.copyWith(memberships: memberships);
+    if (renewals.isNotEmpty) {
+      g = g.copyWith(
+        profiles: profiles,
+        payments: [...renewals, ...g.payments]
+          ..sort((a, b) => b.at.compareTo(a.at)),
+        notices: [...told, ...g.notices]..sort((a, b) => b.at.compareTo(a.at)),
+      );
+    }
+
     // Classes that are over, and the next two weeks.
     if (g.sessions.any(
       (s) =>
@@ -97,6 +173,11 @@ class GymStore extends GymCommands
               (s.status == SessionStatus.live &&
                   t.difference(s.end).inHours >= 1)),
     )) {
+      // A new user who never came through the gate was not there.
+      final missing = {
+        for (final l in g.leads)
+          if (l.stage == LeadStage.trial) l.personId,
+      };
       g = g.copyWith(
         sessions: [
           for (final s in g.sessions)
@@ -106,7 +187,12 @@ class GymStore extends GymCommands
                             t.difference(s.end).inHours >= 1))
                 ? s.copyWith(
                     status: SessionStatus.done,
-                    attended: s.attended.isEmpty ? s.booked : s.attended,
+                    attended: s.attended.isEmpty
+                        ? [
+                            for (final id in s.booked)
+                              if (!missing.contains(id)) id,
+                          ]
+                        : s.attended,
                   )
                 : s,
         ],
@@ -137,55 +223,6 @@ class GymStore extends GymCommands
                   )
                 : a,
         ],
-      );
-    }
-
-    // Pauses that ran out, and renewals.
-    final memberships = <String, Membership>{};
-    final renewals = <Payment>[];
-    var changed = false;
-    for (final MapEntry(key: id, value: m) in g.memberships.entries) {
-      var next = m;
-      if (m.frozenUntil != null && !t.isBefore(m.frozenUntil!)) {
-        next = next.thaw(m.frozenUntil!);
-      }
-      final plan = g.planById(next.planId);
-      // The demo's expired members stay expired: only renew what ran out while
-      // the app was closed.
-      while (plan != null &&
-          next.autoRenew &&
-          !next.cancelled &&
-          next.end.isBefore(t) &&
-          t.difference(next.end).inDays < 1) {
-        renewals.add(
-          Payment(
-            id: 'p_auto_${id}_${next.end.millisecondsSinceEpoch ~/ 1000}',
-            personId: id,
-            who: g.person(id).name,
-            amount: plan.price,
-            kind: PayKind.membership,
-            method: PayMethod.card,
-            at: next.end,
-            lines: [
-              SaleLine(name: '${plan.name} plan', qty: 1, price: plan.price),
-            ],
-          ),
-        );
-        next = next.copyWith(
-          start: next.end,
-          end: addMonths(next.end, plan.months),
-        );
-      }
-      changed |= !identical(next, m);
-      memberships[id] = next;
-    }
-    if (changed) {
-      g = g.copyWith(
-        memberships: memberships,
-        payments: renewals.isEmpty
-            ? null
-            : ([...renewals, ...g.payments]
-                ..sort((a, b) => b.at.compareTo(a.at))),
       );
     }
 
@@ -301,8 +338,12 @@ class GymSaver {
 
   final Ref _ref;
   late final List<ProviderSubscription<Object?>> _subscriptions;
-  GymState? _saved;
   Timer? _timer;
+
+  /// What is on the device, by shelf.
+  final Map<String, Object> _saved = {};
+  bool _marked = false;
+  Future<void> _writing = Future.value();
 
   void _soon() {
     _timer?.cancel();
@@ -310,19 +351,26 @@ class GymSaver {
   }
 
   /// Writes what is pending now. Call it when the app goes to the background.
-  Future<void> flush() async {
+  /// A second call waits for the first, so an older save never lands on top of a
+  /// newer one.
+  Future<void> flush() {
     _timer?.cancel();
+    return _writing = _writing.then((_) => _write(), onError: (_) => _write());
+  }
+
+  Future<void> _write() async {
+    if (!_ref.mounted) return;
     final vault = _ref.read(bootProvider).vault;
     final now = _ref.read(gymProvider);
-    final before = _saved;
-    _saved = now;
     for (final shelf in gymShelves) {
-      if (before != null && identical(shelf.pick(before), shelf.pick(now))) {
-        continue;
-      }
+      final value = shelf.pick(now);
+      if (identical(_saved[shelf.key], value)) continue;
       await vault.write('gym.${shelf.key}', shelf.encode(now));
+      _saved[shelf.key] = value;
     }
-    if (before == null) await vault.write('schema', '${Boot.schema}');
+    if (_marked) return;
+    await vault.write('schema', '${Boot.schema}');
+    _marked = true;
   }
 }
 

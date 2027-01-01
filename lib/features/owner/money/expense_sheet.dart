@@ -6,6 +6,7 @@ import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
 import 'month_book.dart';
+import 'month_csv.dart';
 
 /// The picture for a kind of expense.
 IconData expenseIcon(ExpenseKind kind) => switch (kind) {
@@ -61,10 +62,14 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
 
   void _add() {
     final sum = _sum;
+    final store = ref.read(gymProvider.notifier);
+    late final Expense entry;
     final ok = attempt(
       context,
-      () => ref.read(gymProvider.notifier).addExpense(_label.text, _kind, sum),
+      () => entry = store.addExpense(_label.text, _kind, sum),
       done: '${Fmt.money(sum)} added to what went out',
+      action: 'Undo',
+      onAction: () => store.removeExpense(entry.id),
     );
     if (ok) Navigator.pop(context);
   }
@@ -118,7 +123,7 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
   );
 }
 
-/// Every expense of one kind in a month.
+/// Every expense of one kind in a month. A tap takes one out of the books.
 Future<void> showExpenses(
   BuildContext context,
   MonthBook book,
@@ -134,6 +139,27 @@ class _Expenses extends ConsumerWidget {
 
   final MonthBook book;
   final ExpenseKind kind;
+
+  Future<void> _remove(BuildContext context, WidgetRef ref, Expense e) async {
+    final yes = await confirmSheet(
+      context,
+      title: 'Take it out of the books?',
+      body:
+          '${e.label} on ${Fmt.date(e.on)}. Then ${Fmt.money(e.amount)} less went out in ${monthName(book.month)}.',
+      confirm: 'Take it out',
+    );
+    if (!yes || !context.mounted) return;
+    final ok = attempt(
+      context,
+      () => ref.read(gymProvider.notifier).removeExpense(e.id),
+      done: '${Fmt.money(e.amount)} is out of the books',
+    );
+    final left = ref
+        .read(gymProvider)
+        .expenses
+        .any((e) => e.kind == kind && book.holds(e.on));
+    if (ok && !left) Navigator.pop(context);
+  }
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -152,6 +178,8 @@ class _Expenses extends ConsumerWidget {
                 Fmt.money(e.amount),
                 style: KType.strong.tabular.tint(k.ink),
               ),
+              showCaret: true,
+              onTap: () => _remove(context, ref, e),
             ),
       ],
     );

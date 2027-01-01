@@ -5,6 +5,22 @@ import '../../domain/domain.dart';
 import '../gym_queries.dart';
 import 'base.dart';
 
+/// What [memberId] has after paying for [plan] at [t]. Time that is left on the
+/// [old] plan is added to the end, and so are its guest passes.
+Membership paidPlan(String memberId, Plan plan, DateTime t, {Membership? old}) {
+  final running = old != null && old.end.isAfter(t);
+  final ends = addMonths(running ? old.end : t, plan.months);
+  return Membership(
+    memberId: memberId,
+    planId: plan.id,
+    start: running ? old.start : t,
+    end: DateTime(ends.year, ends.month, ends.day, 23, 59),
+    freezeDaysLeft: plan.freezeDays,
+    guestPassesLeft: (old?.guestPassesLeft ?? 0) + plan.guestPasses,
+    autoRenew: old?.autoRenew ?? true,
+  );
+}
+
 /// Plans, payments, the till and sign-ups.
 mixin MoneyCommands on GymCommands {
   Payment _take({
@@ -60,6 +76,15 @@ mixin MoneyCommands on GymCommands {
     PayMethod method, {
     String? memberId,
     String? code,
+  }) => _buy(planId, method, memberId: memberId, code: code);
+
+  /// A bill that was written earlier keeps its own [amount].
+  Payment _buy(
+    String planId,
+    PayMethod method, {
+    String? memberId,
+    String? code,
+    int? amount,
   }) {
     final id = memberId ?? me.id;
     needFor(id, Permission.takePayments);
@@ -72,30 +97,25 @@ mixin MoneyCommands on GymCommands {
     // Paused days come back first, and days that are paid for always count,
     // also when the plan was cancelled.
     if (old?.frozenSince != null) old = old!.thaw(t);
-    final running = old != null && old.end.isAfter(t);
-    final start = running ? old.start : t;
-    final ends = addMonths(running ? old.end : t, plan.months);
     final payment = _take(
       personId: id,
       who: who.name,
       kind: PayKind.membership,
       method: method,
       discount: price.discount,
-      lines: [SaleLine(name: '${plan.name} plan', qty: 1, price: plan.price)],
+      lines: [
+        SaleLine(
+          name: '${plan.name} plan',
+          qty: 1,
+          price: amount ?? plan.price,
+        ),
+      ],
     );
     set(
       state.copyWith(
         memberships: {
           ...state.memberships,
-          id: Membership(
-            memberId: id,
-            planId: plan.id,
-            start: start,
-            end: DateTime(ends.year, ends.month, ends.day, 23, 59),
-            freezeDaysLeft: plan.freezeDays,
-            guestPassesLeft: (old?.guestPassesLeft ?? 0) + plan.guestPasses,
-            autoRenew: old?.autoRenew ?? true,
-          ),
+          id: paidPlan(id, plan, t, old: old),
         },
         promos: code == null || price.discount == 0
             ? null
@@ -445,7 +465,7 @@ mixin MoneyCommands on GymCommands {
     final who = state.person(invoice.memberId);
     final membership = state.memberships[who.id];
     if (invoice.reason.contains('renewal') && membership != null) {
-      buyPlan(membership.planId, method, memberId: who.id);
+      _buy(membership.planId, method, memberId: who.id, amount: invoice.amount);
       return;
     }
     _take(
@@ -478,9 +498,6 @@ mixin MoneyCommands on GymCommands {
     if (p.refunded) throw const GymRule('This was already refunded.');
     set(
       state.copyWith(
-        payments: [
-          for (final x in state.payments) x.id == paymentId ? x.asRefunded : x,
-        ],
         products: [
           for (final product in state.products)
             () {
@@ -494,15 +511,7 @@ mixin MoneyCommands on GymCommands {
         ],
       ),
     );
-    if (p.personId != null) {
-      tell(
-        p.personId!,
-        'Refund of ${Fmt.money(p.amount)}',
-        body: 'It reaches you in three to five days.',
-        kind: NoticeKind.payment,
-        route: '/member/plan',
-      );
-    }
+    payBack(p);
     log(AuditKind.money, 'Refunded ${Fmt.money(p.amount)} to ${p.who}');
   }
 
@@ -616,12 +625,12 @@ mixin MoneyCommands on GymCommands {
     final id = memberId ?? me.id;
     needFor(id, Permission.editMembers);
     final m = _membership(id);
-    _putMembership(m.copyWith(autoRenew: false, cancelled: true));
+    _putMembership(m.copyWith(cancelled: true));
     if (me.id == id) {
       tellRole(
         Role.reception,
         '${me.name} is leaving',
-        body: 'Their plan ends on ${Fmt.date(m.end)}. A call might help.',
+        body: 'Their plan ends on ${Fmt.date(m.lastDay)}. A call might help.',
         route: '/desk/member/$id',
       );
     }

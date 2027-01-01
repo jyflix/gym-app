@@ -124,6 +124,9 @@ class const Membership({
         cancelled: j['cancelled'] as bool? ?? false,
       );
 
+  /// The day it ends, or will end once the running break is over.
+  DateTime get lastDay => frozenUntil == null ? end : thaw(frozenUntil!).end;
+
   MembershipState stateAt(DateTime t) {
     // First, because the paused days are added to the end afterwards.
     if (frozenSince != null) return MembershipState.frozen;

@@ -21,11 +21,32 @@ Page<T> scene<T>(GoRouterState state, Widget child) => CustomTransitionPage<T>(
   child: child,
 );
 
-class _Lift extends StatelessWidget {
+class _Lift extends StatefulWidget {
   const _Lift({required this.animation, required this.child});
 
   final Animation<double> animation;
   final Widget child;
+
+  @override
+  State<_Lift> createState() => _LiftState();
+}
+
+class _LiftState extends State<_Lift> {
+  late CurvedAnimation _in = heavyCurve(widget.animation);
+
+  @override
+  void didUpdateWidget(_Lift old) {
+    super.didUpdateWidget(old);
+    if (old.animation == widget.animation) return;
+    _in.dispose();
+    _in = heavyCurve(widget.animation);
+  }
+
+  @override
+  void dispose() {
+    _in.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -34,20 +55,15 @@ class _Lift extends StatelessWidget {
     // The structure never changes, so the scene keeps its state when the
     // transition ends.
     return AnimatedBuilder(
-      animation: animation,
+      animation: _in,
       builder: (context, child) {
-        final t = animation.value;
-        final v = reduced
-            ? 1.0
-            : animation.status == AnimationStatus.reverse
-            ? Curves.easeInCubic.transform(t)
-            : const Cubic(.16, 1, .3, 1).transform(t);
+        final v = reduced ? 1.0 : _in.value;
         return Stack(
           fit: StackFit.expand,
           children: [
             ColoredBox(color: Colors.black.withValues(alpha: .45 * v)),
             Opacity(
-              opacity: reduced ? t : 1,
+              opacity: reduced ? widget.animation.value : 1,
               child: Transform.translate(
                 offset: Offset(0, height * (1 - v)),
                 child: Transform.scale(
@@ -64,7 +80,7 @@ class _Lift extends StatelessWidget {
           ],
         );
       },
-      child: child,
+      child: widget.child,
     );
   }
 }

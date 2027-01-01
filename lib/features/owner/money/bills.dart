@@ -69,6 +69,7 @@ class _Bills extends ConsumerWidget {
       ..watch(gymProvider.select((g) => g.invoices))
       ..watch(gymProvider.select((g) => g.messages));
     final gym = ref.read(gymProvider);
+    final takes = ref.watch(canProvider(Permission.takePayments));
     final me = ref.watch(sessionProvider.select((s) => s.personId)) ?? '';
     final bills = gym.openInvoices();
     return SmoothSize(
@@ -98,7 +99,7 @@ class _Bills extends ConsumerWidget {
                     ),
                 done: '${gym.person(b.memberId).firstName} has your reminder',
               ),
-              onTake: () => _take(context, ref, b),
+              onTake: takes ? () => _take(context, ref, b) : null,
             ),
           if (bills.isEmpty)
             Text(
@@ -133,7 +134,9 @@ class _Bill extends StatelessWidget {
   /// Today already.
   final bool reminded;
   final VoidCallback onRemind;
-  final VoidCallback onTake;
+
+  /// Null when the role may not take money.
+  final VoidCallback? onTake;
 
   @override
   Widget build(BuildContext context) {
@@ -189,14 +192,15 @@ class _Bill extends StatelessWidget {
                   onPressed: reminded ? null : onRemind,
                 ),
               ),
-              Expanded(
-                child: KButton(
-                  'Take payment',
-                  size: KButtonSize.medium,
-                  expand: true,
-                  onPressed: onTake,
+              if (onTake != null)
+                Expanded(
+                  child: KButton(
+                    'Take payment',
+                    size: KButtonSize.medium,
+                    expand: true,
+                    onPressed: onTake,
+                  ),
                 ),
-              ),
             ],
           ),
         ],

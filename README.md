@@ -8,7 +8,7 @@ KNURL is a made-up strength club. *Knurl* is the rough pattern cut into a barbel
 
 ## Try it
 
-You need Flutter 3.50 or newer.
+You need Flutter 3.50.4 or newer.
 
 ```bash
 flutter pub get
@@ -17,7 +17,7 @@ flutter run
 
 On the first screen choose **Explore with a demo account** and roll a plate to pick a role. You can switch any time from your portrait in the top left corner.
 
-Everything runs on the phone. There is no server, no sign-up and no real payment. The club keeps what you do between starts; **Settings → Start the demo over** brings back day one.
+Everything runs on the phone. There is no server, no sign-up and no real payment. The club keeps what you do between starts; **Settings → Demo club → Hold to start over** brings back day one and logs you out.
 
 ## Seven roles, one club
 
@@ -62,15 +62,21 @@ Read [docs/DESIGN.md](docs/DESIGN.md) for the design system and [docs/ARCHITECTU
 
 ## Going live
 
-The app is complete on one phone. To run a real gym with it you need a server. Three things change, and no screens:
+The app is complete on one phone. To run a real gym with it you need a server. Four things change:
 
 1. **Storage.** `lib/data/vault.dart` saves to the phone. Point it, or the commands in `lib/data/commands/`, at your backend.
 2. **Log-in.** `lib/features/intro/code_entry.dart` makes up its own text message. Use a real one-time-code service.
-3. **Payments.** `lib/features/shared/pay_sheet.dart` only plays the payment. Put your payment provider there.
+3. **Payments.** `lib/features/shared/pay_sheet.dart` only plays the payment. Put your payment provider there. Plans also renew by themselves as if a card had been charged: `_catchUp` in `lib/data/gym_store.dart`.
+4. **The demo.** Anyone can step into any role, the owner too, and some of the club is invented as you watch. Take all of this out:
+   - The demo accounts: the `/rack` route in `lib/features/intro/routes.dart` and `lib/app/router.dart`, and the links to it in `welcome_screen.dart` and `login_screen.dart` next to it.
+   - "Step into another role" on the profile: `lib/features/common/role_rail.dart`.
+   - "Hold to start over": `lib/features/common/settings_screen.dart` and `lib/features/owner/club/club_screen.dart`.
+   - The made-up visits and replies: `liveClubProvider` in `lib/main.dart`, and its switch in the same settings screen. `_catchUp` in `lib/data/gym_store.dart` also fills in visitor numbers for past days: count real visits instead.
+   - The first-day club in `lib/data/seed/`: start from your own people and prices.
 
 Permissions are checked on the phone today. A server must check them again.
 
-Before publishing, add your signing config in `android/app/build.gradle.kts`, set your team in Xcode, and change the app id `club.knurl.app`.
+Before publishing, add your signing config in `android/app/build.gradle.kts`, set your team in Xcode, and change the app id `club.knurl.app`. Both stores ask for a privacy policy. On Android the pass scanner uses Google's ML Kit, which sends Google device details and usage figures, so declare that in Play's Data safety form even if you collect nothing yourself.
 
 ## Tests
 
@@ -80,6 +86,8 @@ flutter test
 ```
 
 The tests cover the club's rules, every route guard, the main flows of each role, and whether every screen fits phones from 320 px to a tablet with larger text. CI also builds the Android APK (download it from the run's summary) and the iOS app.
+
+Each CI run signs the APK with a new key, so Android won't install it over an earlier one: uninstall that first, which also clears the club on that phone. To update in place, save a debug keystore as the repository secret `DEBUG_KEYSTORE` (`base64 ~/.android/debug.keystore`).
 
 ## Credits
 

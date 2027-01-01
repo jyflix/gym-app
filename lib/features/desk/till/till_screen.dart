@@ -114,6 +114,8 @@ class _TillState extends ConsumerState<_Till> {
   Widget build(BuildContext context) {
     ref.watch(gymProvider.select((g) => g.products));
     ref.watch(gymProvider.select((g) => g.payments));
+    // A new day starts at nothing.
+    ref.watch(gymProvider.select((_) => dayOf(now())));
     final gym = ref.read(gymProvider);
     final taken = takenToday(gym).fold(0, (s, p) => s + p.net);
     final selling = _view == _View.sell;

@@ -74,6 +74,8 @@ class _RoundScreenState extends ConsumerState<RoundScreen> {
         ],
       );
     }
+    // Every check starts over in the morning.
+    ref.watch(gymProvider.select((_) => dayOf(now())));
     final round = Round.of(ref.watch(gymProvider.select((g) => g.rounds)));
     final canReport = ref.watch(canProvider(Permission.reportIssues));
     final left = round.left;

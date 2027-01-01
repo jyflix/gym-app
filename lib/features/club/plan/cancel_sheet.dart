@@ -16,7 +16,8 @@ Future<void> cancelPlan(
   Membership m,
 ) async {
   final canPause = m.freezeDaysLeft > 0 && m.stateAt(now()).canEnter;
-  final last = Fmt.fullDate(m.end);
+  final last = Fmt.fullDate(m.lastDay);
+  final paused = m.frozenSince != null;
   final choice = await showKSheet<_Exit>(
     context,
     title: canPause ? 'Need a break instead?' : 'Cancel your plan?',
@@ -26,6 +27,8 @@ Future<void> cancelPlan(
         Text(
           canPause
               ? 'You have ${Fmt.count(m.freezeDaysLeft, 'pause day')} left. They cost nothing, and your time waits for you. If you cancel, you can train until $last.'
+              : paused
+              ? 'It then ends on $last, with the days of your break added. To train before that, resume it or wait until the break is over.'
               : 'You can train until $last. After that the gate stays closed.',
           style: KType.body.tint(context.k.muted),
         ),
@@ -64,7 +67,9 @@ Future<void> cancelPlan(
       if (attempt(context, store.cancelPlan)) {
         KToast.show(
           context,
-          'Cancelled. You can train until $last.',
+          paused
+              ? 'Cancelled. It ends on $last.'
+              : 'Cancelled. You can train until $last.',
           tone: Tone.neutral,
           icon: Ph.calendarX,
           action: 'Undo',

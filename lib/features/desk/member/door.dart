@@ -35,9 +35,10 @@ bool letIn(BuildContext context, WidgetRef ref, Person who) {
   final store = ref.read(gymProvider.notifier);
   final lead = gym.leadOf(who.id);
   final plan = planWords(gym, who);
+  late final Visit visit;
   return attempt(
     context,
-    () => store.open(gym, who),
+    () => visit = store.open(gym, who),
     done: switch (plan.tone) {
       _ when who.role == Role.guest =>
         '${who.firstName} is in. Show them around.',
@@ -47,7 +48,7 @@ bool letIn(BuildContext context, WidgetRef ref, Person who) {
     icon: Ph.signInFill,
     action: 'Undo',
     onAction: () => laterFromToast(context, () {
-      store.checkOut(who.id);
+      store.undoCheckIn(visit.id);
       // A first visit that did not happen is still to come.
       if (lead != null && lead.stage.isOpen) {
         store.moveLead(lead.id, lead.stage);
@@ -85,7 +86,7 @@ Future<bool> letOut(BuildContext context, WidgetRef ref, Person who) async {
     icon: Ph.signOutFill,
     action: 'Undo',
     onAction: () => laterFromToast(context, () {
-      store.open(gym, who);
+      if (visit != null) store.undoCheckOut(visit.id);
       if (locker != null) store.assignLocker(locker.number, who.id);
     }),
   );

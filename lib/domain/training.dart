@@ -255,7 +255,7 @@ class const WorkoutLog({
   required final int minutes,
   final List<LoggedSet> sets = const [],
 
-  /// How it felt, 1 rough to 5 great.
+  /// How it felt, 1 rough to 5 great. 0 when nobody said.
   final int feel = 3,
   final String note = '',
   final String? programId,

@@ -77,6 +77,10 @@ class _OverviewState extends ConsumerState<_Overview> {
             item: item,
             here: i == w.at && !w.isComplete,
             open: _open?.$1 == i ? _open?.$2 : null,
+            onGo: () {
+              store.goTo(i);
+              Navigator.pop(context);
+            },
             onOpen: (s) =>
                 setState(() => _open = _open == (i, s) ? null : (i, s)),
             onAdd: () {
@@ -114,6 +118,7 @@ class _Exercise extends StatelessWidget {
     required this.item,
     required this.here,
     required this.open,
+    required this.onGo,
     required this.onOpen,
     required this.onAdd,
     required this.onSkip,
@@ -125,6 +130,7 @@ class _Exercise extends StatelessWidget {
   /// This one is on screen in the player.
   final bool here;
   final int? open;
+  final VoidCallback onGo;
   final ValueChanged<int> onOpen;
   final VoidCallback onAdd;
   final VoidCallback onSkip;
@@ -142,11 +148,25 @@ class _Exercise extends StatelessWidget {
           Row(
             children: [
               Expanded(
-                child: Text(
-                  e.name,
-                  style: KType.heading
-                      .size(17.5)
-                      .tint(item.skipped ? k.faint : k.ink),
+                child: Pressable(
+                  onTap: onGo,
+                  haptic: Haptic.select,
+                  scale: .97,
+                  radius: 10,
+                  hint: 'Goes to this exercise',
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      heightFactor: 1,
+                      child: Text(
+                        e.name,
+                        style: KType.heading
+                            .size(17.5)
+                            .tint(item.skipped ? k.faint : k.ink),
+                      ),
+                    ),
+                  ),
                 ),
               ),
               if (item.next != null)
@@ -161,9 +181,7 @@ class _Exercise extends StatelessWidget {
                       style: KType.label.tint(k.accentInk),
                     ),
                   ),
-                )
-              else
-                const V(44),
+                ),
             ],
           ),
           AnimatedOpacity(

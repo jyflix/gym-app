@@ -551,11 +551,20 @@ void main() {
       }, before: (stage) => stage.store.state = stage.gym.copyWith(audit: []));
     });
 
-    testWidgets('others can\'t read it', (t) async {
-      await withLog(t, as: Persona.reception, (stage) async {
-        expect(find.text('Not part of your role'), findsOneWidget);
-        expect(find.byType(AuditRow), findsNothing);
-      });
+    testWidgets('can be switched off, and leads back to the switch', (t) async {
+      await withLog(
+        t,
+        (stage) async {
+          expect(find.byType(AuditRow), findsNothing);
+          await tapText(t, 'Who can do what');
+          expect(stage.visited.last, '/owner/access');
+        },
+        before: (stage) => stage.store.setAccess(
+          Role.owner,
+          Permission.viewAudit,
+          allowed: false,
+        ),
+      );
     });
   });
 }

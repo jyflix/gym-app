@@ -44,7 +44,11 @@ SessionPhase _confirmed(Appointment a, DateTime t, DateTime started) {
 /// when it was planned.
 class SessionClocks extends Notifier<Map<String, DateTime>> {
   @override
-  Map<String, DateTime> build() => const {};
+  Map<String, DateTime> build() {
+    // A fresh club has the same sessions again, and none of them has started.
+    ref.watch(demoRoundProvider);
+    return const {};
+  }
 
   void start(String id) => set(id, now());
 

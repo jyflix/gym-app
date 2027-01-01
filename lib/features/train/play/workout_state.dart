@@ -151,6 +151,10 @@ class const ActiveWorkout({
         end: dateInOrNull(j['end']),
       );
 
+  /// The clock is running for this set.
+  bool isCounting(int index, int set) =>
+      clock != null && index == at && item?.next == set;
+
   /// The exercise on screen, or null in an empty workout.
   WorkoutItem? get item => items.elementAtOrNull(at);
 
@@ -196,6 +200,18 @@ class const ActiveWorkout({
         clock: clock,
         end: end ?? this.end,
       );
+
+  /// The same workout, as if it had begun at [start].
+  ActiveWorkout startingAt(DateTime start) => ActiveWorkout(
+    name: name,
+    start: start,
+    items: items,
+    programId: programId,
+    at: at,
+    rest: rest,
+    clock: clock,
+    end: end,
+  );
 
   /// The same workout with this break and this clock, or without. It goes on
   /// then, so an earlier finish no longer counts.

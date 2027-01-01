@@ -375,7 +375,7 @@ class _Sale extends ConsumerWidget {
           ),
           Effect(
             wasOn && !plan.active
-                ? 'Nobody can pick it any more. Who has it keeps it until it ends.'
+                ? 'Nobody can pick it any more. Who has it keeps it, also when it renews.'
                 : plan.active && plan.popular && star != null
                 ? 'It takes the place of ${star.name}.'
                 : null,

@@ -225,8 +225,7 @@ class _NutritionPlanScreenState extends ConsumerState<NutritionPlanScreen> {
               maxLength: 300,
               hint: 'What matters most, in your own words.',
               capitalization: TextCapitalization.sentences,
-              onChanged: (text) =>
-                  setState(() => _draft = _draft.copyWith(note: text)),
+              onChanged: (text) => _edit(_draft.copyWith(note: text)),
             )
           else if (_draft.note.isNotEmpty)
             Section(

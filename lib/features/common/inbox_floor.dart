@@ -24,9 +24,9 @@ class InboxFloor extends ConsumerWidget {
   final bool fly;
   final ValueChanged<String> onTap;
 
-  String get _nobody => !me.role.isStaff
+  String _nobody(GymState gym) => !me.role.isStaff
       ? 'Nobody from the team is in right now. They read it when they are back.'
-      : me.role == Role.trainer || me.role == Role.nutritionist
+      : gym.clientsOf(me.id).isNotEmpty
       ? 'None of your clients is in right now.'
       : 'Nobody from the team is in right now.';
 
@@ -49,7 +49,7 @@ class InboxFloor extends ConsumerWidget {
           Padding(
             padding: gutter,
             child: Text(
-              here.isEmpty ? _nobody : 'In the club now',
+              here.isEmpty ? _nobody(gym) : 'In the club now',
               style: (here.isEmpty ? KType.body : KType.label).tint(
                 k.onFloorMuted,
               ),

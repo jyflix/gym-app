@@ -8,6 +8,9 @@ import '../active_workout.dart';
 class SetStrip extends StatelessWidget {
   const SetStrip({super.key, required this.workout, required this.onTap});
 
+  /// Enough for a thumb. The pips are much smaller.
+  static const height = 44.0;
+
   final ActiveWorkout workout;
   final ValueChanged<int> onTap;
 
@@ -28,7 +31,7 @@ class SetStrip extends StatelessWidget {
                 ? '${item.exercise.name}, skipped'
                 : '${item.exercise.name}, ${item.setsDone} of ${Fmt.count(item.sets.length, 'set')} done',
             child: SizedBox(
-              height: 34,
+              height: height,
               child: Row(
                 spacing: 3,
                 children: [

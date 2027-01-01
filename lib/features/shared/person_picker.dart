@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
@@ -51,6 +53,10 @@ class _PickerState extends State<_Picker> {
                 p.phone.replaceAll(RegExp('[^0-9]'), '').contains(digits)))
           p,
     ];
+    // What the keyboard leaves, less the title and the search field above it.
+    final room =
+        MediaQuery.sizeOf(context).height -
+        MediaQuery.viewInsetsOf(context).bottom;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -60,7 +66,7 @@ class _PickerState extends State<_Picker> {
         ),
         const V(Gap.md),
         SizedBox(
-          height: MediaQuery.sizeOf(context).height * .46,
+          height: math.max(120, math.min(room * .46, room * .92 - 190)),
           child: found.isEmpty
               ? Center(
                   child: Text(widget.empty, style: KType.body.tint(k.muted)),

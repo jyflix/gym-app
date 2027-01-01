@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
@@ -11,15 +13,18 @@ import 'month_book.dart';
 /// The day of the month salaries go out.
 const payDay = 28;
 
-/// Fixed pay of the whole team, or nothing once this month's salaries are in
-/// the books.
-int salariesToCome(GymState g, MonthBook book) {
-  final paid = g.expenses.any(
-    (e) => e.kind == ExpenseKind.pay && book.holds(e.on),
-  );
-  if (paid) return 0;
-  return g.team.fold(0, (sum, p) => sum + (g.staff[p.id]?.monthlyPay ?? 0));
-}
+/// Fixed pay of the whole team for a month.
+int teamPay(GymState g) =>
+    g.team.fold(0, (sum, p) => sum + (g.staff[p.id]?.monthlyPay ?? 0));
+
+/// Salaries that are in the books of a month.
+int salariesPaid(GymState g, MonthBook book) => g.expenses
+    .where((e) => e.kind == ExpenseKind.pay && book.holds(e.on))
+    .fold(0, (sum, e) => sum + e.amount);
+
+/// The part of the team's pay that is not in the books of a month yet.
+int salariesToCome(GymState g, MonthBook book) =>
+    math.max(0, teamPay(g) - salariesPaid(g, book));
 
 /// What the running month doesn't show yet: salaries that go out at its end, and
 /// bills that members still have to pay.
@@ -47,7 +52,7 @@ class StillToCome extends ConsumerWidget {
             KRow(
               title: 'Salaries',
               subtitle:
-                  '${Fmt.count(team, 'person', 'people')}, due ${dayWords(due)}',
+                  '${salaries < teamPay(gym) ? 'The rest' : Fmt.count(team, 'person', 'people')}, due ${dayWords(due)}',
               subtitleTone: t.day > payDay ? Tone.warn : null,
               leading: const IconWell(Ph.usersThreeFill),
               trailing: Text(

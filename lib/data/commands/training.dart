@@ -105,6 +105,26 @@ mixin TrainingCommands on GymCommands {
     _assign(me.id, p);
   }
 
+  /// Starts the signed-in member's programme from week one. Whoever gave it to
+  /// them stays named.
+  void restartProgram() {
+    final a = state.assignments[me.id];
+    if (a == null) return;
+    set(
+      state.copyWith(
+        assignments: {
+          ...state.assignments,
+          a.memberId: Assignment(
+            memberId: a.memberId,
+            programId: a.programId,
+            by: a.by,
+            start: now(),
+          ),
+        },
+      ),
+    );
+  }
+
   void stopProgram() {
     final left = {...state.assignments}..remove(me.id);
     set(state.copyWith(assignments: left));
@@ -250,6 +270,7 @@ mixin TrainingCommands on GymCommands {
       slot: slot,
       foodId: foodId,
       qty: qty,
+      logged: now(),
     );
     final later = state.meals.takeWhile((m) => m.at.isAfter(entry.at)).length;
     set(state.copyWith(meals: [...state.meals]..insert(later, entry)));

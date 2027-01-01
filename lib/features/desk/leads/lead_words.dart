@@ -57,6 +57,13 @@ NextStep nextStep(GymState gym, Lead lead) {
         );
       }
       final session = trialClass(gym, lead);
+      if (session != null && session.isCancelled) {
+        return (
+          text: 'Class is off, pick a new day',
+          icon: Ph.calendarXFill,
+          tone: Tone.warn,
+        );
+      }
       final what = session == null
           ? 'Trial'
           : gym.classType(session.typeId).name;

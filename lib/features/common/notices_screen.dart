@@ -1,8 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../app/role_style.dart';
+import '../../app/actions.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'notice_row.dart';
@@ -24,40 +23,17 @@ class _NoticesScreenState extends ConsumerState<NoticesScreen> {
   void _open(Notice notice, Role role) {
     if (!notice.seen) _store.readNotice(notice.id);
     final route = routeFor(notice, role);
-    if (route == null) return;
-    // A tab can't be stacked on top of itself, so jump there.
-    final isTab = role.tabs.any((t) => t.$1 == route);
-    isTab ? context.go(route) : context.push(route);
+    if (route != null) openRoute(context, ref, route);
   }
 
-  /// The store only knows how to clear everything, so take this one out here.
   void _remove(Notice notice) {
-    final gym = ref.read(gymProvider);
-    _store.set(
-      gym.copyWith(
-        notices: [
-          for (final n in gym.notices)
-            if (n.id != notice.id) n,
-        ],
-      ),
-    );
     // Undo outlives this screen, so it can't use its ref.
-    final club = ProviderScope.containerOf(context, listen: false);
+    final store = _store..clearNotice(notice.id);
     KToast.show(
       context,
       'Cleared',
       action: 'Undo',
-      onAction: () {
-        final gym = club.read(gymProvider);
-        club
-            .read(gymProvider.notifier)
-            .set(
-              gym.copyWith(
-                notices: [...gym.notices, notice]
-                  ..sort((a, b) => b.at.compareTo(a.at)),
-              ),
-            );
-      },
+      onAction: () => store.restoreNotice(notice),
     );
   }
 
@@ -196,9 +172,10 @@ class _DayState extends State<_Day> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) {
     final k = context.k;
     final only = widget.notices.length == 1;
-    return SizeTransition(
-      sizeFactor: _space,
-      alignment: Alignment.topCenter,
+    return AnimatedBuilder(
+      animation: _space,
+      builder: (context, child) =>
+          FoldAway(amount: _space.value, child: child!),
       child: FadeTransition(
         opacity: _space,
         child: Padding(

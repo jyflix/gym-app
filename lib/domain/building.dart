@@ -91,15 +91,24 @@ class const TicketUpdate({
   required final DateTime at,
   required final String by,
   required final String text,
+
+  /// Parts were ordered with it.
+  final bool order = false,
 }) {
   new fromJson(Json j)
     : this(
         at: dateIn(j['at']),
         by: j['by'] as String,
         text: j['text'] as String,
+        order: j['order'] as bool? ?? false,
       );
 
-  Json toJson() => {'at': dateOut(at), 'by': by, 'text': text};
+  Json toJson() => {
+    'at': dateOut(at),
+    'by': by,
+    'text': text,
+    if (order) 'order': true,
+  };
 }
 
 /// Something that needs fixing.

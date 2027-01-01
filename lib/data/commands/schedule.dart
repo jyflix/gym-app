@@ -41,8 +41,12 @@ mixin ScheduleCommands on GymCommands {
       );
     }
     if (who.role == Role.guest) {
-      final lead = state.leadOf(id);
-      if (lead?.sessionId != null && lead!.sessionId != sessionId) {
+      // The front desk can still plan another one on purpose.
+      if (me.id == id && state.hadFreeVisit(id)) {
+        throw const GymRule(hadVisitRule);
+      }
+      // A place in line counts too. One that was called off or missed doesn't.
+      if (state.bookingsOf(id).any((s) => s.isOpenAt(t))) {
         throw const GymRule(
           'Your first class is free, the next ones come with a plan. Cancel the other class to switch.',
         );
@@ -57,9 +61,7 @@ mixin ScheduleCommands on GymCommands {
       if (membership.frozenSince != null) {
         throw const GymRule('The plan is paused. Resume it to book.');
       }
-      final m = s.start.hour * 60 + s.start.minute;
-      if (membership.planId == 'offpeak' &&
-          (s.start.weekday > 5 || m < 600 || m >= 960)) {
+      if (!state.planCovers(id, s.start)) {
         throw const GymRule(
           'The Off-peak plan covers weekday classes from 10 am to 4 pm.',
         );
@@ -136,6 +138,17 @@ mixin ScheduleCommands on GymCommands {
     if (!s.isOpenAt(now())) {
       throw const GymRule('The class has started, so it can\'t be cancelled.');
     }
+    freeSpot(s, id);
+    if (me.id != id) {
+      log(
+        AuditKind.desk,
+        'Took ${state.person(id).name} off ${state.classType(s.typeId).name}',
+      );
+    }
+  }
+
+  /// Takes someone off the list and lets the next person in.
+  void freeSpot(ClassSession s, String id) {
     final had = s.booked.contains(id);
     final booked = [...s.booked]..remove(id);
     final waitlist = [...s.waitlist]..remove(id);
@@ -157,7 +170,12 @@ mixin ScheduleCommands on GymCommands {
       );
     }
     final lead = state.leadOf(id);
-    if (lead != null && lead.sessionId == sessionId && lead.stage.isOpen) {
+    // Whoever has been here already has had their visit, with or without the
+    // class.
+    if (lead != null &&
+        lead.sessionId == s.id &&
+        lead.stage.isOpen &&
+        lead.stage != LeadStage.visited) {
       set(
         state.copyWith(
           leads: [
@@ -165,9 +183,6 @@ mixin ScheduleCommands on GymCommands {
           ],
         ),
       );
-    }
-    if (me.id != id) {
-      log(AuditKind.desk, 'Took ${state.person(id).name} off ${type.name}');
     }
   }
 
@@ -237,6 +252,21 @@ mixin ScheduleCommands on GymCommands {
         route: '/class/${s.id}',
       );
     }
+    // Someone without an account only hears about it from the front desk.
+    for (final lead in state.leads) {
+      if (lead.stage != LeadStage.trial ||
+          lead.sessionId != s.id ||
+          lead.trialAt != s.start) {
+        continue;
+      }
+      tellRole(
+        Role.reception,
+        '${lead.name} needs a new first visit',
+        body: '${type.name}, ${Fmt.dayTime(s.start)}, is cancelled.',
+        kind: NoticeKind.booking,
+        route: '/desk/lead/${lead.id}',
+      );
+    }
     log(AuditKind.club, 'Cancelled ${type.name} on ${Fmt.date(s.start)}');
   }
 
@@ -282,7 +312,8 @@ mixin ScheduleCommands on GymCommands {
         old.weekday != slot.weekday ||
         old.minute != slot.minute ||
         old.typeId != slot.typeId;
-    // Dates that were called off before stay off.
+    // Dates that were called off before stay off. The ones that only had to make
+    // way for an earlier move don't count.
     final off = {
       for (final s in state.sessions)
         if (s.slotId == slot.id && s.isCancelled && s.start.isAfter(t))
@@ -351,6 +382,7 @@ mixin ScheduleCommands on GymCommands {
           s.isOpenAt(t) &&
           (s.booked.isNotEmpty || s.waitlist.isNotEmpty)) {
         cancelClass(s.id, reason);
+        _put(_session(s.id).withoutSlot());
       }
     }
     set(
@@ -538,7 +570,8 @@ mixin ScheduleCommands on GymCommands {
     );
   }
 
-  /// Takes back what [_charge] did: the open bill, or the prepaid session.
+  /// Takes back what [_charge] did: the open bill, the prepaid session, or the
+  /// money when the bill was paid.
   void _giveBack(Appointment a) {
     final bill = state.invoices
         .where(
@@ -558,6 +591,16 @@ mixin ScheduleCommands on GymCommands {
     } else if (a.kind == AppointmentKind.training) {
       final p = state.profileOf(a.memberId);
       setProfile(p.copyWith(ptCredits: p.ptCredits + 1));
+    } else {
+      final paid = state.payments
+          .where(
+            (p) =>
+                !p.refunded &&
+                p.personId == a.memberId &&
+                p.lines.any((l) => l.name == _billFor(a)),
+          )
+          .firstOrNull;
+      if (paid != null) payBack(paid);
     }
   }
 
@@ -585,10 +628,13 @@ mixin ScheduleCommands on GymCommands {
     );
   }
 
-  void cancelAppointment(String id) {
+  /// Calls a session off. The front desk does it for the member with [memberId].
+  void cancelAppointment(String id, {String? memberId}) {
     final a = _appointment(id);
     if (me.id != a.memberId && me.id != a.staffId) {
-      need(Permission.manageSchedule);
+      need(
+        memberId == a.memberId ? Permission.checkIn : Permission.manageSchedule,
+      );
     }
     if (!a.isOpen) return;
     _putAppointment(a.copyWith(status: AppointmentStatus.cancelled));

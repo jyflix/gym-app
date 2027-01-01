@@ -32,12 +32,25 @@ class ClassRow extends ConsumerWidget {
     final type = gym.classType(s.typeId);
     final coach = gym.person(s.trainerId);
     final over = s.status == SessionStatus.done || !now().isBefore(s.end);
+    final done = s.status == SessionStatus.done;
+    // It took place, but nobody closed it.
+    final open =
+        over &&
+        !done &&
+        mine &&
+        ref.watch(canProvider(Permission.takeAttendance));
+    // People who came without a spot count too.
+    final all = done ? {...s.booked, ...s.attended}.length : s.booked.length;
     final live = !over && s.isOnAt(now()) || s.status == SessionStatus.live;
     final off = s.isCancelled;
     final fill = off
         ? 'Cancelled'
+        : done
+        ? '${s.attended.length} of $all came'
+        : open
+        ? 'Finish it'
         : over
-        ? '${s.attended.length} of ${s.booked.length} came'
+        ? '$all booked'
         : s.isFull
         ? 'Full'
         : '${s.booked.length} of ${s.capacity}';
@@ -111,14 +124,22 @@ class ClassRow extends ConsumerWidget {
               children: [
                 Text(
                   fill,
-                  style: KType.caption.weight(620).tint(off ? k.bad : ink),
+                  style: KType.caption
+                      .weight(620)
+                      .tint(
+                        off
+                            ? k.bad
+                            : open
+                            ? k.accentInk
+                            : ink,
+                      ),
                 ),
                 if (!off) ...[
                   const V(6),
                   PeopleLoad(
-                    booked: s.booked.length,
+                    booked: all,
                     capacity: s.capacity,
-                    came: over ? s.attended.length : null,
+                    came: done ? s.attended.length : null,
                     quiet: !mine || over,
                   ),
                 ],

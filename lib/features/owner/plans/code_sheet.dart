@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
@@ -33,8 +35,11 @@ class _CodeSheet extends ConsumerStatefulWidget {
 class _CodeSheetState extends ConsumerState<_CodeSheet> {
   final _text = TextEditingController();
   late int _percent = widget.code?.percent ?? 10;
-  late int _limit = widget.code?.limit ?? 50;
+  late int _limit = math.max(widget.code?.limit ?? 50, _least);
   late DateTime _ends = _running ?? _inDays(30);
+
+  /// Leaves room for more uses than there were.
+  late final int _least = (((widget.code?.used ?? 0) ~/ 10) + 1) * 10;
 
   /// When the code ends now, while that is still to come.
   DateTime? get _running => switch (widget.code?.ends) {
@@ -104,7 +109,6 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
       ('A month', _inDays(30)),
       ('3 months', _inDays(90)),
     ];
-    final least = (((old?.used ?? 0) ~/ 10) + 1) * 10;
     final changed =
         old == null ||
         !old.worksAt(now()) ||
@@ -163,7 +167,7 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
           KStepper(
             value: _limit.toDouble(),
             label: 'uses',
-            min: least.toDouble(),
+            min: _least.toDouble(),
             max: 990,
             step: 10,
             onChanged: (v) => setState(() => _limit = v.round()),

@@ -75,21 +75,6 @@ Future<void> enterAs(
   });
 }
 
-/// Like [enterAs], but runs [change] while the screen is covered. Use it when a
-/// command changes the role of the signed-in person, such as joining.
-Future<void> changeRole(
-  BuildContext context,
-  Role to,
-  VoidCallback change, {
-  String? route,
-}) {
-  final router = GoRouter.of(context);
-  return _wipe(context, to, null, null, () {
-    change();
-    router.go(route ?? to.home);
-  });
-}
-
 Future<void> _wipe(
   BuildContext context,
   Role role,

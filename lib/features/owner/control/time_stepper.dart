@@ -17,7 +17,7 @@ class TimeStepper extends StatelessWidget {
     this.max = 1440,
     this.style,
     this.width = 98,
-    this.button = 40,
+    this.button = 44,
   });
 
   /// Minutes after midnight.

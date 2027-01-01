@@ -5,6 +5,7 @@ import '../../../core/core.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../data/data.dart';
 import 'pass_eye.dart';
+import 'verdict.dart';
 
 /// Three members who show what the gate can say: one who may come in, one whose
 /// plan ended and one who paused. Others step in when nobody fits.
@@ -15,7 +16,13 @@ List<(Person who, String hint)> tryOut(GymState gym) {
   ];
   Person? first(bool Function(MembershipState s) test) =>
       outside.where((p) => test(gym.membershipState(p.id))).firstOrNull;
-  final good = first((s) => s == MembershipState.active);
+  final good = outside
+      .where(
+        (p) =>
+            gym.membershipState(p.id) == MembershipState.active &&
+            judge(gym, p, now()).opens,
+      )
+      .firstOrNull;
   final ended = first(
     (s) => s == MembershipState.expired || s == MembershipState.cancelled,
   );
@@ -58,7 +65,7 @@ class ScanFoot extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final k = context.k;
-    final blind = eye == EyeState.none || eye == EyeState.denied;
+    final blind = eye.blind;
     final (title, body) = switch (eye) {
       EyeState.none => (
         'No camera here',
@@ -67,6 +74,10 @@ class ScanFoot extends ConsumerWidget {
       EyeState.denied => (
         'The camera is off',
         'Allow it for KNURL in the settings of this phone. Until then, find people by name.',
+      ),
+      EyeState.stuck => (
+        'The camera did not start',
+        'Another app may be using it. Until it works, find people by name.',
       ),
       _ => (hint ?? 'Hold a pass in the frame', null),
     };
@@ -100,10 +111,12 @@ class ScanFoot extends ConsumerWidget {
           expand: true,
           onPressed: onFind,
         ),
-        if (eye == EyeState.denied) ...[
+        if (eye == EyeState.denied || eye == EyeState.stuck) ...[
           const V(Gap.sm),
           KButton(
-            'Ask for the camera again',
+            eye == EyeState.denied
+                ? 'Ask for the camera again'
+                : 'Try the camera again',
             kind: KButtonKind.floorQuiet,
             expand: true,
             onPressed: onAskAgain,

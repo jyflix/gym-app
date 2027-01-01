@@ -16,6 +16,7 @@ import 'package:knurl/features/trainer/earnings/earnings_screen.dart';
 import 'package:knurl/features/trainer/hours/hours_bar.dart';
 import 'package:knurl/features/trainer/hours/hours_screen.dart';
 import 'package:knurl/features/trainer/hours/hours_words.dart';
+import 'package:knurl/features/trainer/roster/roster_state.dart';
 import 'package:knurl/features/trainer/session/session_phase.dart';
 import 'package:knurl/features/trainer/session/session_screen.dart';
 import 'package:knurl/features/trainer/today/day_timeline.dart';
@@ -276,11 +277,13 @@ void main() {
       Future<void> Function(Stage stage) body, {
       String as = meera,
       DateTime? at,
+      Size size = const Size(390, 844),
     }) => onStage(
       t,
       const TrainerTodayScreen(),
       as: as,
       at: at,
+      size: size,
       body: (stage, app) async {
         await t.pumpWidget(app);
         await rest(t);
@@ -317,6 +320,84 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Someone is waiting'), findsOneWidget);
+      });
+    });
+
+    testWidgets('a double tap answers one request only', (t) async {
+      // Tall enough that the page has nowhere to scroll to, which would catch
+      // the second tap.
+      await today(t, size: const Size(390, 2400), (stage) async {
+        List<String> waiting() => [
+          for (final a in requestsFor(stage.gym, meera)) a.id,
+        ];
+        // Two that look the same, so the buttons are in the same place.
+        final first = requestsFor(stage.gym, meera).first;
+        Appointment again(int week) => Appointment(
+          id: 'a_week$week',
+          staffId: meera,
+          memberId: first.memberId,
+          start: first.start.add(Duration(days: 7 * week)),
+          focus: first.focus,
+        );
+        stage.store.set(
+          stage.gym.copyWith(
+            appointments: [
+              for (final a in stage.gym.appointments)
+                if (a.status != AppointmentStatus.requested) a,
+              first,
+              again(1),
+              again(2),
+            ],
+          ),
+        );
+        await rest(t);
+        final before = waiting();
+        expect(before, hasLength(3));
+        // It says "Accept anyway" when something else is at that time.
+        final accept = find.textContaining('Accept');
+        await show(t, accept);
+        final at = t.getCenter(accept);
+        await t.tapAt(at);
+        await t.pump(const Duration(milliseconds: 120));
+        await t.tapAt(at);
+        await rest(t);
+        expect(waiting(), before.skip(1));
+        // The next one can be answered once it has come forward.
+        await rest(t, 2400);
+        await show(t, accept);
+        await t.tap(accept);
+        await rest(t, 400);
+        expect(waiting(), before.skip(2));
+      });
+    });
+
+    testWidgets('a class that nobody closed asks for it', (t) async {
+      await today(t, at: showTime.copyWith(hour: 21), (stage) async {
+        final over = stage.gym
+            .sessionsBy(meera, showTime)
+            .lastWhere((s) => s.status == SessionStatus.done);
+        final asks = find.descendant(
+          of: find.byType(DayTimeline),
+          matching: find.text('Finish it'),
+        );
+        void put(SessionStatus status) => stage.store.set(
+          stage.gym.copyWith(
+            sessions: [
+              for (final s in stage.gym.sessions)
+                s.id == over.id ? s.copyWith(status: status) : s,
+            ],
+          ),
+        );
+        final before = asks.evaluate().length;
+        put(SessionStatus.scheduled);
+        await rest(t, 400);
+        expect(asks, findsNWidgets(before + 1));
+        put(SessionStatus.live);
+        await rest(t, 400);
+        expect(asks, findsNWidgets(before + 1));
+        put(SessionStatus.done);
+        await rest(t, 400);
+        expect(asks, findsNWidgets(before));
       });
     });
 
@@ -660,6 +741,71 @@ void main() {
       });
     });
 
+    testWidgets('planning points out what is really in the way', (t) async {
+      final at = DateTime(2027, 3, 13, 14);
+      await client(
+        t,
+        before: (stage) {
+          final gym = stage.gym;
+          final other = gym.sessions.firstWhere(
+            (s) => s.trainerId != meera && s.start.isAfter(at),
+          );
+          stage.store.set(
+            gym.copyWith(
+              sessions: [
+                for (final s in gym.sessions)
+                  s.id == other.id
+                      ? s.copyWith(
+                          start: at,
+                          booked: [
+                            for (final id in s.booked)
+                              if (id != Persona.member) id,
+                          ],
+                          waitlist: [Persona.member],
+                        )
+                      : s,
+              ],
+            ),
+          );
+        },
+        (stage) async {
+          await t.tap(find.text('Plan a session'));
+          await rest(t);
+          await tapOn(t, find.text('Saturday'));
+          await tapOn(t, find.text('2 pm'));
+          // Waiting for a spot is no reason not to train.
+          expect(find.textContaining('is booked into'), findsNothing);
+          expect(find.textContaining('prepaid sessions.'), findsOneWidget);
+
+          final dietitian = stage.gym.withRole(Role.nutritionist).first;
+          stage.store.set(
+            stage.gym.copyWith(
+              appointments: [
+                ...stage.gym.appointments,
+                Appointment(
+                  id: 'a_food',
+                  staffId: dietitian.id,
+                  memberId: Persona.member,
+                  start: at,
+                  kind: AppointmentKind.nutrition,
+                  status: AppointmentStatus.confirmed,
+                ),
+              ],
+            ),
+          );
+          await tapOn(t, find.text('3 pm'));
+          expect(find.textContaining('has a session with'), findsNothing);
+          await tapOn(t, find.text('2 pm'));
+          expect(
+            find.text(
+              'Aarav has a session with ${dietitian.firstName} at 2 pm.',
+            ),
+            findsOneWidget,
+          );
+        },
+      );
+    });
+
     testWidgets('progress and history answer a tap', (t) async {
       await client(t, (stage) async {
         await t.tap(find.text('Progress'));
@@ -872,6 +1018,27 @@ void main() {
       await session(t, withAarav, as: lina, (stage, id) async {
         expect(find.text('This is Meera\'s session'), findsOneWidget);
       });
+    });
+
+    testWidgets('starting over forgets the clocks', (t) async {
+      await onStage(
+        t,
+        const SizedBox.shrink(),
+        as: meera,
+        body: (stage, app) async {
+          final c = stage.container;
+          final session = AnySession.find(stage.gym, withAarav);
+          c.read(sessionClocksProvider.notifier).start(session.id);
+          c
+              .read(classClocksProvider.notifier)
+              .start(stage.gym.sessions.last.id);
+          expect(c.read(sessionClocksProvider), hasLength(1));
+          expect(c.read(classClocksProvider), hasLength(1));
+          stage.store.resetDemo();
+          expect(c.read(sessionClocksProvider), isEmpty);
+          expect(c.read(classClocksProvider), isEmpty);
+        },
+      );
     });
 
     test('knows where it stands', () {

@@ -8,10 +8,8 @@ import 'period_rail.dart';
 import 'receipt_toast.dart';
 import 'renew_sheet.dart';
 
-/// The last day of a plan. Days of a running pause already count toward it.
-DateTime lastDay(Membership m) => m.frozenSince == null || m.frozenUntil == null
-    ? m.end
-    : m.end.add(Duration(days: daysBetween(m.frozenSince!, m.frozenUntil!)));
+/// Whether there are days left. A break can outlast the old last day.
+bool stillRuns(Membership m) => m.frozenSince != null || !now().isAfter(m.end);
 
 /// The answer to "until when": days left, the rail they lie on, and the one
 /// thing to do about it.
@@ -27,7 +25,7 @@ class PlanHero extends ConsumerWidget {
     final t = now();
     final state = m.stateAt(t);
     final paused = state == MembershipState.frozen;
-    final over = t.isAfter(m.end);
+    final over = !paused && t.isAfter(m.end);
     // Days don't run while the plan is paused.
     final at = paused ? m.frozenSince! : t;
     final left = over ? 0 : daysBetween(at, m.end);
@@ -85,7 +83,7 @@ class PlanHero extends ConsumerWidget {
             end: m.end,
             at: at,
             paused: paused,
-            endsOn: lastDay(m),
+            endsOn: m.lastDay,
           ),
           const V(22),
           KButton(
@@ -120,10 +118,13 @@ class PlanHero extends ConsumerWidget {
       return;
     }
     if (!over && membership.cancelled) {
+      final last = Fmt.date(membership.lastDay);
       attempt(
         context,
-        () => store.setAutoRenew(on: true),
-        done: 'Good to have you. Nothing changes.',
+        () => store.setAutoRenew(on: membership.autoRenew),
+        done: membership.autoRenew
+            ? 'Good to have you. It renews on $last.'
+            : 'Good to have you. It ends on $last, nothing is charged.',
       );
       return;
     }

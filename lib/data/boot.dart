@@ -45,20 +45,19 @@ class const Boot({
 
   static GymState? _readGym(Map<String, String> saved) {
     if (saved['schema'] != '$schema') return null;
-    try {
-      // Every shelf replaces its part of a fresh club, so a missing one is not
-      // a problem.
-      var gym = seedGym(now());
-      for (final shelf in gymShelves) {
-        final raw = saved['gym.${shelf.key}'];
-        if (raw == null) return null;
+    // Every shelf replaces its part of a fresh club, so one that is missing or
+    // damaged doesn't take the others with it.
+    var gym = seedGym(now());
+    for (final shelf in gymShelves) {
+      final raw = saved['gym.${shelf.key}'];
+      if (raw == null) continue;
+      try {
         gym = shelf.read(gym, jsonDecode(raw) as Object);
+      } catch (e) {
+        debugPrint('KNURL could not read the saved ${shelf.key}: $e');
       }
-      return gym;
-    } catch (e) {
-      debugPrint('KNURL could not read the saved club and starts fresh: $e');
-      return null;
     }
+    return gym;
   }
 }
 

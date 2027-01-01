@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/actions.dart';
+import '../../app/new_day.dart';
 import '../../core/core.dart';
 import '../../core/widgets/avatar.dart';
 import '../../data/data.dart';
@@ -19,19 +20,21 @@ class FuelScreen extends ConsumerStatefulWidget {
   ConsumerState<FuelScreen> createState() => _FuelScreenState();
 }
 
-class _FuelScreenState extends ConsumerState<FuelScreen> {
+class _FuelScreenState extends ConsumerState<FuelScreen> with NewDay {
   int _daysBack = 0;
 
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(meProvider);
     if (me == null) return const SizedBox.shrink();
-    final note = ref.watch(
-      gymProvider.select((g) => g.dietNotesFor(me.id).firstOrNull),
-    );
+    ref.watch(gymProvider.select((g) => g.dietNotes));
+    final notes = ref.read(gymProvider).dietNotesFor(me.id);
     final today = now();
     final day = DateTime(today.year, today.month, today.day - _daysBack);
-    final isNew = note != null && today.difference(note.at).inHours < 72;
+    final fresh = [
+      for (final n in notes)
+        if (today.difference(n.at).inHours < 72) n,
+    ];
     return KScreen(
       title: 'Fuel',
       leading: const MeButton(),
@@ -42,10 +45,14 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
         onDaysBack: (d) => setState(() => _daysBack = d),
       ),
       children: [
-        if (isNew) _NewNote(note: note),
+        for (final n in fresh) _NewNote(key: ValueKey(n.id), note: n),
         WaterCard(memberId: me.id, day: day),
         MealGroups(memberId: me.id, day: day),
-        if (!isNew) _Nutritionist(memberId: me.id, last: note),
+        _Nutritionist(
+          memberId: me.id,
+          // While all of them are on top there is nothing to look up.
+          notes: notes.length > fresh.length ? notes : const [],
+        ),
       ],
     );
   }
@@ -53,7 +60,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> {
 
 /// A fresh word from the nutritionist, on top of everything else.
 class _NewNote extends ConsumerWidget {
-  const _NewNote({required this.note});
+  const _NewNote({super.key, required this.note});
 
   final DietNote note;
 
@@ -78,15 +85,19 @@ class _NewNote extends ConsumerWidget {
                 ),
                 const V(3),
                 Text(note.text, style: KType.body.tint(k.ink)),
-                Pressable(
-                  onTap: () => context.push('/chat/${by.id}'),
-                  scale: .95,
-                  radius: 10,
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 14, 16, 13),
-                    child: Text('Reply', style: KType.label.tint(k.accentInk)),
+                if (by.active)
+                  Pressable(
+                    onTap: () => context.push('/chat/${by.id}'),
+                    scale: .95,
+                    radius: 10,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(0, 14, 16, 13),
+                      child: Text(
+                        'Reply',
+                        style: KType.label.tint(k.accentInk),
+                      ),
+                    ),
                   ),
-                ),
               ],
             ),
           ),
@@ -96,32 +107,90 @@ class _NewNote extends ConsumerWidget {
   }
 }
 
-/// The way to a person who knows about food.
+/// The way to a person who knows about food, and to what they wrote before.
 class _Nutritionist extends ConsumerWidget {
-  const _Nutritionist({required this.memberId, required this.last});
+  const _Nutritionist({required this.memberId, required this.notes});
 
   final String memberId;
-  final DietNote? last;
+
+  /// Newest first.
+  final List<DietNote> notes;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final who = ref.watch(
-      gymProvider.select(
-        (g) =>
-            g.personOrNull(g.profileOf(memberId).nutritionistId) ??
-            g.withRole(Role.nutritionist).firstOrNull,
-      ),
+      gymProvider.select((g) => g.nutritionistOf(memberId)),
     );
-    if (who == null) return const SizedBox.shrink();
+    if (who == null && notes.isEmpty) return const SizedBox.shrink();
     return KGroup(
       children: [
-        KRow(
-          leading: PersonAvatar(look: who.look, size: 46),
-          title: 'Ask ${who.firstName} about food',
-          subtitle: last?.text ?? 'Nutritionist at the club',
-          trailing: const IconWell(Ph.chatCircleFill, tone: Tone.accent),
-          onTap: () => context.push('/chat/${who.id}'),
+        if (who != null)
+          KRow(
+            leading: PersonAvatar(look: who.look, size: 46),
+            title: 'Ask ${who.firstName} about food',
+            subtitle: 'Nutritionist at the club',
+            trailing: const IconWell(Ph.chatCircleFill, tone: Tone.accent),
+            onTap: () => context.push('/chat/${who.id}'),
+          ),
+        if (notes.isNotEmpty) _notesRow(context, ref.read(gymProvider)),
+      ],
+    );
+  }
+
+  Widget _notesRow(BuildContext context, GymState gym) {
+    final names = {for (final n in notes) gym.person(n.by).firstName};
+    final title = names.length == 1
+        ? 'Notes from ${names.single}'
+        : 'Notes about your food';
+    return KRow(
+      leading: const SizedBox(
+        width: 46,
+        child: Center(child: IconWell(Ph.notepadFill)),
+      ),
+      title: title,
+      subtitle: notes.first.text,
+      subtitleLines: 1,
+      onTap: () => showKSheet<void>(
+        context,
+        title: title,
+        builder: (context) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: Gap.xl,
+          children: [
+            for (final n in notes)
+              _OldNote(
+                n,
+                by: names.length == 1 ? null : gym.person(n.by).firstName,
+              ),
+          ],
         ),
+      ),
+    );
+  }
+}
+
+/// A note in full, with the day it was written.
+class _OldNote extends StatelessWidget {
+  const _OldNote(this.note, {this.by});
+
+  final DietNote note;
+
+  /// Who wrote it. Null when the title says so already.
+  final String? by;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.k;
+    final day = Fmt.date(note.at);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          by == null ? day : '$by, $day',
+          style: KType.label.tint(k.accentInk),
+        ),
+        const V(3),
+        Text(note.text, style: KType.body.tint(k.ink)),
       ],
     );
   }

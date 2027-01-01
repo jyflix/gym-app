@@ -82,14 +82,24 @@ mixin BuildingCommands on GymCommands {
       t.copyWith(
         status: status,
         cost: cost,
-        assigneeId: starts ? t.assigneeId ?? me.id : null,
+        // Whoever picks it up has it, also after someone else ordered the parts.
+        assigneeId: switch (status) {
+          TicketStatus.doing => me.id,
+          null => null,
+          _ => t.assigneeId ?? me.id,
+        },
         started: starts ? t.started ?? now() : null,
         resumed: status == TicketStatus.doing && t.started != null
             ? now()
             : null,
         updates: [
           ...t.updates,
-          TicketUpdate(at: now(), by: me.id, text: text.trim()),
+          TicketUpdate(
+            at: now(),
+            by: me.id,
+            text: text.trim(),
+            order: status == TicketStatus.waiting,
+          ),
         ],
       ),
     );

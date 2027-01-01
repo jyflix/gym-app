@@ -42,7 +42,7 @@ class ClientLog {
   /// When someone last left a note on this client's food.
   final DateTime? lastReview;
 
-  /// Days with food that nobody has looked at yet.
+  /// Days in this log with food that nobody has looked at yet.
   final int unseen;
 
   /// Body log, oldest first.
@@ -75,7 +75,7 @@ class ClientLog {
 }
 
 /// 1 is right on the energy target, 0 is nothing like it. Too much counts like
-/// too little. The same rule as [FoodQueries.dietAdherence].
+/// too little.
 double closenessOf(Macros eaten, Macros target) => target.kcal <= 0
     ? 0
     : (1 - (eaten.kcal - target.kcal).abs() / target.kcal).clamp(0.0, 1.0);
@@ -91,11 +91,10 @@ ClientLog logOf(GymState g, Person who, DateTime today) {
     if (m.memberId != id) continue;
     last ??= m.at;
     final ago = daysBetween(m.at, today);
-    final fresh = review == null || m.at.isAfter(review);
-    // Newest first, so from here on everything is old and seen.
-    if (ago > logDays && !fresh || ago > 30) break;
-    if (fresh) unseen.add(dayOf(m.at));
-    if (ago < 0 || ago > logDays) continue;
+    // Newest first, so from here on everything is older than any screen shows.
+    if (ago > logDays) break;
+    if (review == null || m.written.isAfter(review)) unseen.add(dayOf(m.at));
+    if (ago < 0) continue;
     final at = logDays - ago;
     days[at] = (days[at] ?? const Macros()) + foodById(m.foodId).macros * m.qty;
   }

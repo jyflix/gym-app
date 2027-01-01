@@ -30,7 +30,8 @@ Future<bool> finishJob(BuildContext context, WidgetRef ref, Ticket job) async {
       onTight: () => draft.close(context),
     ),
   );
-  if (sure != true) return false;
+  // Closing it while the tight bolt sits for a moment means yes as well.
+  if (sure != true && !draft.tight) return false;
   final (words, cost) = (draft.summary, CostField.amountIn(draft.cost));
   // The sheet leaves first, so that everyone sees where the job goes.
   await Future<void>.delayed(const Duration(milliseconds: 220));
@@ -50,6 +51,9 @@ class _Draft {
   final turn = ValueNotifier<double>(0);
   Timer? _closing;
 
+  /// The bolt has been tightened to the end.
+  bool tight = false;
+
   /// "New part, cleaned and adjusted. The old one had a crack."
   String get summary => [
     sentence(joined(picked)),
@@ -57,10 +61,14 @@ class _Draft {
   ].where((s) => s.isNotEmpty).join(' ');
 
   /// Lets the bolt sit for a moment before the sheet goes.
-  void close(BuildContext context) =>
-      _closing = Timer(const Duration(milliseconds: 620), () {
-        if (context.mounted) Navigator.pop(context, true);
-      });
+  void close(BuildContext context) {
+    tight = true;
+    _closing = Timer(const Duration(milliseconds: 620), () {
+      // A sheet that is sliding away already would take the page below along.
+      if (!context.mounted || !ModalRoute.of(context)!.isCurrent) return;
+      Navigator.pop(context, true);
+    });
+  }
 
   void dispose() {
     _closing?.cancel();

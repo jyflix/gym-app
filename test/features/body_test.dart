@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:clock/clock.dart' hide now;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knurl/core/charts/charts.dart';
 import 'package:knurl/core/core.dart';
@@ -10,12 +11,14 @@ import 'package:knurl/features/body/body_log_screen.dart';
 import 'package:knurl/features/body/food_screen.dart';
 import 'package:knurl/features/body/fuel_screen.dart';
 import 'package:knurl/features/body/history_screen.dart';
+import 'package:knurl/features/body/progress_numbers.dart';
 import 'package:knurl/features/body/progress_screen.dart';
 import 'package:knurl/features/body/records_screen.dart';
 import 'package:knurl/features/body/routes.dart';
 import 'package:knurl/features/body/water_card.dart';
 import 'package:knurl/features/body/workout_screen.dart';
 import 'package:knurl/features/body/you_screen.dart';
+import 'package:knurl/features/train/done/feel_picker.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../support/stage.dart';
@@ -123,6 +126,71 @@ void main() {
         await t.tap(find.byType(WaterBottle));
         await settle(t, 300);
         expect(water(), before + 250);
+      });
+    });
+
+    testWidgets('a new day starts at midnight', (t) async {
+      final evening = DateTime(2027, 3, 10, 22);
+      for (final asleep in [false, true]) {
+        await onStage(
+          t,
+          const FuelScreen(),
+          as: me,
+          size: const Size(390, 2000),
+          body: (stage, app) async {
+            final from = t.binding.clock.now();
+            var slept = Duration.zero;
+            DateTime time() =>
+                evening.add(t.binding.clock.now().difference(from) + slept);
+            await withClock(Clock(time), () async {
+              await t.pumpWidget(app);
+              await settle(t);
+              if (asleep) {
+                // The phone sleeps, and the timer with it.
+                slept = const Duration(hours: 10);
+                for (final s in const [
+                  AppLifecycleState.inactive,
+                  AppLifecycleState.hidden,
+                  AppLifecycleState.inactive,
+                  AppLifecycleState.resumed,
+                ]) {
+                  t.binding.handleAppLifecycleStateChanged(s);
+                }
+              } else {
+                await t.pump(const Duration(hours: 2));
+              }
+              await settle(t);
+              final today = now();
+              expect(today.day, evening.day + 1);
+              final before = stage.gym.waterOn(me, today);
+              await t.tap(find.text('250 ml'));
+              await settle(t, 600);
+              expect(stage.gym.waterOn(me, today), before + 250);
+              expect(find.text('250 ml'), findsOneWidget);
+              expect(find.text('Today'), findsOneWidget);
+              await t.tap(icon('Add to dinner'));
+              await settle(t, 400);
+              expect(stage.visited.last, '/member/food?slot=dinner');
+            });
+          },
+        );
+      }
+    });
+
+    testWidgets('the plate says what is left and what was too much', (t) async {
+      await onFuel(t, (stage) async {
+        Finder plate() => find.byWidgetPredicate(
+          (w) => w is Pressable && w.hint == 'Shows the targets',
+        );
+        String said() => t.widget<Pressable>(plate().first).label!;
+        expect(said(), contains('g protein to go'));
+        for (var i = 0; i < 12; i++) {
+          stage.store.logMeal('almonds', MealSlot.snack);
+        }
+        await settle(t, 900);
+        expect(said(), matches(RegExp(r'g fat over\.$')));
+        expect(said(), isNot(contains('over to go')));
+        expect(said(), isNot(contains('full to go')));
       });
     });
 
@@ -564,6 +632,90 @@ void main() {
         expect(find.text('Every step up'), findsOneWidget);
       },
     );
+  });
+
+  group('a workout next to the one before:', () {
+    /// Saves [sets] as two workouts of the same name, and opens the second.
+    Future<void> compare(
+      WidgetTester t,
+      List<LoggedSet> first,
+      List<LoggedSet> second,
+      Future<void> Function(Stage stage) body, {
+      int feel = 0,
+    }) async {
+      final shown = ValueNotifier('');
+      addTearDown(shown.dispose);
+      await onStage(
+        t,
+        ValueListenableBuilder(
+          valueListenable: shown,
+          builder: (_, id, _) => WorkoutScreen(id: id),
+        ),
+        as: 'm_zubin',
+        size: const Size(390, 1600),
+        body: (stage, app) async {
+          WorkoutResult save(List<LoggedSet> sets, int daysAgo) =>
+              stage.store.finishWorkout(
+                name: 'Compared',
+                start: showTime.subtract(Duration(days: daysAgo)),
+                minutes: 30,
+                sets: sets,
+                feel: feel,
+              );
+          save(first, 9);
+          final last = save(second, 2).log;
+          shown.value = last.id;
+          await t.pumpWidget(app);
+          await settle(t);
+          await body(stage);
+        },
+      );
+    }
+
+    LoggedSet set(String id, int reps, [double kg = 0]) =>
+        LoggedSet(exerciseId: id, reps: reps, kg: kg);
+
+    testWidgets('less weight for more reps is a step up', (t) async {
+      final light = set('goblet_squat', 15, 30);
+      final heavy = set('goblet_squat', 5, 32);
+      final up = '+${Fmt.kg(light.oneRepMax - heavy.oneRepMax)} max';
+      await compare(t, [heavy], [light], (stage) async {
+        expect(find.text(up), findsOneWidget);
+        expect(stage.gym.workoutsOf('m_zubin').first.records, 1);
+        final lift = stage.gym
+            .liftsOf('m_zubin')
+            .singleWhere((l) => l.exercise.id == 'goblet_squat');
+        expect(lift.isNew, isFalse);
+        expect(lift.gainText, up);
+        expect(lift.rise, startsWith('Your max is'));
+        expect(lift.startText, '${Fmt.kg(heavy.oneRepMax)} max');
+      });
+    });
+
+    testWidgets('without weights, reps and time are compared', (t) async {
+      await compare(t, [set('rower', 5)], [set('rower', 2400)], (_) async {
+        expect(find.textContaining('Exactly as much'), findsNothing);
+        expect(find.textContaining('40 min more than'), findsOneWidget);
+      });
+      await compare(t, [set('push_up', 12)], [set('push_up', 9)], (_) async {
+        expect(find.textContaining('3 reps less than'), findsOneWidget);
+      });
+      await compare(t, [set('push_up', 9)], [set('push_up', 9)], (_) async {
+        expect(find.textContaining('Exactly as much'), findsOneWidget);
+      });
+    });
+
+    testWidgets('how it felt is only told when someone said so', (t) async {
+      final sets = [set('push_up', 9)];
+      await compare(t, sets, sets, (_) async {
+        expect(find.textContaining('Felt'), findsNothing);
+      });
+      for (final (i, word) in FeelPicker.words.indexed) {
+        await compare(t, sets, sets, feel: i + 1, (_) async {
+          expect(find.text('Felt ${word.toLowerCase()}'), findsOneWidget);
+        });
+      }
+    });
   });
 
   testWidgets('someone who just joined is not lost', (t) async {

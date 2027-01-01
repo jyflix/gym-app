@@ -405,6 +405,111 @@ void main() {
       },
     );
 
+    for (final (what, off) in [
+      (
+        'was called off',
+        (ClassSession s) => s.copyWith(status: SessionStatus.cancelled),
+      ),
+      (
+        'went by without them',
+        (ClassSession s) => s.copyWith(
+          start: s.start.subtract(const Duration(days: 1)),
+          status: SessionStatus.done,
+        ),
+      ),
+    ]) {
+      screen(
+        'can book another free class when the first one $what',
+        const ClassesScreen(),
+        as: Persona.guest,
+        run: (tester, stage) async {
+          stage.store.bookClass(barbellToday);
+          final gone = off(stage.gym.session(barbellToday)!);
+          final lead = stage.gym.leadOf(Persona.guest)!;
+          stage.store.set(
+            stage.gym.copyWith(
+              sessions: [
+                for (final s in stage.gym.sessions)
+                  s.id == barbellToday ? gone : s,
+              ],
+              leads: [
+                for (final l in stage.gym.leads)
+                  l.id == lead.id ? l.copyWith(trialAt: gone.start) : l,
+              ],
+            ),
+          );
+          await rest(tester);
+          expect(find.text('Your first class is free.'), findsOneWidget);
+          await tapOn(tester, inTicket(strengthToday, 'Book free'));
+          final next = stage.gym.session(strengthToday)!;
+          expect(next.booked, contains(Persona.guest));
+          expect(stage.gym.leadOf(Persona.guest)!.sessionId, strengthToday);
+          expect(stage.gym.leadOf(Persona.guest)!.trialAt, next.start);
+          expect(find.text('Your free class is booked.'), findsOneWidget);
+        },
+      );
+    }
+
+    screen(
+      'get no free class after they have been here',
+      const ClassesScreen(),
+      as: Persona.guest,
+      run: (tester, stage) async {
+        stage.store
+          ..requestVisit(showTime.add(const Duration(minutes: 40)))
+          ..checkIn(Persona.guest)
+          ..checkOut(Persona.guest);
+        await rest(tester, 400);
+        await tester.tap(find.bySemanticsLabel(RegExp('^Friday')));
+        await rest(tester);
+        expect(find.text('Book free'), findsNothing);
+        expect(
+          find.text('Liked it? A plan gets you all of them.'),
+          findsOneWidget,
+        );
+        await tester.tap(find.text('Book').first);
+        await rest(tester);
+        expect(find.textContaining('You have had yours'), findsOneWidget);
+        expect(stage.gym.bookingsOf(Persona.guest), isEmpty);
+      },
+    );
+
+    screen(
+      'hold their free class with a place in line, and can swap it',
+      const ClassesScreen(),
+      as: Persona.guest,
+      run: (tester, stage) async {
+        final full = stage.gym.session(barbellToday)!;
+        stage.store.set(
+          stage.gym.copyWith(
+            sessions: [
+              for (final s in stage.gym.sessions)
+                s.id == full.id
+                    ? s.copyWith(
+                        booked: [
+                          for (final m in stage.gym.members.take(full.capacity))
+                            m.id,
+                        ],
+                      )
+                    : s,
+            ],
+          ),
+        );
+        expect(stage.store.bookClass(full.id), BookingResult.waitlisted);
+        await rest(tester);
+        expect(
+          find.text('You are in line for your free class.'),
+          findsOneWidget,
+        );
+        await tapOn(tester, inTicket(strengthToday, 'Book'));
+        expect(find.textContaining('You are in line for Barb'), findsOneWidget);
+        await tapOn(tester, find.text('Swap for Strength basics'));
+        expect(stage.gym.bookingsOf(Persona.guest).map((s) => s.id), [
+          strengthToday,
+        ]);
+      },
+    );
+
     screen(
       'see that it is free, and no door to the coaches',
       ClassScreen(id: barbellToday),
@@ -618,6 +723,82 @@ void main() {
         );
       },
     );
+
+    for (final (what, kind, hours, paid, says) in [
+      (
+        'an open bill is taken back in time',
+        AppointmentKind.training,
+        30,
+        false,
+        'is taken back',
+      ),
+      (
+        'an open bill stays when it is late',
+        AppointmentKind.training,
+        3,
+        false,
+        'stays open',
+      ),
+      (
+        'a paid bill is given back',
+        AppointmentKind.nutrition,
+        30,
+        true,
+        'You get the',
+      ),
+    ]) {
+      testWidgets('cancelling a session: $what', (tester) async {
+        await onStage(
+          tester,
+          const BookingsScreen(),
+          as: Persona.member,
+          body: (stage, app) async {
+            final start = showTime.add(Duration(hours: hours));
+            stage.store.set(
+              stage.gym.copyWith(
+                sessions: [],
+                appointments: [
+                  Appointment(
+                    id: 'a_billed',
+                    staffId: Persona.trainer,
+                    memberId: Persona.member,
+                    start: start,
+                    kind: kind,
+                    status: AppointmentStatus.confirmed,
+                  ),
+                ],
+                invoices: [
+                  Invoice(
+                    id: 'i_billed',
+                    memberId: Persona.member,
+                    amount: 1500,
+                    reason: '${kind.label}, ${Fmt.date(start)}',
+                    due: start,
+                  ),
+                ],
+              ),
+            );
+            if (paid) stage.store.payInvoice('i_billed', PayMethod.upi);
+            await tester.pumpWidget(app);
+            await rest(tester);
+            await tapOn(tester, find.text('Cancel'));
+            expect(find.textContaining(says), findsOneWidget);
+            expect(find.textContaining('prepaid'), findsNothing);
+            await tapOn(tester, find.text('Cancel the session'), ms: 2200);
+            expect(
+              stage.gym.openInvoices(Persona.member),
+              hasLength(hours < 4 ? 1 : 0),
+            );
+            if (paid) {
+              expect(
+                stage.gym.paymentsOf(Persona.member).first.refunded,
+                isTrue,
+              );
+            }
+          },
+        );
+      });
+    }
 
     screen(
       'show what the coach wrote, and let you rate',
