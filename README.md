@@ -4,7 +4,11 @@
 
 KNURL is a made-up strength club. *Knurl* is the rough pattern cut into a barbell so it can't slip. The club's line is "Get a grip."
 
-<!-- media -->
+<p align="center"><img src="docs/media/seven_roles.webp" width="980" alt="Seven phones in a row, one for each role, each in the colour of its weight plate"></p>
+
+| A new best | Joining | Changing role | The front desk |
+|:---:|:---:|:---:|:---:|
+| <img src="docs/media/player.webp" width="220" alt="The bar loads itself, a set is logged, and a new best shakes off some chalk"> | <img src="docs/media/join.webp" width="220" alt="A new user pays, and their white plate turns into a green one"> | <img src="docs/media/roles.webp" width="220" alt="A blue plate rolls over the screen and the view flies through the hole in its middle"> | <img src="docs/media/lockers.webp" width="220" alt="Lockers swing open when they are tapped"> |
 
 ## Try it
 
@@ -87,7 +91,19 @@ flutter analyze
 flutter test
 ```
 
-The tests cover the club's rules, every route guard, the main flows of each role, and whether every screen fits phones from 320 px to a tablet with larger text. CI also builds the Android APK (download it from the run's summary) and the iOS app.
+More than 900 tests cover the club's rules, every route guard, the main flows of each role, and whether every screen fits phones from 320 px to a tablet with larger text. One of them plays random commands of all roles against the rules; give it more with `--dart-define=STEPS=2500 --dart-define=CLUBS=16`.
+
+With a phone connected or an emulator running, this walks through the finished app by what a screen reader says, and leaves pictures in `build/phone`:
+
+```bash
+flutter build apk --release
+```
+
+```bash
+python3 tool/try_on_android.py build/app/outputs/flutter-apk/app-release.apk
+```
+
+CI does that on an Android emulator and takes a similar walk on an iPhone simulator (`flutter test integration_test`). It also builds the APK, which you can download from the run's summary, and the iOS app.
 
 Each CI run signs the APK with a new key, so Android won't install it over an earlier one: uninstall that first, which also clears the club on that phone. To update in place, save a debug keystore as the repository secret `DEBUG_KEYSTORE` (`base64 ~/.android/debug.keystore`).
 
