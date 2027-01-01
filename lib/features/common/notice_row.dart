@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../data/data.dart';
-import 'on_floor.dart';
 import 'swipe_away.dart';
 
 /// One notification. New ones carry a little plate that rolls away once they

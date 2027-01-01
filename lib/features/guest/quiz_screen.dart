@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../data/data.dart';
-import 'mono.dart';
 import 'quiz_choice.dart';
 import 'quiz_numbers.dart';
 import 'quiz_result.dart';
@@ -208,7 +207,7 @@ class _QuizScreenState extends ConsumerState<QuizScreen> {
     },
     child: AnnotatedRegion<SystemUiOverlayStyle>(
       value: SystemUiOverlayStyle.light,
-      child: Night(
+      child: NightTheme(
         child: Builder(
           builder: (context) => Scaffold(
             backgroundColor: context.k.floor,

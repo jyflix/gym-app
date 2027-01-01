@@ -13,7 +13,6 @@ import '../shared/pay_sheet.dart';
 import 'discount_code.dart';
 import 'fit_line.dart';
 import 'journey.dart';
-import 'mono.dart';
 import 'plan_rail.dart';
 import 'suggestion.dart';
 
@@ -172,7 +171,7 @@ class _CheckoutScreenState extends ConsumerState<CheckoutScreen> {
       canPop: !_joined,
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
-        child: Night(
+        child: NightTheme(
           child: Builder(builder: (context) => _body(context, plan)),
         ),
       ),

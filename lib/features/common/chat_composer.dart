@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import 'chat_flight.dart';
-import 'on_floor.dart';
 
 /// Where you write. A plate rolls in as soon as there is something to send, and
 /// short answers wait above the field until you start typing.

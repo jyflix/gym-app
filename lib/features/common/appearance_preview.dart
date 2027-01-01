@@ -7,7 +7,6 @@ import '../../app/role_style.dart';
 import '../../core/core.dart';
 import '../../core/widgets/avatar.dart';
 import '../../data/data.dart';
-import 'on_floor.dart';
 import 'presence.dart';
 
 /// How the app will look, as a picture you can work: a plate rolls across it
@@ -71,7 +70,11 @@ class _AppearancePickerState extends ConsumerState<AppearancePicker>
   ThemeData _theme(Plate plate, Brightness b) {
     if (_themed != plate) _themes.clear();
     _themed = plate;
-    return _themes[b] ??= buildKTheme(plate, b);
+    return _themes[b] ??= buildKTheme(
+      plate,
+      b,
+      colourless: context.k.colourless,
+    );
   }
 
   @override

@@ -14,20 +14,14 @@ class Night extends StatelessWidget {
   final Widget child;
   final int seed;
 
-  static final Map<Plate, ThemeData> _themes = {};
-
-  static ThemeData _theme(Plate plate) =>
-      _themes[plate] ??= buildKTheme(plate, Brightness.dark);
-
   /// The dark palette without the role's colour, for things that stand in front
   /// of something in that colour.
   static Widget neutral({required Widget child}) =>
-      Theme(data: _theme(Plate.white), child: child);
+      Theme(data: NightTheme.of(Plate.white), child: child);
 
   @override
   Widget build(BuildContext context) {
-    return Theme(
-      data: _theme(context.k.plate),
+    return NightTheme(
       child: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle.light,
         child: Builder(

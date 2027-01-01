@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../core/widgets/avatar.dart';
 import '../../data/data.dart';
-import 'on_floor.dart';
 import 'presence.dart';
 
 /// The people around you who are in the club right now, standing on the floor.
@@ -142,7 +141,7 @@ class _Standing extends StatelessWidget {
                 enabled: fly,
                 child: Hero(
                   tag: 'chat-${person.id}',
-                  child: OnFloor(
+                  child: NightTheme(
                     child: PersonAvatar(look: person.look, size: _size),
                   ),
                 ),

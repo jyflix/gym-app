@@ -376,9 +376,7 @@ class PlateMark extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = context.k;
-    final own = plate ?? k.plate;
-    // White is hard to see on a light card, so it is made of steel there.
-    final p = own == Plate.white && !k.isDark ? Plate.steel : own;
+    final p = plate ?? k.plateOnPage;
     return PlateDisc(
       plate: p,
       size: size,

@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'fit_line.dart';
-import 'mono.dart';
 import 'tools_math.dart';
 import 'tools_pictures.dart';
 import 'turn.dart';
@@ -61,7 +60,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
   @override
   Widget build(BuildContext context) => KScreen(
     title: 'Calculators',
-    hero: Night(
+    hero: NightTheme(
       child: Padding(
         padding: KScreen.pagePadding(context).copyWith(top: Gap.lg),
         child: Column(

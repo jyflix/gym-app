@@ -153,6 +153,11 @@ class KPalette extends ThemeExtension<KPalette> {
   /// Chart series, in a fixed colour-blind-safe order. Never cycle it.
   final List<Color> series;
 
+  /// The role's plate for small marks on the page. A white one would get lost on
+  /// a light page, so it is bare steel there.
+  Plate get plateOnPage =>
+      plate == Plate.white && !isDark ? Plate.steel : plate;
+
   bool get isDark => brightness == Brightness.dark;
 
   @override

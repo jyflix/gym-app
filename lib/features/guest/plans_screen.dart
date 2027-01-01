@@ -7,7 +7,6 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'fit_line.dart';
 import 'journey.dart';
-import 'mono.dart';
 import 'plan_compare.dart';
 import 'plan_rail.dart';
 import 'suggestion.dart';
@@ -134,7 +133,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
       title: 'Plans',
       leading: const MeButton(),
       actions: [bell(context, ref)],
-      hero: Night(
+      hero: NightTheme(
         child: Column(
           children: [
             PlanRail(

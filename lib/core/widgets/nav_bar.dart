@@ -42,7 +42,7 @@ class RollingNavBar extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = context.k;
     final safe = MediaQuery.viewPaddingOf(context).bottom;
-    return Padding(
+    final bar = Padding(
       padding: EdgeInsets.fromLTRB(14, 6, 14, math.max(safe, 12)),
       child: Center(
         heightFactor: 1,
@@ -67,6 +67,35 @@ class RollingNavBar extends StatelessWidget {
           ),
         ),
       ),
+    );
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        // The page fades out behind the bar, so nothing peeks out below it.
+        Positioned(
+          left: 0,
+          right: 0,
+          top: -18,
+          bottom: 0,
+          child: IgnorePointer(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    k.bg.withValues(alpha: 0),
+                    k.bg.withValues(alpha: .86),
+                    k.bg,
+                  ],
+                  stops: const [0, .55, 1],
+                ),
+              ),
+            ),
+          ),
+        ),
+        bar,
+      ],
     );
   }
 
