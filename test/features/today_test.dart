@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:knurl/core/core.dart';
 import 'package:knurl/data/data.dart';
 import 'package:knurl/features/today/today_screen.dart';
+import 'package:knurl/features/train/active_workout.dart';
 
 import '../support/stage.dart';
 
@@ -49,6 +50,25 @@ void main() {
         await tester.tap(find.text('250 ml').first);
         await tester.pump(const Duration(seconds: 1));
         expect(stage.gym.waterOn(Persona.member, showTime), before + 250);
+      },
+    );
+  });
+
+  testWidgets('a running workout is one tap away', (tester) async {
+    await onStage(
+      tester,
+      const TodayScreen(),
+      as: Persona.member,
+      size: const Size(320, 640),
+      body: (stage, app) async {
+        stage.container.read(activeWorkoutProvider.notifier).beginNext();
+        await tester.pumpWidget(app);
+        await tester.beat(1500);
+        expect(find.text('You are in the middle of it'), findsOneWidget);
+        expect(find.byType(SlideToAct), findsNothing);
+        await tester.tap(find.text('Continue'));
+        await tester.beat(400);
+        expect(stage.visited, ['/member/play']);
       },
     );
   });

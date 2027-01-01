@@ -5,6 +5,8 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../core/figure/exercise_figure.dart';
 import '../../data/data.dart';
+import '../train/active_workout.dart';
+import '../train/play/running_bar.dart';
 
 /// Today's workout on the gym floor, ready to start.
 class TodayHero extends ConsumerWidget {
@@ -19,6 +21,21 @@ class TodayHero extends ConsumerWidget {
       gymProvider.select((g) => g.workoutsOf(memberId).firstOrNull),
     );
     final k = context.k;
+
+    final running = ref.watch(activeWorkoutProvider);
+    if (running != null) {
+      final over = running.end != null;
+      return _Stand(
+        motions: [
+          over ? 'celebrate' : running.item?.exercise.motion ?? 'sit_rest',
+        ],
+        title: over ? 'Nicely done' : 'You are in the middle of it',
+        detail: over
+            ? 'Save it, so it counts.'
+            : 'Pick up right where you left off.',
+        action: const RunningBar(),
+      );
+    }
 
     if (next == null) {
       return _Stand(

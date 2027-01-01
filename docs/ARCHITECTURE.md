@@ -63,6 +63,7 @@ Full-screen scenes (player, pass, scanner) use `pageBuilder: (context, state) =>
 - `features/common/inbox_screen.dart`: conversations
 - `features/desk/member_file.dart`: everything about a member, for the front desk and the owner
 - `features/train/exercise_picker.dart`: `pickExercise`
+- `features/train/active_workout.dart` and `play/running_bar.dart`: the workout that is running, and the way back into it
 
 ## Testing a screen
 
