@@ -93,7 +93,7 @@ flutter analyze
 flutter test
 ```
 
-More than 900 tests cover the club's rules, every route guard, the main flows of each role, and whether every screen fits phones from 320 px to a tablet with larger text. One of them plays random commands of all roles against the rules; give it more with `--dart-define=STEPS=2500 --dart-define=CLUBS=16`.
+More than 1,000 tests cover the club's rules, every route guard, the main flows of each role, whether every screen fits phones from 320 px to a tablet with larger text, and whether any of them leaves something behind in memory. One of them plays random commands of all roles against the rules; give it more with `--dart-define=STEPS=2500 --dart-define=CLUBS=16`.
 
 With a phone connected or an emulator running, this walks through the finished app by what a screen reader says, and leaves pictures in `build/phone`. It starts from a fresh app, so it removes the club that was on that phone:
 
@@ -105,7 +105,9 @@ flutter build apk --release
 python3 tool/try_on_android.py build/app/outputs/flutter-apk/app-release.apk
 ```
 
-CI does that on an Android emulator and takes a similar walk on an iPhone simulator (`flutter test integration_test`). It also builds the APK, which you can download from the run's summary, and the iOS app.
+CI does that on emulators with Android 8, 11, 14 and 16, and takes a similar walk on an iPhone simulator (`flutter test integration_test`). It also builds the APK, which you can download from the run's summary, and the iOS app.
+
+An emulator needs hardware graphics, which is what Android Studio starts it with. With its software graphics (`-gpu swiftshader_indirect`) the emulator itself crashes as soon as an app draws this much.
 
 Each CI run signs the APK with a new key, so Android won't install it over an earlier one: uninstall that first, which also clears the club on that phone. To update in place, save a debug keystore as the repository secret `DEBUG_KEYSTORE` (`base64 -i ~/.android/debug.keystore`).
 

@@ -85,13 +85,6 @@ class _ExerciseState extends ConsumerState<_Exercise>
     _wait = Timer(const Duration(milliseconds: 320), _player.play);
   }
 
-  bool _onScroll(ScrollNotification n) {
-    if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
-      _player.away = n.metrics.pixels > n.metrics.viewportDimension * .9;
-    }
-    return false;
-  }
-
   @override
   void dispose() {
     _arrival?.removeStatusListener(_onArrival);
@@ -109,8 +102,8 @@ class _ExerciseState extends ConsumerState<_Exercise>
     _trouble = trouble ?? _trouble;
     final me = ref.watch(meProvider.select((p) => (p?.id, p?.role)));
     final memberId = me.$2 == Role.member ? me.$1 : null;
-    return NotificationListener<ScrollNotification>(
-      onNotification: _onScroll,
+    return ScrollFollower(
+      onMove: (at) => _player.away = at.pixels > at.viewportDimension * .9,
       child: KScreen(
         title: e.name,
         subtitle: '${e.kit.label}, ${e.level.short.toLowerCase()}',

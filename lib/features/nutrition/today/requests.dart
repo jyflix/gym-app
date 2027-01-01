@@ -117,7 +117,10 @@ class _WayOut extends StatelessWidget {
   @override
   Widget build(BuildContext context) => TweenAnimationBuilder<double>(
     tween: Tween(end: side),
-    duration: Motion.reduced(context) ? Duration.zero : Motion.slow,
+    // Not zero, or it would be gone while the page is still being built.
+    duration: Motion.reduced(context)
+        ? const Duration(milliseconds: 1)
+        : Motion.slow,
     curve: Motion.exit,
     onEnd: side == 0 ? null : onGone,
     builder: (context, v, child) => Opacity(

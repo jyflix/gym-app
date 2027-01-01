@@ -199,6 +199,25 @@ void main() {
     );
   });
 
+  testWidgets('the plates have room on a small phone with the largest text', (
+    tester,
+  ) async {
+    await onApp(
+      tester,
+      route: '/rack',
+      size: const Size(320, 568),
+      textScale: 1.5,
+      body: (c, app) async {
+        tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+        tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+        await tester.pumpWidget(app);
+        await tester.beat(1200);
+        expect(tester.takeException(), isNull);
+        expect(tester.getSize(find.byType(PageView)).height, greaterThan(100));
+      },
+    );
+  });
+
   testWidgets('a link rolls the plate of a role to the front', (tester) async {
     await onApp(
       tester,

@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import '../haptics.dart';
 import '../motion/reveal.dart';
 import '../theme/palette.dart';
+import '../theme/phone_bars.dart';
 import '../theme/tokens.dart';
 import '../theme/type.dart';
 import 'buttons.dart';
@@ -68,73 +69,77 @@ class KSheet extends StatelessWidget {
           maxHeight: (media.size.height - media.viewInsets.bottom) * .92,
           maxWidth: 560,
         ),
-        child: Material(
-          color: k.bg,
-          borderRadius: const BorderRadius.vertical(
-            top: Radius.circular(Corner.sheet),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: RevealScope(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                const V(10),
-                Center(
-                  child: Container(
-                    width: 44,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: k.line,
-                      borderRadius: BorderRadius.circular(3),
+        child: PhoneBars(
+          // The sheet covers the home bar, and may be lighter than the page.
+          darkBottom: k.isDark,
+          child: Material(
+            color: k.bg,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(Corner.sheet),
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: RevealScope(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const V(10),
+                  Center(
+                    child: Container(
+                      width: 44,
+                      height: 5,
+                      decoration: BoxDecoration(
+                        color: k.line,
+                        borderRadius: BorderRadius.circular(3),
+                      ),
                     ),
                   ),
-                ),
-                if (title != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Gap.page,
-                      18,
-                      Gap.page,
-                      0,
+                  if (title != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Gap.page,
+                        18,
+                        Gap.page,
+                        0,
+                      ),
+                      child: Semantics(
+                        header: true,
+                        child: Text(title!, style: KType.title.tint(k.ink)),
+                      ),
                     ),
-                    child: Semantics(
-                      header: true,
-                      child: Text(title!, style: KType.title.tint(k.ink)),
+                  if (subtitle != null)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(
+                        Gap.page,
+                        5,
+                        Gap.page,
+                        0,
+                      ),
+                      child: Text(subtitle!, style: KType.body.tint(k.muted)),
+                    ),
+                  Flexible(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.fromLTRB(
+                        Gap.page,
+                        18,
+                        Gap.page,
+                        footer == null ? 20 + media.padding.bottom : 12,
+                      ),
+                      child: child,
                     ),
                   ),
-                if (subtitle != null)
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(
-                      Gap.page,
-                      5,
-                      Gap.page,
-                      0,
+                  if (footer != null)
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        Gap.page,
+                        8,
+                        Gap.page,
+                        16 + media.padding.bottom,
+                      ),
+                      child: footer,
                     ),
-                    child: Text(subtitle!, style: KType.body.tint(k.muted)),
-                  ),
-                Flexible(
-                  child: SingleChildScrollView(
-                    padding: EdgeInsets.fromLTRB(
-                      Gap.page,
-                      18,
-                      Gap.page,
-                      footer == null ? 20 + media.padding.bottom : 12,
-                    ),
-                    child: child,
-                  ),
-                ),
-                if (footer != null)
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      Gap.page,
-                      8,
-                      Gap.page,
-                      16 + media.padding.bottom,
-                    ),
-                    child: footer,
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

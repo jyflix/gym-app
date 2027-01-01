@@ -17,6 +17,7 @@ import 'package:knurl/features/desk/lockers/locker_kind.dart';
 import 'package:knurl/features/desk/lockers/locker_wall.dart';
 import 'package:knurl/features/desk/lockers/lockers_screen.dart';
 import 'package:knurl/features/desk/member/plan_words.dart';
+import 'package:knurl/features/desk/members/floor_search.dart';
 import 'package:knurl/features/desk/members/member_filter.dart';
 import 'package:knurl/features/desk/members/member_row.dart';
 import 'package:knurl/features/desk/receipt/receipt_screen.dart';
@@ -341,6 +342,36 @@ void main() {
   });
 
   group('sign-ups in the app', () {
+    testWidgets('the top comes back when the page gets shorter', (t) async {
+      await onApp(
+        t,
+        as: desk,
+        route: '/desk/members',
+        body: (c, app) async {
+          await t.pumpWidget(app);
+          await t.beat();
+          double top() => t
+              .widget<Opacity>(
+                find
+                    .ancestor(
+                      of: find.byType(FloorSearch),
+                      matching: find.byType(Opacity),
+                    )
+                    .first,
+              )
+              .opacity;
+          expect(top(), 1);
+          await t.drag(find.byType(CustomScrollView), const Offset(0, -130));
+          await t.beat();
+          expect(top(), lessThan(.5));
+          // Hardly anyone is left, so the page has nothing to scroll.
+          c.read(memberFilterProvider.notifier).show(MemberFilter.paused);
+          await t.beat(900);
+          expect(top(), 1);
+        },
+      );
+    });
+
     testWidgets('a portrait finds its row when somebody walks in', (t) async {
       await onApp(
         t,

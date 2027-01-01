@@ -468,6 +468,31 @@ void main() {
     );
   });
 
+  testWidgets('a tall narrow phone keeps its numbers big', (tester) async {
+    await onStage(
+      tester,
+      const WorkoutPlayer(),
+      as: Persona.member,
+      size: const Size(317, 864),
+      body: (stage, app) async {
+        await tester.pumpWidget(app);
+        _workoutOf(stage).beginNext();
+        await tester.beat(1500);
+        expect(tester.takeException(), isNull);
+        final numbers = tester.widgetList<RollingNumber>(
+          find.descendant(
+            of: find.byType(Dial),
+            matching: find.byType(RollingNumber),
+          ),
+        );
+        expect(numbers, hasLength(2));
+        for (final n in numbers) {
+          expect(n.style.fontSize, greaterThan(45));
+        }
+      },
+    );
+  });
+
   testWidgets('a number that gets shorter stays in the middle', (tester) async {
     Future<void> show(num kg) => tester.pumpWidget(
       MaterialApp(

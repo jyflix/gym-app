@@ -6,6 +6,7 @@ import 'package:material_ui/material_ui.dart';
 import '../icons.dart';
 import '../motion/flex_text.dart';
 import '../motion/reveal.dart';
+import '../motion/scroll_follower.dart';
 import '../motion/springs.dart';
 import '../motion/tab_ping.dart';
 import '../paint/floor.dart';
@@ -136,13 +137,6 @@ class _KScreenState extends State<KScreen> {
     super.dispose();
   }
 
-  bool _onScroll(ScrollNotification n) {
-    if (n.depth == 0 && n.metrics.axis == Axis.vertical) {
-      _offset.value = n.metrics.pixels;
-    }
-    return false;
-  }
-
   @override
   Widget build(BuildContext context) {
     final k = context.k;
@@ -252,8 +246,8 @@ class _KScreenState extends State<KScreen> {
       child: Scaffold(
         backgroundColor: k.bg,
         resizeToAvoidBottomInset: widget.resizeForKeyboard,
-        body: NotificationListener<ScrollNotification>(
-          onNotification: _onScroll,
+        body: ScrollFollower(
+          onMove: (at) => _offset.value = at.pixels,
           child: Stack(
             children: [
               // Shows when the page is pulled past its top.

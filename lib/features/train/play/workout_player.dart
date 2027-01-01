@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -316,7 +317,7 @@ class _WorkoutPlayerState extends ConsumerState<WorkoutPlayer>
             child: Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),
               child: LayoutBuilder(
-                builder: (_, box) => _layout(w, box.maxHeight, byHand: byHand),
+                builder: (_, box) => _layout(w, box.biggest, byHand: byHand),
               ),
             ),
           ),
@@ -325,9 +326,10 @@ class _WorkoutPlayerState extends ConsumerState<WorkoutPlayer>
     );
   }
 
-  /// Everything scales with the height [h], so the numbers are as big as the
-  /// phone allows.
-  Widget _layout(ActiveWorkout? w, double h, {required bool byHand}) {
+  /// Everything scales with the height, so the numbers are as big as the phone
+  /// allows.
+  Widget _layout(ActiveWorkout? w, Size room, {required bool byHand}) {
+    final h = room.height;
     final button = (h * .104).clamp(58.0, 88.0);
     return TweenAnimationBuilder(
       tween: Tween<double>(end: byHand ? button + 10 : 0),
@@ -410,7 +412,11 @@ class _WorkoutPlayerState extends ConsumerState<WorkoutPlayer>
             id: PlayerPart.panel,
             child: LoadPanel(
               workout: w,
-              dialHeight: (h * .112).clamp(54.0, 92.0),
+              // The round buttons beside a number are as wide as it is high. A
+              // tall narrow phone has to leave room between them.
+              dialHeight: math
+                  .min(h * .112, room.width * .25)
+                  .clamp(54.0, 92.0),
               brief: _up && h < 560,
               hold: _hold,
               onOpenSets: _openSets,

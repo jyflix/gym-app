@@ -85,7 +85,8 @@ class _PaySheetState extends State<_PaySheet> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Center(
+        FittedBox(
+          fit: BoxFit.scaleDown,
           child: RollingNumber(
             widget.amount,
             format: Fmt.money,

@@ -97,6 +97,10 @@ class _RackScreenState extends ConsumerState<RackScreen> {
     final role = _roles[_at];
     final who = _who(role);
     final gutter = KScreen.pagePadding(context);
+    final media = MediaQuery.of(context);
+    final short =
+        media.size.height - media.padding.vertical <
+        media.textScaler.scale(470);
     return PhoneBars(
       child: Scaffold(
         backgroundColor: k.floor,
@@ -131,13 +135,15 @@ class _RackScreenState extends ConsumerState<RackScreen> {
                     style: KType.display.tint(k.onFloor),
                   ),
                 ),
-                Padding(
-                  padding: gutter.copyWith(top: 6),
-                  child: Text(
-                    'Seven roles share one club. What you do in one shows up in the others.',
-                    style: KType.body.tint(k.onFloorMuted),
+                // On a small phone with large text the plates need the room.
+                if (!short)
+                  Padding(
+                    padding: gutter.copyWith(top: 6),
+                    child: Text(
+                      'Seven roles share one club. What you do in one shows up in the others.',
+                      style: KType.body.tint(k.onFloorMuted),
+                    ),
                   ),
-                ),
                 Expanded(
                   child: _Rail(
                     controller: _pages,

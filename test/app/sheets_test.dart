@@ -1,3 +1,4 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knurl/core/core.dart';
 import 'package:knurl/domain/domain.dart';
@@ -67,6 +68,56 @@ void main() {
         expect(find.text('Open'), findsOneWidget);
       });
     }
+  });
+
+  testWidgets('an amount fits a small phone with large text', (tester) async {
+    await useScreen(tester, const Size(320, 568));
+    tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+    addTearDown(tester.platformDispatcher.clearAllTestValues);
+    await _page(
+      tester,
+      (context) => payWith(context, amount: 29999, title: 'Coached'),
+    );
+    expect(tester.takeException(), isNull);
+    final amount = tester.getRect(find.byType(RollingNumber));
+    expect(amount.left, greaterThanOrEqualTo(0));
+    expect(amount.right, lessThanOrEqualTo(320));
+  });
+
+  testWidgets('a light sheet over a dark page has dark marks in the home bar', (
+    tester,
+  ) async {
+    await useScreen(tester, phone);
+    tester.view.viewPadding = const FakeViewPadding(top: 24, bottom: 48);
+    tester.view.padding = const FakeViewPadding(top: 24, bottom: 48);
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildKTheme(Plate.green, Brightness.light),
+        home: PhoneBars(
+          child: Scaffold(
+            body: Builder(
+              builder: (context) => KButton(
+                'Open',
+                onPressed: () => showKSheet<void>(
+                  context,
+                  title: 'Sets',
+                  builder: (_) => const SizedBox(height: 200),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.beat();
+    Brightness? marks() =>
+        SystemChrome.latestStyle!.systemNavigationBarIconBrightness;
+    expect(marks(), Brightness.light);
+    await tester.tap(find.text('Open'));
+    await tester.beat(900);
+    expect(marks(), Brightness.dark);
+    // The clock is over the page, which is still dark.
+    expect(SystemChrome.latestStyle!.statusBarIconBrightness, Brightness.light);
   });
 
   testWidgets('the last person can be reached above the keyboard', (

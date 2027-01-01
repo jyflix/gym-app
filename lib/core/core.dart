@@ -20,6 +20,7 @@ export 'motion/reveal.dart';
 export 'motion/rolling_number.dart';
 export 'motion/shake.dart';
 export 'motion/smooth_size.dart';
+export 'motion/scroll_follower.dart';
 export 'motion/spring_builder.dart';
 export 'motion/springs.dart';
 export 'motion/tab_ping.dart';

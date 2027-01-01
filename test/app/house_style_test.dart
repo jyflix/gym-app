@@ -21,6 +21,11 @@ const _rules = [
     ],
   ),
   (
+    pattern: r'NotificationListener<ScrollNotification>',
+    use: 'ScrollFollower: a page that gets shorter moves without telling',
+    except: <String>[],
+  ),
+  (
     pattern: r'DateTime\.now\(\)',
     use: 'now() from core, so that tests and demos can set the clock',
     except: <String>[],
