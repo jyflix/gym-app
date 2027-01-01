@@ -74,7 +74,9 @@ def see(pattern, seconds=40):
             # A busy emulator: some other app hangs, and Android asks about it.
             if words.endswith("isn't responding"):
                 print(f'  {words}')
-                adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+                for wait, where in on:
+                    if wait == 'Wait':
+                        press(where)
             if re.search(pattern, words):
                 print(f'  sees "{words[:70]}"')
                 return box
@@ -83,10 +85,14 @@ def see(pattern, seconds=40):
         time.sleep(0.5)
 
 
-def tap(pattern):
-    left, top, right, bottom = see(pattern)
+def press(box):
+    left, top, right, bottom = box
     at = str((left + right) // 2), str((top + bottom) // 2)
     adb('shell', 'input', 'tap', *at)
+
+
+def tap(pattern):
+    press(see(pattern))
     time.sleep(1.5)
 
 
