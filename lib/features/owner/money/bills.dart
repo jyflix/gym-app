@@ -8,33 +8,29 @@ import '../../../data/data.dart';
 import '../../shared/pay_sheet.dart';
 import '../people/words.dart';
 
-/// Money that members still owe, in one line. Opens the bills.
-class OpenBills extends ConsumerWidget {
-  const OpenBills({super.key});
+/// Money that members still owe, in one row. Opens the bills.
+class OpenBillsRow extends StatelessWidget {
+  const OpenBillsRow({super.key, required this.bills});
+
+  final List<Invoice> bills;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final k = context.k;
-    ref.watch(gymProvider.select((g) => g.invoices));
-    final bills = ref.read(gymProvider).openInvoices();
-    if (bills.isEmpty) return const SizedBox.shrink();
+  Widget build(BuildContext context) {
     final late = bills.where((b) => b.isLate(now())).length;
-    return KGroup(
-      children: [
-        KRow(
-          title: Fmt.count(bills.length, 'open bill'),
-          subtitle: late == 0
-              ? 'Still to come in. None of them is late.'
-              : 'Still to come in. ${late == 1 ? 'One is' : '$late are'} late.',
-          leading: const IconWell(Ph.receiptFill),
-          trailing: Text(
-            Fmt.money(bills.fold(0, (sum, b) => sum + b.amount)),
-            style: KType.heading.tint(k.ink),
-          ),
-          showCaret: true,
-          onTap: () => showBills(context),
-        ),
-      ],
+    return KRow(
+      title: Fmt.count(bills.length, 'open bill'),
+      subtitle: switch (late) {
+        0 => 'None of them is late',
+        1 => 'One is late',
+        _ => '$late are late',
+      },
+      leading: const IconWell(Ph.receiptFill),
+      trailing: Text(
+        Fmt.money(bills.fold(0, (sum, b) => sum + b.amount)),
+        style: KType.heading.size(17).tint(context.k.ink),
+      ),
+      showCaret: true,
+      onTap: () => showBills(context),
     );
   }
 }
@@ -75,10 +71,7 @@ class _Bills extends ConsumerWidget {
     final gym = ref.read(gymProvider);
     final me = ref.watch(sessionProvider.select((s) => s.personId)) ?? '';
     final bills = gym.openInvoices();
-    return AnimatedSize(
-      duration: Motion.slow,
-      curve: Motion.move,
-      alignment: Alignment.topCenter,
+    return SmoothSize(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: Gap.md,

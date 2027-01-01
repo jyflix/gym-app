@@ -53,10 +53,7 @@ class NeedsYou extends ConsumerWidget {
     );
     return Section(
       title: needs.isEmpty ? 'All done' : 'Needs you',
-      child: AnimatedSize(
-        duration: Motion.slow,
-        curve: Motion.move,
-        alignment: Alignment.topCenter,
+      child: SmoothSize(
         child: needs.isEmpty
             ? const _Nothing()
             : KGroup(

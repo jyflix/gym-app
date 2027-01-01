@@ -24,10 +24,16 @@ class ClubScreen extends ConsumerStatefulWidget {
 class _ClubScreenState extends ConsumerState<ClubScreen> {
   /// What was changed and not saved yet. Null before the first change.
   GymInfo? _draft;
-  late final Map<_Text, TextEditingController> _fields = {
-    for (final f in _Text.values)
-      f: TextEditingController(text: f.of(ref.read(gymProvider).info)),
-  };
+  late final Map<_Text, TextEditingController> _fields;
+
+  @override
+  void initState() {
+    super.initState();
+    final info = ref.read(gymProvider).info;
+    _fields = {
+      for (final f in _Text.values) f: TextEditingController(text: f.of(info)),
+    };
+  }
 
   @override
   void dispose() {

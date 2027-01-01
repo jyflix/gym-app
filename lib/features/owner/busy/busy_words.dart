@@ -1,3 +1,4 @@
+import '../../../core/format.dart';
 import '../../../data/data.dart';
 
 /// One hour of a typical week, with how many people are usually inside.
@@ -69,3 +70,23 @@ class BusyWeek {
     return best;
   }
 }
+
+/// "Mondays".
+String everyWeekday(int weekday) =>
+    '${Fmt.weekday(DateTime(2024, 1, weekday))}s';
+
+/// How many people were inside today at every hour, up to the one we are in.
+/// Counted in the middle of each hour, and the running hour right now.
+List<int> crowdToday(GymState g, DateTime t) {
+  final today = dayOf(t);
+  final counts = [
+    for (var h = 0; h < t.hour; h++)
+      _insideAt(g, DateTime(today.year, today.month, today.day, h, 30)),
+  ];
+  return [...counts, g.insideCount];
+}
+
+int _insideAt(GymState g, DateTime at) => g.visits.where((v) {
+  final out = v.outAt;
+  return !v.inAt.isAfter(at) && (out == null || out.isAfter(at));
+}).length;

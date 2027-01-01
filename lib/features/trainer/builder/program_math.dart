@@ -75,7 +75,8 @@ String secondsWords(int s) => s < 120
 
 /// "Get stronger, intermediate, 8 weeks".
 String factsOf(Goal goal, Level level, int weeks) =>
-    '${goal.label}, ${level.short.toLowerCase()}, ${Fmt.count(weeks, 'week')}';
+    // The number stays on the same line as its word.
+    '${goal.label}, ${level.short.toLowerCase()}, ${Fmt.count(weeks, 'week').replaceAll(' ', '\u00a0')}';
 
 /// How an exercise is counted and loaded.
 extension Loading on Exercise {
@@ -103,9 +104,10 @@ extension Loading on Exercise {
     _ => 0,
   };
 
-  /// One step heavier or lighter, on a weight that can be loaded. Null where it
-  /// ends.
+  /// One step heavier or lighter, on a weight that can be loaded. Zero, below
+  /// the lightest one, leaves the weight to whoever trains. Null where it ends.
   double? nextKg(double kg, int by) {
+    if (by < 0 && kg <= leastKg) return kg == 0 ? null : 0;
     final steps = kg / kgStep;
     final to = by > 0 ? (steps + .01).floor() + by : (steps - .01).ceil() + by;
     final next = (to * kgStep).clamp(leastKg, mostKg).toDouble();

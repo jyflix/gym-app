@@ -270,17 +270,16 @@ class _HireScreenState extends ConsumerState<HireScreen> {
             ],
           ),
         ),
-        AnimatedSize(
-          duration: Motion.slow,
-          curve: Motion.move,
-          alignment: Alignment.topCenter,
+        SmoothSize(
           child: role == null
               ? const SizedBox(width: double.infinity)
               : _Terms(
                   work: _work,
                   role: role,
                   name: _first,
-                  onChanged: (w) => setState(() => _work = w),
+                  onChanged: (w) {
+                    if (mounted) setState(() => _work = w);
+                  },
                 ),
         ),
       ],

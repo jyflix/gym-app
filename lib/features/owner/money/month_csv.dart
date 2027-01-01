@@ -6,12 +6,11 @@ import 'month_book.dart';
 /// that left with a minus. For older months one line per kind, because more is
 /// not kept.
 String monthCsv(GymState g, MonthBook book) {
-  bool within(DateTime d) => !d.isBefore(book.month) && d.isBefore(book.end);
   final rows = <List<Object>>[
     ['Date', 'What', 'Who', 'Kind', 'Paid by', 'Amount'],
     if (book.detailed) ...[
       for (final p in g.payments.reversed)
-        if (within(p.at))
+        if (book.holds(p.at))
           [
             _day(p.at),
             paymentName(p),
@@ -21,7 +20,7 @@ String monthCsv(GymState g, MonthBook book) {
             p.net,
           ],
       for (final e in g.expenses.reversed)
-        if (within(e.on))
+        if (book.holds(e.on))
           [_day(e.on), e.label, '', e.kind.label, '', -e.amount],
     ] else ...[
       for (final MapEntry(key: kind, value: amount) in book.income.entries)

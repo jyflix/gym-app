@@ -36,10 +36,7 @@ class _Calls extends ConsumerWidget {
     ref.watch(gymProvider.select((g) => g.leads));
     final leads = ref.read(gymProvider).leadsIn(LeadStage.fresh);
     final contacts = ref.watch(canProvider(Permission.viewContacts));
-    return AnimatedSize(
-      duration: Motion.slow,
-      curve: Motion.move,
-      alignment: Alignment.topCenter,
+    return SmoothSize(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: Gap.md,

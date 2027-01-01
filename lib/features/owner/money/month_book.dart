@@ -25,12 +25,15 @@ class MonthBook {
   DateTime get end => DateTime(month.year, month.month + 1);
   int get came => income.values.fold(0, (sum, v) => sum + v);
   int get left => came - went;
+
+  bool holds(DateTime d) => !d.isBefore(month) && d.isBefore(end);
 }
 
 /// The last [count] months, oldest first, up to the one we are in.
 ///
-/// Closed months come from the books. One that was never closed is added up from
-/// its payments, and months nobody knows anything about are left out.
+/// A month whose expenses are still kept is added up from them and its payments,
+/// so a refund shows in the month it belongs to. Older months come from the
+/// books, and months nobody knows anything about are left out.
 List<MonthBook> yearOf(GymState g, DateTime t, {int count = 12}) {
   final start = monthOf(t);
   final closed = {for (final m in g.months) monthOf(m.month): m};
@@ -39,14 +42,13 @@ List<MonthBook> yearOf(GymState g, DateTime t, {int count = 12}) {
     final month = DateTime(start.year, start.month - back);
     final end = DateTime(month.year, month.month + 1);
     final detailed =
-        back < 2 ||
+        back == 0 ||
         g.expenses.any((e) => !e.on.isBefore(month) && e.on.isBefore(end));
-    final book = switch (back == 0 ? null : closed[month]) {
+    final book = switch (detailed ? null : closed[month]) {
       final figures? => MonthBook(
         month: month,
         income: figures.revenue,
         went: figures.expenses,
-        detailed: detailed,
       ),
       null => MonthBook(
         month: month,

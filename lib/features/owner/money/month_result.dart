@@ -7,9 +7,18 @@ import 'month_book.dart';
 /// on from one side, what went out from the other. They settle against each
 /// other, and the piece that sticks out is what is left.
 class MonthResult extends StatelessWidget {
-  const MonthResult({super.key, required this.book});
+  const MonthResult({
+    super.key,
+    required this.book,
+    this.onEarlier,
+    this.onLater,
+  });
 
   final MonthBook book;
+
+  /// Goes one month back or on. Null at the ends.
+  final VoidCallback? onEarlier;
+  final VoidCallback? onLater;
 
   @override
   Widget build(BuildContext context) {
@@ -20,15 +29,28 @@ class MonthResult extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: RollingNumber(
-              b.left.abs(),
-              format: Fmt.money,
-              mass: Mass.kg25,
-              style: KType.hero.size(62).tint(k.onFloor),
-            ),
+          Row(
+            children: [
+              Expanded(
+                child: SizedBox(
+                  height: MediaQuery.textScalerOf(context).scale(62),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: RollingNumber(
+                      b.left.abs(),
+                      format: Fmt.money,
+                      mass: Mass.kg25,
+                      style: KType.hero.size(62).tint(k.onFloor),
+                    ),
+                  ),
+                ),
+              ),
+              const H(Gap.md),
+              _Step(Ph.caretLeft, 'Earlier month', onEarlier),
+              const H(Gap.sm),
+              _Step(Ph.caretRight, 'Later month', onLater),
+            ],
           ),
           const V(18),
           _Side('Came in', b.came),
@@ -38,6 +60,30 @@ class MonthResult extends StatelessWidget {
           _Side('Went out', b.went),
         ],
       ),
+    );
+  }
+}
+
+/// One month back or on.
+class _Step extends StatelessWidget {
+  const _Step(this.icon, this.label, this.onPressed);
+
+  final IconData icon;
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final k = context.k;
+    return KIconButton(
+      icon,
+      label: label,
+      onPressed: onPressed,
+      haptic: Haptic.select,
+      color: onPressed == null
+          ? k.onFloorMuted.withValues(alpha: .35)
+          : k.onFloor,
+      background: k.floorRaised,
     );
   }
 }

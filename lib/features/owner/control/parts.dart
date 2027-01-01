@@ -45,10 +45,8 @@ class Effect extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = context.k;
     final text = this.text;
-    return AnimatedSize(
+    return SmoothSize(
       duration: Motion.base,
-      curve: Motion.move,
-      alignment: Alignment.topCenter,
       child: AnimatedSwitcher(
         duration: Motion.base,
         layoutBuilder: (child, old) => Stack(

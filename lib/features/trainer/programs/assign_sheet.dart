@@ -126,9 +126,8 @@ class _AssignSheetState extends ConsumerState<_AssignSheet> {
             );
           },
         ),
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.base,
-          curve: Motion.move,
           alignment: Alignment.topCenter,
           child: half.isEmpty
               ? const SizedBox(width: double.infinity)

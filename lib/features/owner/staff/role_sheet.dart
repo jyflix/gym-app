@@ -82,10 +82,8 @@ class _RoleSheetState extends ConsumerState<_RoleSheet> {
       children: [
         RoleRack(value: _role, onTap: (r) => setState(() => _role = r)),
         const V(Gap.lg),
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.base,
-          curve: Motion.move,
-          alignment: Alignment.topCenter,
           child: same
               ? Padding(
                   padding: const EdgeInsets.symmetric(vertical: Gap.sm),

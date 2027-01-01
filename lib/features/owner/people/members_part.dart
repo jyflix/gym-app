@@ -72,10 +72,7 @@ class _MayLeaveState extends ConsumerState<MayLeave> {
     return Section(
       title: 'Who may leave',
       gap: Gap.xs,
-      child: AnimatedSize(
-        duration: Motion.slow,
-        curve: Motion.move,
-        alignment: Alignment.topCenter,
+      child: SmoothSize(
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

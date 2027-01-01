@@ -33,10 +33,7 @@ class _StaffReviewsState extends ConsumerState<StaffReviews> {
       title: 'What people say',
       action: fold ? 'All ${said.length}' : null,
       onAction: () => setState(() => _all = true),
-      child: AnimatedSize(
-        duration: Motion.slow,
-        curve: Motion.move,
-        alignment: Alignment.topCenter,
+      child: SmoothSize(
         child: said.isEmpty
             ? Text(
                 'Nobody has written anything yet.',

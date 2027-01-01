@@ -83,10 +83,8 @@ class _PerksEditorState extends State<PerksEditor> {
       borderRadius: BorderRadius.circular(Corner.card),
       child: ColoredBox(
         color: k.surface,
-        child: AnimatedSize(
+        child: SmoothSize(
           duration: Motion.base,
-          curve: Motion.move,
-          alignment: Alignment.topCenter,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -173,6 +171,7 @@ class _PerksEditorState extends State<PerksEditor> {
               ReorderableDragStartListener(
                 index: i,
                 child: Semantics(
+                  container: true,
                   label: 'Move ${perk.text.text}',
                   child: SizedBox(
                     width: 52,

@@ -81,9 +81,8 @@ class PlanPreview extends StatelessWidget {
                             .tint(name.isEmpty ? k.onFloorMuted : k.onFloor),
                       ),
                     ),
-                    AnimatedSize(
+                    SmoothSize(
                       duration: Motion.base,
-                      curve: Motion.move,
                       child: !plan.active
                           ? const Padding(
                               padding: EdgeInsets.only(left: Gap.md),
