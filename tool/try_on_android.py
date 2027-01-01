@@ -71,12 +71,6 @@ def see(pattern, seconds=40):
     while True:
         on = nodes()
         for words, box in on:
-            # A busy emulator: some other app hangs, and Android asks about it.
-            if words.endswith("isn't responding"):
-                print(f'  {words}')
-                for wait, where in on:
-                    if wait == 'Wait':
-                        press(where)
             if re.search(pattern, words):
                 print(f'  sees "{words[:70]}"')
                 return box

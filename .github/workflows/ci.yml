@@ -63,22 +63,24 @@ jobs:
 
   # Installs the APK from above on an emulator and walks through it.
   android-walk:
-    name: Walk on Android (${{ matrix.who.name }}, ${{ matrix.graphics }})
+    name: Walk on Android ${{ matrix.api }} (${{ matrix.name }})
     needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        who:
-          - { name: front desk, walk: "Explore '^Front desk' 'Step in' '^Members$'" }
-          - { name: owner, walk: "Explore '^Front desk' '^Trainer' '^Nutritionist' '^Technician' '^Owner' 'Step in' '^People$' '^Money$'" }
-        graphics:
-          - -gpu swiftshader_indirect
-          - -gpu swiftshader_indirect -feature -Vulkan
-          - -gpu lavapipe
-          - -gpu swangle_indirect
-          - -gpu swiftshader_indirect -memory 4096 -cores 4
+        include:
+          - { api: 34, name: guest, walk: "Explore '^New user' 'Step in' '^Tour$' '^Classes$' '^Plans$'" }
+          - { api: 34, name: front desk, walk: "Explore '^Front desk' 'Step in' '^Members$' '^Sign-ups' '^Till$' '^Lockers$'" }
+          - { api: 34, name: trainer, walk: "Explore '^Front desk' '^Trainer' 'Step in' '^Clients$' '^Plans$' '^Classes$' '^Inbox'" }
+          - { api: 34, name: nutritionist, walk: "Explore '^Front desk' '^Trainer' '^Nutritionist' 'Step in' '^Clients$' '^Foods$' '^Inbox'" }
+          - { api: 34, name: technician, walk: "Explore '^Front desk' '^Trainer' '^Nutritionist' '^Technician' 'Step in' '^Machines$' '^Round$' '^Map$'" }
+          - { api: 34, name: owner, walk: "Explore '^Front desk' '^Trainer' '^Nutritionist' '^Technician' '^Owner' 'Step in' '^People$' '^Money$' '^Classes$' '^Control$'" }
+          - { api: 26, name: long, walk: "" }
+          - { api: 30, name: long, walk: "" }
+          - { api: 34, name: long, walk: "" }
+          - { api: 36, name: long, walk: "" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -91,13 +93,13 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 34
+          api-level: ${{ matrix.api }}
           target: google_apis
           arch: x86_64
           profile: pixel_6
           disable-animations: false
-          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -camera-back emulated ${{ matrix.graphics }}
-          script: bash tool/_deathwatch.sh app-release.apk ${{ matrix.who.walk }}
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -camera-back emulated -gpu swiftshader_indirect
+          script: bash tool/_deathwatch.sh app-release.apk ${{ matrix.walk }}
       - name: What the machine says
         if: failure()
         run: |

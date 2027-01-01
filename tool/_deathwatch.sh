@@ -14,6 +14,8 @@ echo 1 > tracing_on'
   done
   echo "$(date +%T.%2N) gone"
 ) > watch.txt 2>/dev/null &
+# A busy emulator: when its launcher hangs, Android would ask about it.
+adb shell settings put global hide_error_dialogs 1
 python3 -u tool/try_on_android.py "$@"
 code=$?
 sleep 1
@@ -23,6 +25,6 @@ if [ $code != 0 ]; then
   sudo cat /sys/kernel/tracing/trace | grep -iE 'qemu|emulator|crashpad|netsim' | grep -vE 'sig=(17|23|18|28) ' | tail -40
   echo "WATCH journal"
   sudo journalctl --since '-4min' --no-pager 2>/dev/null | grep -iE 'oom|qemu|emulator|killed|segfault|memory' | tail -20
-  echo "WATCH files"; ls -laR /tmp/android-runner 2>/dev/null | head -40
+  echo "WATCH stack"; sudo coredumpctl --no-pager info 2>/dev/null | grep -A16 'Stack trace of thread' | head -36
 fi
 exit $code
