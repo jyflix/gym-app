@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/stub.dart';
+import '../desk/member_file.dart';
 
 /// Tab roots, in the order of the role's tab bar.
 const List<Widget> ownerTabs = [
@@ -20,7 +21,7 @@ final List<RouteBase> ownerRoutes = [
   ),
   GoRoute(
     path: '/owner/member/:id',
-    builder: (_, _) => const Stub('/owner/member/:id'),
+    builder: (_, state) => MemberFile(id: state.pathParameters['id']!),
   ),
   GoRoute(path: '/owner/hire', builder: (_, _) => const Stub('/owner/hire')),
   GoRoute(path: '/owner/plans', builder: (_, _) => const Stub('/owner/plans')),

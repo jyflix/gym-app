@@ -1,0 +1,85 @@
+# How the app is built
+
+```
+lib/
+  main.dart          start-up: load the club, start saving, run the app
+  app/               router and guards, tab shell, role styles, shared actions
+  core/              design system: theme, motion, widgets, charts, figure
+  domain/            what a gym is made of: plain immutable classes
+  data/              the club's state, questions, commands, seed data, storage
+  features/<name>/   screens, one folder per area, each with a routes.dart
+```
+
+Features may use `core`, `domain`, `data`, `app` and `features/shared`. They don't reach into each other, except for the few screens named below that are made to be shared.
+
+## One living club
+
+All roles work on the same `GymState`. There is no copy per role, so a check-in at the front desk moves the member's streak, the owner's charts and the trainer's client list in the same frame.
+
+```dart
+import '../../data/data.dart';
+
+// Read: watch only what you show.
+final plan = ref.watch(gymProvider.select((g) => g.planOf(id)));
+
+// Lists built by a query are new objects every time, so selecting them rebuilds
+// on every change of the club. Watch the collection, then ask the question:
+ref.watch(gymProvider.select((g) => g.visits));
+final inside = ref.read(gymProvider).inside;
+
+// Change: commands on the store.
+attempt(context, () => ref.read(gymProvider.notifier).bookClass(id), done: 'You are in');
+```
+
+- **Questions** are extensions in `data/gym_queries.dart` (`weekStreak`, `freeTimes`, `muscleHeat`, `standings`…). Add one there when two screens need it.
+- **Commands** live in `data/commands/`. They check permissions (`need(Permission.x)`) and rules, update everything that is affected, tell the people concerned and write the owner's activity log. When something is not possible they throw a `GymRule` whose message can be shown as it is. `attempt()` in `app/actions.dart` does that.
+- **Who is signed in**: `meProvider` (the person), `roleProvider`, `canProvider(Permission.x)`. Wrap staff tools in `Needs(Permission.x, child: ...)`.
+- **Saving**: `GymSaver` writes only the collections that changed, a moment after they did. To go online, replace `Vault` and the command bodies. Screens don't change.
+
+## Routes
+
+Tabs are defined per role in `app/role_style.dart`. Everything else opens on top of them with `context.push(...)`. Use `context.go(...)` to jump to another tab.
+
+| Who | Tabs | Pushed screens |
+|---|---|---|
+| Nobody yet | | `/welcome` `/rack` `/signup` `/login` |
+| New user | `/start/home` `/start/tour` `/start/classes` `/start/plans` | `/start/quiz` `/start/visit` `/start/checkout/:planId` `/start/tools` |
+| Member | `/member/today` `/member/train` `/member/classes` `/member/fuel` `/member/you` | `/pass` `/member/workout` `/member/play` `/member/done` `/member/programs` `/member/program/:id` `/member/library` `/member/plates` `/member/bookings` `/member/trainers` `/member/trainer/:id` `/member/food` `/member/progress` `/member/records` `/member/awards` `/member/body-log` `/member/history` `/member/history/:id` `/member/plan` `/member/club` `/member/challenges` `/member/challenge/:id` `/member/ranking` |
+| Front desk | `/desk/gate` `/desk/members` `/desk/leads` `/desk/till` `/desk/lockers` | `/desk/scan` `/desk/member/:id` `/desk/join` `/desk/lead/:id` `/desk/receipt/:id` `/desk/classes` `/desk/handover` |
+| Trainer | `/trainer/today` `/trainer/clients` `/trainer/programs` `/trainer/classes` `/trainer/inbox` | `/trainer/client/:id` `/trainer/program/:id` (`new` for an empty one) `/trainer/class/:id` `/trainer/session/:id` `/trainer/timer` `/trainer/earnings` `/trainer/hours` |
+| Nutritionist | `/nutrition/today` `/nutrition/clients` `/nutrition/foods` `/nutrition/inbox` | `/nutrition/client/:id` `/nutrition/plan/:id` |
+| Technician | `/tech/jobs` `/tech/machines` `/tech/round` `/tech/map` | `/tech/job/:id` `/tech/machine/:id` |
+| Owner | `/owner/pulse` `/owner/people` `/owner/money` `/owner/schedule` `/owner/control` | `/owner/staff/:id` `/owner/member/:id` `/owner/hire` `/owner/plans` `/owner/access` `/owner/announce` `/owner/audit` `/owner/building` `/owner/stock` `/owner/club` `/owner/busy` |
+| Anyone signed in | | `/me` `/me/edit` `/settings` `/notices` `/inbox` `/chat/:personId` `/exercise/:id` `/class/:id` `/report` |
+
+`guardRoute` in `app/router.dart` keeps every role in its own part, also for links from notifications.
+
+Full-screen scenes (player, pass, scanner) use `pageBuilder: (context, state) => scene(state, const PassScreen())` from `app/scene.dart`.
+
+### Shared screens and sheets
+
+- `features/shared/`: `pickPerson`, `payWith` (always use it to take money), `showReceipt` / `ReceiptPaper`, `PlanPicker`
+- `features/classes/classes_screen.dart`: the timetable, for members and new users
+- `features/common/inbox_screen.dart`: conversations
+- `features/desk/member_file.dart`: everything about a member, for the front desk and the owner
+- `features/train/exercise_picker.dart`: `pickExercise`
+
+## Testing a screen
+
+`test/support/stage.dart` puts one screen on a phone-sized stage with the real store behind it, at 5:20 pm on a busy Wednesday (10 March 2027).
+
+```dart
+testWidgets('booking takes a spot', (tester) async {
+  await onStage(tester, const ClassesScreen(), as: Persona.member, body: (stage, app) async {
+    await tester.pumpWidget(app);
+    await tester.pump(const Duration(seconds: 2));   // figures loop forever: never pumpAndSettle
+    await tester.tap(find.text('Book').first);
+    await tester.pump(const Duration(seconds: 1));
+    expect(stage.gym.bookingsOf(Persona.member), hasLength(3));
+  });
+});
+```
+
+- `expectFits(tester, screen, as: ...)` scrolls through a screen on four sizes, from 320 px to a tablet, with larger text, and fails on any overflow.
+- `filmScreen(tester, 'name', screen, as: ..., at: [0, 120, 300, 700])` writes a filmstrip PNG, to look at motion.
+- `test/support/app.dart` runs the whole app with its router.

@@ -56,6 +56,15 @@ enum Plate {
     onFill: Color(0xFF1E0E02),
     inkOnLight: Color(0xFFA84406),
     inkOnDark: Color(0xFFFF9C5C),
+  ),
+
+  /// Bare steel, for weights next to white things.
+  steel(
+    kg: 20,
+    fill: Color(0xFF98A1AC),
+    onFill: Color(0xFF14171B),
+    inkOnLight: Color(0xFF505863),
+    inkOnDark: Color(0xFFB9C1CA),
   );
 
   const Plate({

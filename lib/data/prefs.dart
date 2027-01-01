@@ -32,6 +32,9 @@ class const Prefs({
 
   /// Keep the screen on during a workout.
   final bool keepAwake = true,
+
+  /// Names of the zones a new user has looked at on the tour.
+  final List<String> toured = const [],
 }) {
   new fromJson(Json j)
     : this(
@@ -45,6 +48,7 @@ class const Prefs({
         liveClub: j['liveClub'] as bool? ?? true,
         autoRest: j['autoRest'] as bool? ?? true,
         keepAwake: j['keepAwake'] as bool? ?? true,
+        toured: stringsIn(j['toured']),
       );
 
   Json toJson() => {
@@ -54,6 +58,7 @@ class const Prefs({
     'liveClub': liveClub,
     'autoRest': autoRest,
     'keepAwake': keepAwake,
+    'toured': toured,
   };
 
   Prefs copyWith({
@@ -63,6 +68,7 @@ class const Prefs({
     bool? liveClub,
     bool? autoRest,
     bool? keepAwake,
+    List<String>? toured,
   }) => Prefs(
     appearance: appearance ?? this.appearance,
     haptics: haptics ?? this.haptics,
@@ -70,6 +76,7 @@ class const Prefs({
     liveClub: liveClub ?? this.liveClub,
     autoRest: autoRest ?? this.autoRest,
     keepAwake: keepAwake ?? this.keepAwake,
+    toured: toured ?? this.toured,
   );
 }
 

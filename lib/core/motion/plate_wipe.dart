@@ -33,20 +33,22 @@ class PlateWipeState extends State<PlateWipe>
   bool get isRunning => _wipe != null;
 
   /// Runs the wipe. [onCovered] is called once the screen is hidden: change the
-  /// route, the role or the theme there.
+  /// route, the role or the theme there. Give [from] and [fromRadius] (global) to
+  /// grow out of a plate that is already on screen.
   Future<void> run({
     required Plate plate,
     required String top,
     required String bottom,
     required VoidCallback onCovered,
     Offset? from,
+    double? fromRadius,
   }) async {
     if (_wipe != null) return;
     if (Motion.reduced(context)) {
       onCovered();
       return;
     }
-    setState(() => _wipe = _Wipe(plate, top, bottom, from));
+    setState(() => _wipe = _Wipe(plate, top, bottom, from, fromRadius));
     var covered = false;
     var landed = false;
     void watch() {
@@ -93,7 +95,7 @@ class PlateWipeState extends State<PlateWipe>
 }
 
 class _Wipe {
-  const _Wipe(this.plate, this.top, this.bottom, this.from);
+  const _Wipe(this.plate, this.top, this.bottom, this.from, this.fromRadius);
 
   final Plate plate;
   final String top;
@@ -101,6 +103,9 @@ class _Wipe {
 
   /// Global point the plate rolls in from. Defaults to below the screen.
   final Offset? from;
+
+  /// Size it starts at, to continue from a plate that is already on screen.
+  final double? fromRadius;
 }
 
 class _WipePainter extends CustomPainter {
@@ -129,10 +134,12 @@ class _WipePainter extends CustomPainter {
     double turn;
     if (v < flyAt) {
       final s = Mass.kg25.at(v / flyAt * 1.15);
-      radius = math.max(1, cover * (.16 + .84 * s));
+      final small = wipe.fromRadius ?? cover * .16;
+      radius = math.max(1, small + (cover - small) * s);
       final start = wipe.from ?? Offset(c.dx - reach * .5, size.height * 1.25);
       center = Offset.lerp(start, c, s.clamp(0, 1))!;
-      turn = -.62 * (1 - s);
+      // A plate that was already on screen starts upright and turns once.
+      turn = (wipe.fromRadius == null ? -.62 : -1) * (1 - s);
     } else {
       final p = Curves.easeInCubic.transform((v - flyAt) / (1 - flyAt));
       radius = math.exp(

@@ -1,11 +1,14 @@
 import 'package:go_router/go_router.dart';
 
-import '../../app/stub.dart';
+import 'login_screen.dart';
+import 'rack_screen.dart';
+import 'signup_screen.dart';
+import 'welcome_screen.dart';
 
-/// Screens that open on top of the tabs.
+/// Screens before someone is signed in, and the role picker.
 final List<RouteBase> introRoutes = [
-  GoRoute(path: '/welcome', builder: (_, _) => const Stub('/welcome')),
-  GoRoute(path: '/rack', builder: (_, _) => const Stub('/rack')),
-  GoRoute(path: '/signup', builder: (_, _) => const Stub('/signup')),
-  GoRoute(path: '/login', builder: (_, _) => const Stub('/login')),
+  GoRoute(path: '/welcome', builder: (_, _) => const WelcomeScreen()),
+  GoRoute(path: '/rack', builder: (_, _) => const RackScreen()),
+  GoRoute(path: '/signup', builder: (_, _) => const SignupScreen()),
+  GoRoute(path: '/login', builder: (_, _) => const LoginScreen()),
 ];

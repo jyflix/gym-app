@@ -2,13 +2,14 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/stub.dart';
+import '../common/inbox_screen.dart';
 
 /// Tab roots, in the order of the role's tab bar.
 const List<Widget> nutritionTabs = [
   Stub('/nutrition/today'),
   Stub('/nutrition/clients'),
   Stub('/nutrition/foods'),
-  Stub('/nutrition/inbox'),
+  InboxScreen(),
 ];
 
 /// Screens that open on top of the tabs.

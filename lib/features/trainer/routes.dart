@@ -2,6 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter/widgets.dart';
 
 import '../../app/stub.dart';
+import '../common/inbox_screen.dart';
 
 /// Tab roots, in the order of the role's tab bar.
 const List<Widget> trainerTabs = [
@@ -9,7 +10,7 @@ const List<Widget> trainerTabs = [
   Stub('/trainer/clients'),
   Stub('/trainer/programs'),
   Stub('/trainer/classes'),
-  Stub('/trainer/inbox'),
+  InboxScreen(),
 ];
 
 /// Screens that open on top of the tabs.

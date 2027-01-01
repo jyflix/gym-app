@@ -41,11 +41,12 @@ Future<void> enterAs(
   WidgetRef ref,
   String personId, {
   Offset? from,
+  double? fromRadius,
 }) {
   final router = GoRouter.of(context);
   final session = ref.read(sessionProvider.notifier);
   final role = ref.read(gymProvider).person(personId).role;
-  return _wipe(context, role, from, () {
+  return _wipe(context, role, from, fromRadius, () {
     session.enter(personId);
     router.go(role.home);
   });
@@ -60,7 +61,7 @@ Future<void> changeRole(
   String? route,
 }) {
   final router = GoRouter.of(context);
-  return _wipe(context, to, null, () {
+  return _wipe(context, to, null, null, () {
     change();
     router.go(route ?? to.home);
   });
@@ -70,6 +71,7 @@ Future<void> _wipe(
   BuildContext context,
   Role role,
   Offset? from,
+  double? fromRadius,
   VoidCallback onCovered,
 ) async {
   final wipe = PlateWipe.maybeOf(context);
@@ -79,6 +81,7 @@ Future<void> _wipe(
     top: role.plateText,
     bottom: role.kg,
     from: from,
+    fromRadius: fromRadius,
     onCovered: onCovered,
   );
 }

@@ -120,7 +120,13 @@ class FleckPainter extends CustomPainter {
           const Color(0xFFFFFFFF).withValues(alpha: .19),
           ground,
         ),
-      Paint()..color = Color.lerp(ground, accent, .56)!,
+      // White flecks shine much more than coloured ones, so they get less.
+      Paint()
+        ..color = Color.lerp(
+          ground,
+          accent,
+          accent.computeLuminance() > .8 ? .26 : .56,
+        )!,
     ];
     for (var y = 0.0; y < size.height; y += _tile) {
       for (var x = 0.0; x < size.width; x += _tile) {
