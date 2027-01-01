@@ -2140,6 +2140,7 @@ class _Seeder {
       Award.fourWeeks: _day(-64, 19),
       Award.tenRecords: _day(-58, 19),
       Award.fiftyVisits: _day(-9, 19),
+      Award.bodyweight: _day(-31, 19),
     },
     for (final id in _meeraClients.skip(1))
       id: {Award.firstRep: _day(-38), Award.tenVisits: _day(-12)},

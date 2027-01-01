@@ -75,6 +75,16 @@ abstract class GymCommands extends Notifier<GymState> {
     String? route,
   }) {
     if (meId == personId) return;
+    _notify(personId, title, body: body, kind: kind, route: route);
+  }
+
+  void _notify(
+    String personId,
+    String title, {
+    required String body,
+    required NoticeKind kind,
+    required String? route,
+  }) {
     final notice = Notice(
       id: newId('o'),
       to: personId,
@@ -122,8 +132,9 @@ abstract class GymCommands extends Notifier<GymState> {
     setProfile(p.copyWith(xp: p.xp + xp));
   }
 
-  /// Gives awards whose rule is now met and returns the new ones.
-  List<Award> checkAwards(String memberId) {
+  /// Gives awards whose rule is now met and returns the new ones. Pass
+  /// [quiet] when the screen shows them itself, so there is no notice as well.
+  List<Award> checkAwards(String memberId, {bool quiet = false}) {
     final have = state.awards[memberId] ?? const {};
     final visits = {for (final v in state.visitsOf(memberId)) dayOf(v.inAt)}
         .length;
@@ -178,14 +189,16 @@ abstract class GymCommands extends Notifier<GymState> {
         memberId: {...have, for (final a in earned) a: now()},
       },
     );
-    for (final a in earned) {
-      tell(
-        memberId,
-        'New award: ${a.label}',
-        body: a.rule,
-        kind: NoticeKind.win,
-        route: '/member/awards',
-      );
+    if (!quiet) {
+      for (final a in earned) {
+        _notify(
+          memberId,
+          'New award: ${a.label}',
+          body: a.rule,
+          kind: NoticeKind.win,
+          route: '/member/awards?new=${a.name}',
+        );
+      }
     }
     return earned;
   }

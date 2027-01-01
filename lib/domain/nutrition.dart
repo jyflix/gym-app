@@ -68,6 +68,15 @@ class const MealEntry({
         qty: (j['qty'] as num? ?? 1).toDouble(),
       );
 
+  MealEntry copyWith({double? qty}) => MealEntry(
+    id: id,
+    memberId: memberId,
+    at: at,
+    slot: slot,
+    foodId: foodId,
+    qty: qty ?? this.qty,
+  );
+
   Json toJson() => {
     'id': id,
     'memberId': memberId,

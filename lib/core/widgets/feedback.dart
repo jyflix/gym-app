@@ -288,11 +288,14 @@ class StatTile extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            label,
-            style: KType.caption.tint(onFloor ? k.onFloorMuted : k.muted),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              label,
+              style: KType.caption.tint(onFloor ? k.onFloorMuted : k.muted),
+              maxLines: 1,
+            ),
           ),
           const V(5),
           FittedBox(

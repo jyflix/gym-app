@@ -8,15 +8,6 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'food_words.dart';
 
-/// Changes how much of something was eaten, in place. Nothing left takes it off
-/// the day.
-void changeAmount(GymStore store, MealEntry entry, double qty) {
-  store.removeMeal(entry.id);
-  if (qty > 0) {
-    store.logMeal(entry.foodId, entry.slot, qty: qty, at: entry.at);
-  }
-}
-
 /// The numbers behind a day's plate, and who set the targets.
 Future<void> showTargets(
   BuildContext context, {
@@ -99,7 +90,7 @@ Future<void> editMeal(BuildContext context, WidgetRef ref, MealEntry entry) {
     if (to == entry.qty) return;
     attempt(
       context,
-      () => changeAmount(ref.read(gymProvider.notifier), entry, to),
+      () => ref.read(gymProvider.notifier).changeMeal(entry.id, to),
       done: to == 0
           ? 'Removed ${food.name}'
           : 'Changed to ${amountText(food, to)}',

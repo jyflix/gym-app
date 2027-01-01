@@ -94,7 +94,7 @@ mixin TrainingCommands on GymCommands {
         route: '/trainer/client/${who.id}',
       );
     }
-    final awards = checkAwards(who.id);
+    final awards = checkAwards(who.id, quiet: true);
     return (log: log, xp: xp, records: records.values.toList(), awards: awards);
   }
 
@@ -210,20 +210,25 @@ mixin TrainingCommands on GymCommands {
   }) {
     final id = memberId ?? me.id;
     needFor(id, Permission.viewProgress);
+    final t = now();
+    bool today(BodyEntry b) => b.memberId == id && sameDay(b.on, t);
+    // Once a day: weighing again corrects the first number.
+    final old = state.body.where(today).lastOrNull;
     set(
       state.copyWith(
         body: [
-          ...state.body,
+          for (final b in state.body)
+            if (!today(b)) b,
           BodyEntry(
-            id: newId('b'),
+            id: old?.id ?? newId('b'),
             memberId: id,
-            on: now(),
+            on: t,
             kg: kg,
-            fat: fat,
-            waist: waist,
-            chest: chest,
-            arm: arm,
-            thigh: thigh,
+            fat: fat ?? old?.fat,
+            waist: waist ?? old?.waist,
+            chest: chest ?? old?.chest,
+            arm: arm ?? old?.arm,
+            thigh: thigh ?? old?.thigh,
           ),
         ],
       ),
@@ -246,13 +251,23 @@ mixin TrainingCommands on GymCommands {
       foodId: foodId,
       qty: qty,
     );
+    final later = state.meals.takeWhile((m) => m.at.isAfter(entry.at)).length;
+    set(state.copyWith(meals: [...state.meals]..insert(later, entry)));
+    checkAwards(me.id, quiet: true);
+    return entry;
+  }
+
+  /// Changes how much of something was eaten. Zero takes it off the day.
+  void changeMeal(String id, double qty) {
+    if (qty <= 0) return removeMeal(id);
     set(
       state.copyWith(
-        meals: [entry, ...state.meals]..sort((a, b) => b.at.compareTo(a.at)),
+        meals: [
+          for (final m in state.meals)
+            m.id == id && m.memberId == me.id ? m.copyWith(qty: qty) : m,
+        ],
       ),
     );
-    checkAwards(me.id);
-    return entry;
   }
 
   void removeMeal(String id) => set(

@@ -313,10 +313,10 @@ void main() {
         await t.tap(icon('Add Roti'));
         await settle(t, 1200);
         expect(stage.gym.awards[me], contains(Award.fuelled));
-        expect(find.textContaining('new award'), findsOneWidget);
+        expect(find.text('New award: Well fuelled'), findsOneWidget);
         await t.tap(find.text('See'));
         await settle(t, 400);
-        expect(stage.visited.last, '/member/awards?new=bodyweight,fuelled');
+        expect(stage.visited.last, '/member/awards?new=fuelled');
       });
     });
 
@@ -403,7 +403,7 @@ void main() {
         await go(find.text('Log it'), '/member/body-log');
         await go(find.text('All 13'), '/member/records');
         await go(find.text('Deadlift'), '/member/records?lift=deadlift');
-        await go(find.text('8 of 16'), '/member/awards');
+        await go(find.text('9 of 16'), '/member/awards');
         await go(find.text('Progress in detail'), '/member/progress');
         await go(find.text('Ranking'), '/member/ranking');
         await go(find.text('Community'), '/member/club');
@@ -473,13 +473,12 @@ void main() {
       as: me,
       size: const Size(390, 1300),
       body: (stage, app) async {
-        expect(stage.gym.awards[me], hasLength(8));
+        expect(stage.gym.awards[me], hasLength(9));
         await t.pumpWidget(app);
         await settle(t, 2400);
-        // A week of food and a heavy bench were due.
+        // A week of food was due.
         expect(stage.gym.awards[me], contains(Award.fuelled));
-        expect(stage.gym.awards[me], contains(Award.bodyweight));
-        expect(find.text('10 of 16 on your wall, 2 just now.'), findsOneWidget);
+        expect(find.text('10 of 16 on your wall, 1 just now.'), findsOneWidget);
 
         await t.tap(find.text('Iron habit'));
         await settle(t, 1800);

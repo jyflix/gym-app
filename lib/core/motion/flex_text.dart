@@ -9,8 +9,9 @@ import 'springs.dart';
 /// full width one after another, like a muscle taking up load.
 ///
 /// Use it for the one headline a screen opens with, not for body copy. Line
-/// breaks are decided by the final size, so nothing reflows while it moves.
-/// Uses a [LayoutBuilder], so don't put it inside an `IntrinsicHeight`.
+/// breaks are decided by the final size, so nothing reflows while it moves. It
+/// gets smaller before a long word would break in two. Uses a [LayoutBuilder],
+/// so don't put it inside an `IntrinsicHeight`.
 class FlexText extends StatefulWidget {
   const FlexText(
     this.text, {
@@ -82,20 +83,21 @@ class _FlexTextState extends State<FlexText>
 
   @override
   Widget build(BuildContext context) {
-    final base = DefaultTextStyle.of(context).style.merge(widget.style);
+    final style = DefaultTextStyle.of(context).style.merge(widget.style);
     final scaler = MediaQuery.textScalerOf(context);
-    final whole = Text(
-      widget.text,
-      style: base,
-      textAlign: widget.textAlign,
-      maxLines: widget.maxLines,
-      overflow: widget.maxLines == null ? null : TextOverflow.ellipsis,
-    );
     return Semantics(
       label: widget.text,
       excludeSemantics: true,
       child: LayoutBuilder(
         builder: (context, box) {
+          final base = _fit(style, scaler, box.maxWidth);
+          final whole = Text(
+            widget.text,
+            style: base,
+            textAlign: widget.textAlign,
+            maxLines: widget.maxLines,
+            overflow: widget.maxLines == null ? null : TextOverflow.ellipsis,
+          );
           final lines = _breakLines(base, scaler, box.maxWidth);
           return AnimatedBuilder(
             animation: _c,
@@ -148,6 +150,20 @@ class _FlexTextState extends State<FlexText>
             color: color.withValues(alpha: color.a * (v * 1.8).clamp(0, 1)),
           ),
     );
+  }
+
+  /// [style], small enough for the longest word to stay in one piece.
+  TextStyle _fit(TextStyle style, TextScaler scaler, double width) {
+    final painter = TextPainter(
+      text: TextSpan(text: widget.text, style: style),
+      textDirection: Directionality.of(context),
+      textScaler: scaler,
+    )..layout();
+    final word = painter.minIntrinsicWidth;
+    painter.dispose();
+    return word <= width || !width.isFinite
+        ? style
+        : style.copyWith(fontSize: (style.fontSize ?? 14) * width / word * .98);
   }
 
   List<String>? _breakLines(TextStyle style, TextScaler scaler, double width) {

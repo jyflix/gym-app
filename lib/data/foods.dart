@@ -57,8 +57,8 @@ const List<Food> foodLibrary = [
   ),
   Food(
     id: 'paratha',
-    name: 'Aloo paratha with curd',
-    serving: '1 and a cup',
+    name: 'Aloo paratha and curd',
+    serving: '1 paratha, 1 cup',
     macros: Macros(kcal: 380, protein: 11, carbs: 52, fat: 14),
     tags: _veg,
   ),

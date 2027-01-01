@@ -573,6 +573,71 @@ void main() {
     }),
   );
 
+  group('food and body', () {
+    test(
+      'meals of the same minute keep their order',
+      () => club(Persona.member, (c, store) async {
+        for (final id in ['roti', 'curd', 'banana']) {
+          store.logMeal(id, MealSlot.dinner);
+        }
+        List<String> dinner() => [
+          for (final m in c.read(gymProvider).mealsOn(Persona.member, evening))
+            if (m.slot == MealSlot.dinner) m.foodId,
+        ];
+        final before = dinner();
+        final last = c
+            .read(gymProvider)
+            .mealsOn(Persona.member, evening)
+            .firstWhere((m) => m.foodId == 'curd');
+        store.changeMeal(last.id, 2);
+        expect(dinner(), before);
+        store.changeMeal(last.id, 0);
+        expect(dinner(), isNot(contains('curd')));
+      }),
+    );
+
+    test(
+      'weighing twice a day corrects the first number',
+      () => club(Persona.member, (c, store) async {
+        store.logBody(kg: 78.5, waist: 85);
+        final n = c.read(gymProvider).body.length;
+        store.logBody(kg: 78.2);
+        final g = c.read(gymProvider);
+        expect(g.body, hasLength(n));
+        expect(g.weightOf(Persona.member), 78.2);
+        expect(g.body.last.waist, 85);
+      }),
+    );
+
+    test(
+      'an award nobody saw leaves a notice',
+      () => club(Persona.reception, (c, store) async {
+        // Nine visits so far, so this one is the tenth.
+        final g = c.read(gymProvider);
+        store.set(
+          g.copyWith(
+            awards: {...g.awards, 'm_priya': const {}},
+            visits: [
+              for (final v in g.visits)
+                if (v.personId != 'm_priya') v,
+              for (var i = 1; i <= 9; i++)
+                Visit(
+                  id: 'x$i',
+                  personId: 'm_priya',
+                  inAt: evening.subtract(Duration(days: i)),
+                  outAt: evening.subtract(Duration(days: i, hours: -1)),
+                ),
+            ],
+          ),
+        );
+        c.read(sessionProvider.notifier).enter('m_priya');
+        store.checkIn('m_priya');
+        final n = c.read(gymProvider).noticesFor('m_priya').first;
+        expect(n.route, startsWith('/member/awards?new='));
+      }),
+    );
+  });
+
   test(
     'a repair goes from report to fixed',
     () => club(Persona.member, (c, store) async {

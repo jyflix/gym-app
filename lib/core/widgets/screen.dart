@@ -210,6 +210,9 @@ class _KScreenState extends State<KScreen> {
           DecoratedSliver(
             decoration: page,
             sliver: SliverList.separated(
+              // With them, Flutter 3.50 throws for screen readers when a tall
+              // child changes while a closing sheet still covers the page.
+              addSemanticIndexes: false,
               itemCount: widget.children.length,
               separatorBuilder: (_, _) => SizedBox(height: widget.gap),
               itemBuilder: (context, i) {

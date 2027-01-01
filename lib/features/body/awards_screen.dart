@@ -43,7 +43,8 @@ class _AwardsScreenState extends ConsumerState<AwardsScreen> {
     var earned = const <Award>[];
     attempt(
       context,
-      () => earned = ref.read(gymProvider.notifier).checkAwards(_me),
+      () =>
+          earned = ref.read(gymProvider.notifier).checkAwards(_me, quiet: true),
     );
     if (earned.isEmpty || !mounted) return;
     setState(() => _fresh = {..._fresh, ...earned});

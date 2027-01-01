@@ -1,3 +1,4 @@
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:knurl/app/scene.dart';
@@ -128,5 +129,34 @@ void main() {
           .first,
     );
     expect(fade.opacity.value, 1);
+  });
+
+  testWidgets('a headline gets smaller before a word breaks', (tester) async {
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Center(
+            child: SizedBox(
+              width: 200,
+              child: FlexText('Programmes today', style: KType.display),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 2));
+    final text = tester.renderObject<RenderParagraph>(find.byType(RichText));
+    // Two words, two lines, and nothing wider than the space.
+    expect(text.text.toPlainText(), 'Programmes today');
+    expect(
+      text.getBoxesForSelection(
+        const TextSelection(baseOffset: 0, extentOffset: 10),
+      ),
+      hasLength(1),
+    );
+    expect(text.size.width, lessThanOrEqualTo(200));
   });
 }
