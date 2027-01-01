@@ -6,6 +6,10 @@
 
 It finds everything by the words a screen reader would say, and stops at the
 first thing that is missing. Pictures of each step go to build/phone/.
+
+Give it a walk of your own: where to start, and what to tap after that.
+
+    python3 tool/try_on_android.py app.apk '/rack?role=owner' 'Step in' Money
 """
 
 import html
@@ -100,22 +104,25 @@ def picture(name):
         path.write_bytes(shot)
 
 
-def start():
-    """Opens the app the way a tap on its icon does."""
-    out = adb('shell', 'am', 'start', '-W', '-n', f'{APP}/.MainActivity')
+def start(route=None):
+    """Opens the app the way a tap on its icon does, or a link to [route]."""
+    extra = f"--es route '{route}'" if route else ''
+    out = adb('shell', f'am start -W -n {APP}/.MainActivity {extra}')
     took = re.search(r'TotalTime: (\d+)', out)
     print(f'  started in {took[1] if took else "?"} ms')
 
 
-def main(apk):
-    adb('wait-for-device')
-    adb('uninstall', APP)
-    # -g gives it the camera, so that nobody has to answer the question.
-    print(adb('install', '-r', '-g', apk).strip())
-    adb('logcat', '-c')
-    LOG.parent.mkdir(parents=True, exist_ok=True)
-    listening = subprocess.Popen(['adb', 'logcat', '-v', 'time'], stdout=LOG.open('wb'))
+def own_walk(route, *steps):
+    start(route)
+    for step in steps:
+        tap(step)
+        time.sleep(1.5)
+        if not nodes():
+            stop(f'the app is gone after "{step}"')
+        picture(re.sub(r'\W+', ' ', step).strip().lower())
 
+
+def long_walk():
     print('A first start')
     start()
     see('Get a grip')
@@ -162,6 +169,18 @@ def main(apk):
     time.sleep(2)
     picture('front desk scanner')
 
+
+def main(apk, *walk):
+    adb('wait-for-device')
+    adb('uninstall', APP)
+    # -g gives it the camera, so that nobody has to answer the question.
+    print(adb('install', '-r', '-g', apk).strip())
+    adb('logcat', '-c')
+    LOG.parent.mkdir(parents=True, exist_ok=True)
+    listening = subprocess.Popen(['adb', 'logcat', '-v', 'time'], stdout=LOG.open('wb'))
+
+    own_walk(*walk) if walk else long_walk()
+
     listening.terminate()
     said = log(40)
     if 'FATAL' in said or 'Unhandled' in said:
@@ -170,4 +189,4 @@ def main(apk):
 
 
 if __name__ == '__main__':
-    main(sys.argv[1])
+    main(*sys.argv[1:])

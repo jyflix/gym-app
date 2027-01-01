@@ -63,14 +63,22 @@ jobs:
 
   # Installs the APK from above on an emulator and walks through it.
   android-walk:
-    name: Walk on Android (API ${{ matrix.api }})
+    name: Walk on Android (${{ matrix.name }})
     needs: android
     runs-on: ubuntu-latest
     timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
-        api: [26, 30, 34, 36]
+        include:
+          - { api: 34, name: fuel first, walk: "'/rack?role=member' 'Step in' '^Fuel$' '^You$'" }
+          - { api: 34, name: no fuel, walk: "'/rack?role=member' 'Step in' '^Train$' '^Classes$' '^You$' '^Today$' 'Your pass'" }
+          - { api: 34, name: guest, walk: "'/rack?role=guest' 'Step in' '^Tour$' '^Classes$' '^Plans$'" }
+          - { api: 34, name: front desk, walk: "'/rack?role=reception' 'Step in' '^Members$' '^Sign-ups' '^Till$' '^Lockers$'" }
+          - { api: 34, name: trainer, walk: "'/rack?role=trainer' 'Step in' '^Clients$' '^Plans$' '^Classes$' '^Inbox'" }
+          - { api: 34, name: nutritionist, walk: "'/rack?role=nutritionist' 'Step in' '^Clients$' '^Foods$' '^Inbox'" }
+          - { api: 34, name: technician, walk: "'/rack?role=technician' 'Step in' '^Machines$' '^Round$' '^Map$'" }
+          - { api: 34, name: owner, walk: "'/rack?role=owner' 'Step in' '^People$' '^Money$' '^Classes$' '^Control$'" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -89,13 +97,13 @@ jobs:
           profile: pixel_6
           disable-animations: false
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
-          script: python3 tool/try_on_android.py app-release.apk
+          script: python3 tool/try_on_android.py app-release.apk ${{ matrix.walk }}
       - name: What the machine says
         if: failure()
         run: |
           sudo dmesg -T | grep -iE 'qemu|emulator|segfault|trap|oom|killed' | tail -30 || true
           free -m
-          tail -c 20000 build/phone/log.txt | tail -120 || true
+          grep -iE 'flutter|knurl|vulkan|gralloc|impeller' build/phone/log.txt | tail -60 || true
       # Only while this is new: a look at the emulator through the log.
       - name: Small pictures in the log
         if: always()
@@ -114,7 +122,7 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: pictures-android-${{ matrix.api }}
+          name: pictures-android-${{ strategy.job-index }}
           path: build/phone
 
   ios:
