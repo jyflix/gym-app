@@ -294,4 +294,24 @@ void main() {
     expect(born, hasLength(3));
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('a cross-fade can go back before it is through', (tester) async {
+    Future<void> show(int n) => tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: CrossFade(
+          duration: const Duration(milliseconds: 260),
+          child: Text('$n', key: ValueKey(n)),
+        ),
+      ),
+    );
+    for (final n in [3, 5, 3, 5, 3]) {
+      await show(n);
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.takeException(), isNull);
+    }
+    await tester.beat(600);
+    expect(find.text('3'), findsOneWidget);
+    expect(find.text('5'), findsNothing);
+  });
 }

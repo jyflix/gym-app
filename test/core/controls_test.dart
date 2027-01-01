@@ -221,6 +221,30 @@ void main() {
     expect(value.value, inInclusiveRange(90.5, 92));
   });
 
+  testWidgets('a message can take the place of one that is leaving', (
+    tester,
+  ) async {
+    await tester.pumpWidget(_app(const SizedBox()));
+    final context = tester.element(find.byType(SizedBox).first);
+    // Once in every frame of its way out.
+    for (var i = 0; i < 24; i++) {
+      KToast.show(context, 'First');
+      await tester.beat(600);
+      await tester.pump(const Duration(milliseconds: 2300));
+      for (var n = 0; n < i; n++) {
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      KToast.show(context, 'Second');
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.takeException(), isNull, reason: 'frame $i');
+      expect(find.text('First'), findsNothing);
+      expect(find.text('Second'), findsOneWidget);
+      KToast.dismiss();
+      await tester.beat(400);
+    }
+  });
+
   group('a toast', () {
     Future<void> show(WidgetTester tester, VoidCallback onUndo) async {
       await tester.pumpWidget(

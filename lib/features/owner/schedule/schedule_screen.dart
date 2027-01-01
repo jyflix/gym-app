@@ -274,7 +274,7 @@ class _Advice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = context.k;
-    final text = AnimatedSwitcher(
+    final text = CrossFade(
       duration: Motion.slow,
       // One line goes before the next one comes, so they never mix.
       switchInCurve: const Interval(.5, 1),

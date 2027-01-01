@@ -79,7 +79,7 @@ class NoticeRow extends StatelessWidget {
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  AnimatedSwitcher(
+                  CrossFade(
                     duration: Motion.slow,
                     child: IconWell(
                       _icon(notice.kind),

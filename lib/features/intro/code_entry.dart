@@ -155,7 +155,7 @@ class _CodeEntryState extends State<CodeEntry> {
           ),
         ),
         const V(Gap.lg),
-        AnimatedSwitcher(
+        CrossFade(
           duration: Motion.base,
           child: _misses == 0
               ? const SizedBox(height: 20)

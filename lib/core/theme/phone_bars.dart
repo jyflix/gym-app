@@ -40,8 +40,13 @@ class PhoneBars extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) => AnnotatedRegion<SystemUiOverlayStyle>(
-    value: style(darkTop: darkTop, darkBottom: darkBottom),
-    child: child,
-  );
+  Widget build(BuildContext context) {
+    // Before Android 10 the home bar keeps a dark strip of its own, and the page
+    // ends above it.
+    final reaches = View.of(context).viewPadding.bottom > 0;
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: style(darkTop: darkTop, darkBottom: darkBottom || !reaches),
+      child: child,
+    );
+  }
 }

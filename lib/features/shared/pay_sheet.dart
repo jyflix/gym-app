@@ -184,7 +184,7 @@ class _Progress extends StatelessWidget {
   final bool done;
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
+  Widget build(BuildContext context) => CrossFade(
     duration: Motion.base,
     transitionBuilder: (child, a) => ScaleTransition(
       scale: CurvedAnimation(parent: a, curve: Curves.easeOutBack),

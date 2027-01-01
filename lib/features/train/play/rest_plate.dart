@@ -68,7 +68,7 @@ class PlateFace extends StatelessWidget {
               height: d * .34,
               child: FittedBox(
                 fit: BoxFit.scaleDown,
-                child: AnimatedSwitcher(duration: Motion.base, child: text),
+                child: CrossFade(duration: Motion.base, child: text),
               ),
             ),
           ),

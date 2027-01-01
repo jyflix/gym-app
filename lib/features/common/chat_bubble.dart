@@ -241,7 +241,7 @@ class _UnderState extends State<_Under> {
           mainAxisSize: MainAxisSize.min,
           children: [
             if (widget.mine) ...[
-              AnimatedSwitcher(
+              CrossFade(
                 duration: Motion.base,
                 transitionBuilder: (child, a) => ScaleTransition(
                   scale: CurvedAnimation(parent: a, curve: Curves.easeOutBack),

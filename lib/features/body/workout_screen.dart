@@ -237,7 +237,7 @@ class _ReplayState extends State<_Replay> {
           const V(Gap.md),
           SizedBox(
             height: MediaQuery.textScalerOf(context).scale(42),
-            child: AnimatedSwitcher(
+            child: CrossFade(
               duration: Motion.base,
               reverseDuration: const Duration(milliseconds: 90),
               child: Column(

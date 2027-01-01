@@ -138,7 +138,7 @@ class _Where extends StatelessWidget {
             height: 224,
           ),
           const V(Gap.sm),
-          AnimatedSwitcher(
+          CrossFade(
             duration: Motion.base,
             child: Text(
               zone == null

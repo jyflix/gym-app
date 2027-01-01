@@ -43,9 +43,9 @@ abstract final class KToast {
         action: action,
         onAction: onAction,
         stay: stay,
+        // Another message may have taken its place on its way out.
         onGone: () {
-          if (_entry == entry) _entry = null;
-          if (entry.mounted) entry.remove();
+          if (_entry == entry) dismiss();
         },
       ),
     );
@@ -54,9 +54,8 @@ abstract final class KToast {
   }
 
   static void dismiss() {
-    final entry = _entry;
+    _entry?.remove();
     _entry = null;
-    if (entry != null && entry.mounted) entry.remove();
   }
 }
 

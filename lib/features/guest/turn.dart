@@ -26,7 +26,7 @@ class Turn extends StatelessWidget {
     final key = ValueKey(at);
     return ClipRect(
       clipBehavior: fill ? Clip.hardEdge : Clip.none,
-      child: AnimatedSwitcher(
+      child: CrossFade(
         duration: Motion.reduced(context)
             ? Duration.zero
             : const Duration(milliseconds: 460),

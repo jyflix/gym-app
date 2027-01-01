@@ -206,7 +206,7 @@ class _Crowd extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: AnimatedSwitcher(
+            child: CrossFade(
               duration: Motion.fast,
               layoutBuilder: (child, old) => Stack(
                 alignment: Alignment.centerLeft,

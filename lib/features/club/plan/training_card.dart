@@ -193,7 +193,7 @@ class _SessionsState extends State<_Sessions> {
           ),
         ),
         const V(4),
-        AnimatedSwitcher(
+        CrossFade(
           duration: Motion.base,
           child: Text(
             _Sessions.cheaper(_count)

@@ -214,7 +214,7 @@ class _WorkoutTrailerState extends State<WorkoutTrailer>
     final k = context.k;
     final at = _at % widget.motions.length;
     final caption = at < widget.captions.length ? widget.captions[at] : null;
-    final figure = AnimatedSwitcher(
+    final figure = CrossFade(
       duration: Motion.slow,
       switchInCurve: Motion.enter,
       switchOutCurve: Motion.exit,
@@ -249,7 +249,7 @@ class _WorkoutTrailerState extends State<WorkoutTrailer>
           Row(
             children: [
               Expanded(
-                child: AnimatedSwitcher(
+                child: CrossFade(
                   duration: Motion.base,
                   layoutBuilder: (child, old) => Stack(
                     alignment: Alignment.centerLeft,

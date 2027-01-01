@@ -127,7 +127,7 @@ class _Mark extends StatelessWidget {
       width: 42,
       height: 42,
       decoration: BoxDecoration(color: k.accentSoft, shape: BoxShape.circle),
-      child: AnimatedSwitcher(
+      child: CrossFade(
         duration: Motion.slow,
         switchInCurve: Curves.easeOutBack,
         switchOutCurve: Motion.exit,

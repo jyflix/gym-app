@@ -155,7 +155,7 @@ class _NextStep extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) => SizedBox(
     height: 64,
-    child: AnimatedSwitcher(
+    child: CrossFade(
       duration: Motion.slow,
       switchInCurve: Motion.enter,
       switchOutCurve: Motion.exit,

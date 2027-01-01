@@ -199,7 +199,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                 onTap: _pickZone,
               ),
               const V(Gap.sm),
-              AnimatedSwitcher(
+              CrossFade(
                 duration: Motion.base,
                 child: Text(
                   zone?.label ?? 'Orange means we know about something there.',
@@ -275,7 +275,7 @@ class _ReportScreenState extends ConsumerState<ReportScreen> {
                     onChanged: (v) => setState(() => _usable = v),
                   ),
                   const V(Gap.sm),
-                  AnimatedSwitcher(
+                  CrossFade(
                     duration: Motion.base,
                     layoutBuilder: (child, old) => Stack(
                       alignment: Alignment.topLeft,

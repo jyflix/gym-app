@@ -92,7 +92,7 @@ class _ClassPlateState extends State<ClassPlate> {
             child: face,
           ),
           child: MediaQuery.withNoTextScaling(
-            child: AnimatedSwitcher(
+            child: CrossFade(
               duration: Motion.base,
               child: over
                   ? Text(

@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/cross_fade.dart';
 import '../haptics.dart';
 import '../icons.dart';
 import '../motion/focus_ring.dart';
@@ -200,7 +201,7 @@ class _SlideToActState extends State<SlideToAct> with TickerProviderStateMixin {
                               size: _thumb,
                               detail: PlateDetail.simple,
                               turn: _travel * v / (math.pi * _thumb),
-                              child: AnimatedSwitcher(
+                              child: CrossFade(
                                 duration: Motion.base,
                                 transitionBuilder: (child, a) =>
                                     ScaleTransition(scale: a, child: child),

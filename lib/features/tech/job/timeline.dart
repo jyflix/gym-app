@@ -57,7 +57,7 @@ class JobTimeline extends ConsumerWidget {
             mass: Mass.kg25,
             builder: (context, loose, _) => Bolt(size: 34, loose: loose),
           ),
-          child: AnimatedSwitcher(
+          child: CrossFade(
             duration: Motion.slow,
             layoutBuilder: (child, old) =>
                 Stack(alignment: Alignment.topLeft, children: [...old, ?child]),

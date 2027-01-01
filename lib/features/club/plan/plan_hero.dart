@@ -60,7 +60,7 @@ class PlanHero extends ConsumerWidget {
                       style: KType.title.tint(k.onFloor),
                     ),
                     const V(2),
-                    AnimatedSwitcher(
+                    CrossFade(
                       duration: Motion.base,
                       layoutBuilder: (child, old) => Stack(
                         alignment: Alignment.centerLeft,

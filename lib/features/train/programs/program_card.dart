@@ -129,7 +129,7 @@ class _ProgramCardState extends State<ProgramCard>
           const V(2),
           // The next athlete walks in from the right, so keep them inside.
           ClipRect(
-            child: AnimatedSwitcher(
+            child: CrossFade(
               duration: Motion.slow,
               switchInCurve: Motion.enter,
               switchOutCurve: Motion.exit,
@@ -184,7 +184,7 @@ class _Caption extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
+  Widget build(BuildContext context) => CrossFade(
     duration: Motion.base,
     reverseDuration: const Duration(milliseconds: 80),
     layoutBuilder: (child, old) =>

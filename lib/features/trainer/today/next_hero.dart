@@ -37,7 +37,7 @@ class NextHero extends ConsumerWidget {
         },
         builder: (context, t) {
           final duty = next(t);
-          return AnimatedSwitcher(
+          return CrossFade(
             duration: Motion.slow,
             switchInCurve: Motion.enter,
             switchOutCurve: Motion.exit,

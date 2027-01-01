@@ -168,7 +168,7 @@ class _ProgramState extends ConsumerState<_Program> {
           rolls: _rolls,
           onTap: _show,
         ),
-        bottom: AnimatedSwitcher(
+        bottom: CrossFade(
           duration: Motion.base,
           child: next == null || assignment == null
               ? KButton(

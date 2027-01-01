@@ -22,7 +22,7 @@ class Effect extends StatelessWidget {
     final text = this.text;
     return SmoothSize(
       duration: Motion.base,
-      child: AnimatedSwitcher(
+      child: CrossFade(
         duration: Motion.base,
         layoutBuilder: (child, old) => Stack(
           children: [

@@ -39,7 +39,7 @@ class LoadedBar extends StatelessWidget {
             top: height * .58,
             width: box.maxWidth * .37,
             height: height * .42,
-            child: AnimatedSwitcher(
+            child: CrossFade(
               duration: Motion.fast,
               child: FittedBox(
                 key: ValueKey(plates),

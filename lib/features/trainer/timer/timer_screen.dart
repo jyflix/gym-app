@@ -127,7 +127,7 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
             },
             child: Scaffold(
               backgroundColor: context.k.floor,
-              body: AnimatedSwitcher(
+              body: CrossFade(
                 duration: Motion.slow,
                 switchInCurve: Motion.enter,
                 switchOutCurve: Motion.exit,

@@ -104,7 +104,7 @@ class _BodyLogScreenState extends ConsumerState<BodyLogScreen> with NewDay {
           SmoothSize(
             duration: Motion.slow,
             alignment: Alignment.topCenter,
-            child: AnimatedSwitcher(
+            child: CrossFade(
               duration: Motion.slow,
               switchInCurve: Motion.enter,
               switchOutCurve: const Interval(.5, 1, curve: Motion.exit),

@@ -32,7 +32,7 @@ class StatePicker extends StatelessWidget {
           ],
         ),
         const V(10),
-        AnimatedSwitcher(
+        CrossFade(
           duration: Motion.base,
           layoutBuilder: (child, old) =>
               Stack(alignment: Alignment.topLeft, children: [...old, ?child]),

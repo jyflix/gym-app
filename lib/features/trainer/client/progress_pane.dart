@@ -309,7 +309,7 @@ class _MusclesState extends ConsumerState<_Muscles> {
               onTap: (m) => setState(() => _muscle = m == _muscle ? null : m),
             ),
             const V(Gap.md),
-            AnimatedSwitcher(
+            CrossFade(
               duration: Motion.base,
               child: Text(
                 muscle == null ? _summary(heat) : _reading(muscle, heat),

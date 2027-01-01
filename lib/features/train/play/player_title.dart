@@ -44,7 +44,7 @@ class PlayerTitle extends ConsumerWidget {
         children: [
           Semantics(
             header: true,
-            child: AnimatedSwitcher(
+            child: CrossFade(
               duration: Motion.slow,
               reverseDuration: const Duration(milliseconds: 120),
               switchInCurve: Motion.enter,

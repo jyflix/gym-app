@@ -110,7 +110,7 @@ class _Words extends StatelessWidget {
     final k = context.k;
     final entering = ValueKey('$text $lit');
     return ClipRect(
-      child: AnimatedSwitcher(
+      child: CrossFade(
         duration: Motion.slow,
         switchInCurve: Motion.enter,
         switchOutCurve: Motion.exit,

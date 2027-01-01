@@ -124,7 +124,7 @@ class _Front extends StatelessWidget {
           constraints: BoxConstraints(
             minHeight: MediaQuery.textScalerOf(context).scale(78),
           ),
-          child: AnimatedSwitcher(
+          child: CrossFade(
             duration: Motion.base,
             reverseDuration: const Duration(milliseconds: 90),
             switchInCurve: Motion.enter,

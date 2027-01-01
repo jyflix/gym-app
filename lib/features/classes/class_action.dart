@@ -68,7 +68,7 @@ class ClassAction extends ConsumerWidget {
         ),
       ),
     };
-    return AnimatedSwitcher(
+    return CrossFade(
       duration: const Duration(milliseconds: 380),
       reverseDuration: const Duration(milliseconds: 120),
       transitionBuilder: (child, a) => FadeTransition(

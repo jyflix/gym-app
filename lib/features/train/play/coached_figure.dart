@@ -108,7 +108,7 @@ class _CoachedFigureState extends State<CoachedFigure>
                   valueListenable: _cue,
                   // One cue goes before the next one comes, or nobody can read
                   // either.
-                  builder: (context, text, _) => AnimatedSwitcher(
+                  builder: (context, text, _) => CrossFade(
                     duration: Motion.base,
                     switchInCurve: const Interval(.5, 1),
                     switchOutCurve: const Interval(.5, 1),

@@ -152,7 +152,7 @@ class _DateRow extends StatelessWidget {
         children: [
           Expanded(child: Text(label, style: KType.body.tint(k.muted))),
           const H(Gap.md),
-          AnimatedSwitcher(
+          CrossFade(
             duration: Motion.fast,
             child: Text(
               date,

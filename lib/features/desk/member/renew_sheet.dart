@@ -126,7 +126,7 @@ class _Plans extends StatelessWidget {
                   ),
                 ),
                 const H(Gap.md),
-                AnimatedSwitcher(
+                CrossFade(
                   duration: Motion.base,
                   child: Text(
                     until,

@@ -466,7 +466,7 @@ class _LiveFloorCardState extends ConsumerState<LiveFloorCard> {
             const V(Gap.sm),
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: Gap.sm),
-              child: AnimatedSwitcher(
+              child: CrossFade(
                 duration: Motion.base,
                 child: Text(
                   _zone == null

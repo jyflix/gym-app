@@ -70,7 +70,7 @@ class Slab extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 20),
                         child: Center(
-                          child: AnimatedSwitcher(
+                          child: CrossFade(
                             duration: Motion.base,
                             reverseDuration: const Duration(milliseconds: 90),
                             switchInCurve: Motion.enter,

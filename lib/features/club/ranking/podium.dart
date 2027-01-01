@@ -226,7 +226,7 @@ class _Name extends StatelessWidget {
     final k = context.k;
     final s = standing;
     final mine = s?.person.id == meId;
-    return AnimatedSwitcher(
+    return CrossFade(
       duration: Motion.slow,
       reverseDuration: const Duration(milliseconds: 90),
       switchInCurve: const Interval(.3, 1),

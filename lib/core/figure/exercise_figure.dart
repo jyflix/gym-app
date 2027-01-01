@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/cross_fade.dart';
 import '../motion/springs.dart';
 import '../theme/palette.dart';
 import 'clips.dart';
@@ -171,7 +172,7 @@ class _Cue extends StatelessWidget {
       animation: phase,
       builder: (context, _) {
         final cue = clip.at(phase.value).$3;
-        return AnimatedSwitcher(
+        return CrossFade(
           duration: Motion.fast,
           child: cue == null
               ? const SizedBox.shrink()

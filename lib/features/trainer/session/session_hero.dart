@@ -68,7 +68,7 @@ class _SessionHeroState extends State<SessionHero> {
       duration: Motion.slow,
       alignment: Alignment.topCenter,
       clipBehavior: Clip.none,
-      child: AnimatedSwitcher(
+      child: CrossFade(
         duration: Motion.slow,
         reverseDuration: Motion.fast,
         layoutBuilder: (child, old) => Stack(

@@ -93,7 +93,7 @@ class _Cue extends StatelessWidget {
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
     valueListenable: cue,
-    builder: (context, text, _) => AnimatedSwitcher(
+    builder: (context, text, _) => CrossFade(
       duration: Motion.base,
       reverseDuration: const Duration(milliseconds: 80),
       switchInCurve: Motion.enter,

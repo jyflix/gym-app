@@ -285,7 +285,7 @@ class _Rack extends StatelessWidget {
               ],
             ),
             const V(Gap.md),
-            AnimatedSwitcher(
+            CrossFade(
               duration: Motion.base,
               child: Text(
                 words,

@@ -52,7 +52,7 @@ class DaysQuestion extends StatelessWidget {
                   semanticLabel: '$value days a week',
                 ),
                 const V(2),
-                AnimatedSwitcher(
+                CrossFade(
                   duration: Motion.base,
                   child: Text(
                     _words[(value - 1).clamp(0, _most - 1)],

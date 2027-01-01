@@ -163,7 +163,7 @@ class _AtHand extends ConsumerWidget {
         const V(20),
         Padding(
           padding: KScreen.pagePadding(context),
-          child: AnimatedSwitcher(
+          child: CrossFade(
             duration: Motion.slow,
             switchInCurve: Motion.enter,
             switchOutCurve: Motion.exit,
@@ -200,7 +200,7 @@ class _Tag extends StatelessWidget {
     scale: .98,
     child: CustomPaint(
       painter: TagPainter(hang: 1, color: context.k.accent),
-      child: AnimatedSwitcher(
+      child: CrossFade(
         duration: Motion.slow,
         layoutBuilder: (child, old) =>
             Stack(alignment: Alignment.topLeft, children: [...old, ?child]),

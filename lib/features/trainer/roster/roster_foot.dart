@@ -86,7 +86,7 @@ class RosterFoot extends StatelessWidget {
             child: SmoothSize(
               duration: Motion.base,
               alignment: Alignment.centerLeft,
-              child: AnimatedSwitcher(
+              child: CrossFade(
                 duration: Motion.base,
                 reverseDuration: const Duration(milliseconds: 90),
                 switchInCurve: Motion.enter,

@@ -227,7 +227,7 @@ class _MixPlateState extends State<MixPlate> with TickerProviderStateMixin {
               child: Center(
                 child: SizedBox(
                   width: widget.size * .6,
-                  child: AnimatedSwitcher(
+                  child: CrossFade(
                     duration: Motion.base,
                     reverseDuration: const Duration(milliseconds: 90),
                     switchInCurve: Motion.enter,

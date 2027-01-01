@@ -101,7 +101,7 @@ class _WaterCardState extends ConsumerState<WaterCard> {
                   ),
                 ),
                 const V(4),
-                AnimatedSwitcher(
+                CrossFade(
                   duration: Motion.base,
                   layoutBuilder: (child, old) => Stack(
                     alignment: Alignment.topLeft,

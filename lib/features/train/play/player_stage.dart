@@ -47,7 +47,7 @@ class PlayerStage extends StatelessWidget {
             ),
           );
         },
-        child: AnimatedSwitcher(
+        child: CrossFade(
           duration: Motion.base,
           child: w.isComplete || w.items.isEmpty
               ? _Alone(w.isComplete ? 'celebrate' : 'idle')
@@ -105,7 +105,7 @@ class PlateAthlete extends StatelessWidget {
       // In grey, because green things would vanish in front of a green plate.
       child: Night.neutral(
         child: LayoutBuilder(
-          builder: (context, box) => AnimatedSwitcher(
+          builder: (context, box) => CrossFade(
             duration: Motion.base,
             child: ExerciseFigure(
               motion,

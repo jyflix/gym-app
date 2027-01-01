@@ -210,7 +210,7 @@ class _Reach extends StatelessWidget {
     final k = context.k;
     return Padding(
       padding: KScreen.pagePadding(context),
-      child: AnimatedSwitcher(
+      child: CrossFade(
         duration: Motion.base,
         reverseDuration: const Duration(milliseconds: 90),
         switchInCurve: Motion.enter,

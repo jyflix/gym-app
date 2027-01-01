@@ -244,7 +244,7 @@ class _Choice<T> extends StatelessWidget {
         ),
         if (hint != null) ...[
           const V(4),
-          AnimatedSwitcher(
+          CrossFade(
             duration: Motion.base,
             layoutBuilder: (child, old) =>
                 Stack(alignment: Alignment.topLeft, children: [...old, ?child]),

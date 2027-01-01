@@ -7,6 +7,7 @@ export 'format.dart';
 export 'haptics.dart';
 export 'icons.dart';
 export 'motion/chalk.dart';
+export 'motion/cross_fade.dart';
 export 'motion/flex_text.dart';
 export 'motion/focus_ring.dart';
 export 'motion/fold_away.dart';

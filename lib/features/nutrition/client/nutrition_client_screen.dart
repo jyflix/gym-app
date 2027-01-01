@@ -118,7 +118,7 @@ class _NextStep extends ConsumerWidget {
         : waiting(ref.watch(clientLogsProvider(logKey(me))))
               .where((c) => c.id != skip)
               .firstOrNull;
-    return AnimatedSwitcher(
+    return CrossFade(
       duration: Motion.slow,
       switchInCurve: Motion.enter,
       switchOutCurve: Motion.exit,

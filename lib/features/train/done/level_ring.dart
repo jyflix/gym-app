@@ -101,7 +101,7 @@ class _LevelRingState extends State<LevelRing>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              AnimatedSwitcher(
+              CrossFade(
                 duration: Motion.base,
                 layoutBuilder: (child, old) => Stack(
                   alignment: Alignment.centerLeft,

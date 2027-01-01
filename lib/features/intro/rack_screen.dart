@@ -284,7 +284,7 @@ class _RoleText extends StatelessWidget {
       children: [
         SizedBox(
           height: MediaQuery.textScalerOf(context).scale(94),
-          child: AnimatedSwitcher(
+          child: CrossFade(
             duration: Motion.base,
             reverseDuration: const Duration(milliseconds: 80),
             switchInCurve: Motion.enter,

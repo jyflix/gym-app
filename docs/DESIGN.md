@@ -94,6 +94,7 @@ Pick the weight a thing would have, and use that spring everywhere it moves.
 - `SpringBuilder(to: x, builder: (context, v, child) => ...)` animates any number with a spring and keeps its speed when `to` changes. This is the workhorse. Prefer it to curves.
 - `Reveal(index: i, child:)` entrance stagger. `KScreen` children already have it.
 - `Pressable(onTap:, child:)` for every custom tap target. Never `InkWell` or a bare `GestureDetector`.
+- `CrossFade` to swap one text or picture for the next. Never `AnimatedSwitcher`: it breaks when someone goes back before the fade is through.
 - `FlexText` for a headline that stretches in, `RollingNumber` for any number that changes, `controller.springTo(target, mass:)` on an unbounded `AnimationController` for gestures.
 - `Glide(key:, child:)` lets a row slide to its new place when a list changes order. `SmoothSize` grows and shrinks along with its child. `FoldAway(amount:)` folds something to nothing and back. Use it instead of an `Align` with a `heightFactor`: what has no size must leave the semantics tree, or Flutter throws when a page opens on top.
 - `FocusRing(onKey:)` makes a gesture of your own work from a keyboard.
@@ -122,6 +123,8 @@ Import `package:knurl/core/charts/charts.dart`. One series uses `k.accent`. Seve
 Line and bar charts keep room for the value bubble at the top, so leave little space above them. Inside a tappable card, wrap a chart in `IgnorePointer`. Figures in legends and captions roll, so find them in tests by their semantics label.
 
 ## Code
+
+`test/app/house_style_test.dart` checks a few of these.
 
 - Dart 3.14. Small widgets, `const` where possible, no `!` on things that can be null at runtime.
 - `now()` from core instead of `DateTime.now()`. `Fmt` for every number, date and amount.

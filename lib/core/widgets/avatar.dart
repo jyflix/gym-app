@@ -6,6 +6,7 @@ import 'package:flutter/physics.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/cross_fade.dart';
 import '../../domain/look.dart';
 import '../haptics.dart';
 import '../icons.dart';
@@ -611,7 +612,7 @@ class _FeatureRowState extends State<_FeatureRow>
               ),
               const H(Gap.sm),
               Flexible(
-                child: AnimatedSwitcher(
+                child: CrossFade(
                   duration: Motion.fast,
                   layoutBuilder: (child, leaving) => Stack(
                     alignment: AlignmentDirectional.centerStart,

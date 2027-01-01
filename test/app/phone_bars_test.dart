@@ -10,6 +10,26 @@ import '../support/app.dart';
 import '../support/stage.dart';
 
 void main() {
+  testWidgets('a home bar with its own dark strip keeps light marks', (
+    tester,
+  ) async {
+    await onApp(
+      tester,
+      as: Persona.member,
+      route: '/member/today',
+      body: (c, app) async {
+        tester.view.viewPadding = const FakeViewPadding(top: 24);
+        tester.view.padding = const FakeViewPadding(top: 24);
+        await tester.pumpWidget(app);
+        await tester.beat();
+        expect(
+          SystemChrome.latestStyle!.systemNavigationBarIconBrightness,
+          Brightness.light,
+        );
+      },
+    );
+  });
+
   for (final theme in Brightness.values) {
     testWidgets('pages run to the edges of the screen, ${theme.name}', (
       tester,

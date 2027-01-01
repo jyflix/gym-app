@@ -60,10 +60,15 @@ class Reveal extends StatefulWidget {
     this.scale = .97,
     this.mass = Mass.kg15,
     this.delay = Duration.zero,
+    this.still = false,
   });
 
   final Widget child;
   final int index;
+
+  /// Is just there. For the rest of a long list: a row keeps what it is when it
+  /// changes places with one that makes an entrance.
+  final bool still;
 
   /// Where it starts, in logical pixels from its final place.
   final Offset from;
@@ -89,7 +94,7 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    if (Motion.reduced(context)) {
+    if (widget.still || Motion.reduced(context)) {
       _c.value = 1;
       return;
     }

@@ -103,6 +103,7 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
         ? membersFor(gym, filter)
         : search(everyone(gym), _query);
     final gutter = KScreen.pagePadding(context);
+    Key keyOf(Person p) => ValueKey((filter, p.id));
     if (people.isEmpty) {
       return SliverToBoxAdapter(
         child: Padding(
@@ -123,20 +124,20 @@ class _MembersScreenState extends ConsumerState<MembersScreen> {
           return SliverFixedExtentList.builder(
             itemExtent: MemberRow.heightOf(context),
             itemCount: people.length,
-            itemBuilder: (context, i) {
-              final row = MemberRow(id: people[i].id);
-              final key = ValueKey((filter, people[i].id));
-              // Only the first ones make an entrance. The rest is just there.
-              return i < 9
-                  ? Reveal(
-                      key: key,
-                      index: i,
-                      from: const Offset(0, 18),
-                      mass: Mass.kg5,
-                      child: row,
-                    )
-                  : KeyedSubtree(key: key, child: row);
+            // Somebody walks in, and everyone below moves down a place.
+            findChildIndexCallback: (key) {
+              final i = people.indexWhere((p) => key == keyOf(p));
+              return i < 0 ? null : i;
             },
+            // Only the first ones make an entrance. The rest is just there.
+            itemBuilder: (context, i) => Reveal(
+              key: keyOf(people[i]),
+              index: i,
+              still: i >= 9,
+              from: const Offset(0, 18),
+              mass: Mass.kg5,
+              child: MemberRow(id: people[i].id),
+            ),
           );
         },
       ),

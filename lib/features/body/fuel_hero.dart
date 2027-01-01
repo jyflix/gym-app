@@ -154,7 +154,7 @@ class _DaySwitch extends StatelessWidget {
         step(Ph.caretLeft, 'Day before', 1, on: daysBack < FuelHero.reach),
         SizedBox(
           width: 148,
-          child: AnimatedSwitcher(
+          child: CrossFade(
             duration: Motion.base,
             reverseDuration: const Duration(milliseconds: 90),
             child: Text(
@@ -387,7 +387,7 @@ class _Answer extends ConsumerWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AnimatedSwitcher(
+          CrossFade(
             duration: Motion.base,
             reverseDuration: const Duration(milliseconds: 90),
             layoutBuilder: (child, old) =>

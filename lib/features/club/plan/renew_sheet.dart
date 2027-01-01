@@ -231,7 +231,7 @@ class _PlansState extends State<_Plans> {
                     style: KType.body.tint(k.muted),
                   ),
                 ),
-                AnimatedSwitcher(
+                CrossFade(
                   duration: Motion.base,
                   child: Text(
                     Fmt.fullDate(until),

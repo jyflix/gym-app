@@ -127,7 +127,7 @@ class _Service extends ConsumerWidget {
           if (can)
             SizedBox(
               height: 64,
-              child: AnimatedSwitcher(
+              child: CrossFade(
                 duration: Motion.slow,
                 switchInCurve: Motion.enter,
                 switchOutCurve: Motion.exit,

@@ -17,6 +17,8 @@ import 'package:knurl/features/desk/lockers/locker_kind.dart';
 import 'package:knurl/features/desk/lockers/locker_wall.dart';
 import 'package:knurl/features/desk/lockers/lockers_screen.dart';
 import 'package:knurl/features/desk/member/plan_words.dart';
+import 'package:knurl/features/desk/members/member_filter.dart';
+import 'package:knurl/features/desk/members/member_row.dart';
 import 'package:knurl/features/desk/receipt/receipt_screen.dart';
 import 'package:knurl/features/desk/till/till_screen.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
@@ -339,6 +341,42 @@ void main() {
   });
 
   group('sign-ups in the app', () {
+    testWidgets('a portrait finds its row when somebody walks in', (t) async {
+      await onApp(
+        t,
+        as: desk,
+        route: '/desk/members',
+        body: (c, app) async {
+          c.read(memberFilterProvider.notifier).show(MemberFilter.inside);
+          await t.pumpWidget(app);
+          await t.beat();
+          final row = find.byType(MemberRow).at(4);
+          final id = t.widget<MemberRow>(row).id;
+          final before = t.element(row);
+          GymState gym() => c.read(gymProvider);
+          final name = gym().person(id).name;
+          // Everyone from here on moves down a place.
+          final guest = gym().members.firstWhere(
+            (p) =>
+                !gym().isInside(p.id) &&
+                p.name.compareTo(name) < 0 &&
+                gym().membershipState(p.id).canEnter,
+          );
+          unawaited(c.read(routerProvider).push<void>('/desk/member/$id'));
+          await t.pump();
+          await t.pump(const Duration(milliseconds: 120));
+          c.read(gymProvider.notifier).checkIn(guest.id);
+          await t.pump(const Duration(milliseconds: 16));
+          expect(before.mounted, isTrue, reason: 'the row was built anew');
+          c.read(routerProvider).pop();
+          for (var i = 0; i < 40; i++) {
+            await t.pump(const Duration(milliseconds: 16));
+            expect(t.takeException(), isNull);
+          }
+        },
+      );
+    });
+
     testWidgets('a card that changes column flies home once', (t) async {
       await onApp(
         t,

@@ -25,7 +25,7 @@ class RosterAction extends StatelessWidget {
   static bool fits(RosterPhase phase) => phase.counts;
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
+  Widget build(BuildContext context) => CrossFade(
     duration: Motion.base,
     child: switch (phase) {
       RosterPhase.arriving => KButton(

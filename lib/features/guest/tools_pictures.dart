@@ -20,7 +20,7 @@ class BusyAthlete extends StatelessWidget {
       < 3 => 'walk',
       _ => 'run',
     };
-    return AnimatedSwitcher(
+    return CrossFade(
       duration: Motion.base,
       child: ExerciseFigure(
         motion,

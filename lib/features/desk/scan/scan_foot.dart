@@ -85,7 +85,7 @@ class ScanFoot extends ConsumerWidget {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AnimatedSwitcher(
+        CrossFade(
           duration: Motion.fast,
           child: Text(
             title,

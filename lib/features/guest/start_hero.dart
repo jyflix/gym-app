@@ -68,7 +68,7 @@ class _StartHeroState extends State<StartHero> {
             duration: Motion.slow,
             alignment: Alignment.topCenter,
             clipBehavior: Clip.none,
-            child: AnimatedSwitcher(
+            child: CrossFade(
               duration: const Duration(milliseconds: 620),
               reverseDuration: const Duration(milliseconds: 340),
               // The bar comes up first, then the ticket is hung on it.
@@ -125,7 +125,7 @@ class _StartHeroState extends State<StartHero> {
   Widget _athlete() => SizedBox(
     key: const ValueKey('athlete'),
     height: _height,
-    child: AnimatedSwitcher(
+    child: CrossFade(
       duration: Motion.base,
       layoutBuilder: (child, old) => Stack(
         clipBehavior: Clip.none,

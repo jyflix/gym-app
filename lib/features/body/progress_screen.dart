@@ -149,7 +149,7 @@ class Finding extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) => AnimatedSwitcher(
+  Widget build(BuildContext context) => CrossFade(
     duration: Motion.base,
     layoutBuilder: (child, old) =>
         Stack(alignment: Alignment.topLeft, children: [...old, ?child]),
