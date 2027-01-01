@@ -61,6 +61,37 @@ jobs:
           name: knurl-android
           path: build/app/outputs/flutter-apk/app-release.apk
 
+  # Installs the APK from above on an emulator and walks through it.
+  android-walk:
+    name: Walk on Android
+    needs: android
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: knurl-android
+      # Lets the emulator use the processor of the machine.
+      - run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          disable-animations: false
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated
+          script: python3 tool/try_on_android.py app-release.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pictures-android
+          path: build/phone
+
   ios:
     name: iOS build
     runs-on: macos-latest
@@ -73,3 +104,25 @@ jobs:
       - run: flutter pub get
       # Proves that it builds. Signing needs your own Apple team.
       - run: flutter build ios --release --no-codesign
+
+  ios-walk:
+    name: Walk on iOS
+    runs-on: macos-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          cache: true
+      - run: flutter pub get
+      - name: Start an iPhone simulator
+        run: |
+          phone=$(xcrun simctl list devices available -j | python3 -c '
+          import json, sys
+          phones = [d for runtime, ds in sorted(json.load(sys.stdin)["devices"].items()) if "iOS" in runtime for d in ds if d["name"].startswith("iPhone")]
+          print(phones[-1]["udid"])')
+          xcrun simctl boot "$phone"
+          xcrun simctl bootstatus "$phone" -b
+          echo "PHONE=$phone" >> "$GITHUB_ENV"
+      - run: flutter test integration_test -d "$PHONE" --dart-define=KNURL_NOW=2027-03-10T17:20

@@ -1,0 +1,163 @@
+#!/usr/bin/env python3
+"""Walks through the finished app on a connected phone or an emulator.
+
+    flutter build apk --release
+    python3 tool/try_on_android.py build/app/outputs/flutter-apk/app-release.apk
+
+It finds everything by the words a screen reader would say, and stops at the
+first thing that is missing. Pictures of each step go to build/phone/.
+"""
+
+import html
+import pathlib
+import re
+import subprocess
+import sys
+import time
+
+APP = 'club.knurl.app'
+PICTURES = pathlib.Path('build/phone')
+
+
+def adb(*args, binary=False):
+    done = subprocess.run(['adb', *args], capture_output=True, timeout=180)
+    return done.stdout if binary else done.stdout.decode(errors='replace')
+
+
+def stop(why):
+    picture('stopped here')
+    print(f'\nFAILED: {why}\n\n{log()}')
+    sys.exit(1)
+
+
+def log():
+    """What the app said about problems."""
+    crash = adb('logcat', '-d', '-b', 'crash')
+    said = adb('logcat', '-d', '-s', 'flutter:V', 'AndroidRuntime:E')
+    return '\n'.join((crash + said).splitlines()[-60:])
+
+
+def nodes():
+    """Everything with words on the screen: the words and where they are."""
+    raw = ''
+    for _ in range(8):
+        adb('shell', 'uiautomator', 'dump', '/sdcard/knurl.xml')
+        raw = adb('exec-out', 'cat', '/sdcard/knurl.xml')
+        if APP in raw:
+            break
+        time.sleep(1)
+    found = []
+    for node in re.findall(r'<node [^>]*>', raw):
+        has = dict(re.findall(r'([\w-]+)="([^"]*)"', node))
+        words = html.unescape(has.get('content-desc') or has.get('text') or '')
+        box = [int(n) for n in re.findall(r'-?\d+', has.get('bounds', ''))]
+        if words and len(box) == 4 and box[2] > box[0] and box[3] > box[1]:
+            found.append((words.replace('\n', ', '), box))
+    return found
+
+
+def see(pattern, seconds=40):
+    """Waits until something on the screen matches, and says where it is."""
+    end = time.time() + seconds
+    while True:
+        on = nodes()
+        for words, box in on:
+            if re.search(pattern, words):
+                print(f'  sees "{words[:70]}"')
+                return box
+        if time.time() > end:
+            stop(f'nothing says "{pattern}". There is: {[w for w, _ in on]}')
+        time.sleep(0.5)
+
+
+def tap(pattern):
+    left, top, right, bottom = see(pattern)
+    at = str((left + right) // 2), str((top + bottom) // 2)
+    adb('shell', 'input', 'tap', *at)
+    time.sleep(1.5)
+
+
+def slide(pattern):
+    """Pulls the plate of a slider from one end to the other."""
+    left, top, right, bottom = see(pattern)
+    y = str((top + bottom) // 2)
+    thumb = (bottom - top) // 2
+    adb('shell', 'input', 'swipe', str(left + thumb), y, str(right - 8), y, '700')
+    time.sleep(2)
+
+
+def picture(name):
+    PICTURES.mkdir(parents=True, exist_ok=True)
+    count = len(list(PICTURES.glob('*.png'))) + 1
+    path = PICTURES / f'{count:02}_{name.replace(" ", "_")}.png'
+    path.write_bytes(adb('exec-out', 'screencap', '-p', binary=True))
+
+
+def start():
+    """Opens the app the way a tap on its icon does."""
+    out = adb('shell', 'am', 'start', '-W', '-n', f'{APP}/.MainActivity')
+    took = re.search(r'TotalTime: (\d+)', out)
+    print(f'  started in {took[1] if took else "?"} ms')
+
+
+def main(apk):
+    adb('wait-for-device')
+    adb('uninstall', APP)
+    # -g gives it the camera, so that nobody has to answer the question.
+    print(adb('install', '-r', '-g', apk).strip())
+    adb('logcat', '-c')
+
+    print('A first start')
+    start()
+    see('Get a grip')
+    picture('welcome')
+    tap('Explore with a demo account')
+    see('Pick your plate')
+    picture('pick a plate')
+
+    print('The member')
+    tap('Step in as Aarav')
+    see('Your profile and settings')
+    time.sleep(3)
+    picture('member today')
+    for tab, sign in [
+        ('Train', 'Last 7 days'),
+        ('Classes', 'Mine'),
+        ('Fuel', 'kcal'),
+        ('You', 'Training days'),
+    ]:
+        tap(f'^{tab}$')
+        see(sign)
+        picture(f'member {tab.lower()}')
+
+    print('A workout')
+    tap('^Train$')
+    tap('^Start ')
+    tap('^Done$')
+    see('Skip rest')
+    picture('member rest')
+
+    print('Killed and opened again')
+    time.sleep(2)
+    adb('shell', 'am', 'force-stop', APP)
+    start()
+    see('Your profile and settings')
+    see('^Continue ')
+    picture('member after a restart')
+
+    print('The front desk scans a pass')
+    tap('Your profile and settings')
+    tap('Step in as Dev')
+    tap('Scan a pass')
+    see('Hold a pass in the frame')
+    time.sleep(2)
+    picture('front desk scanner')
+
+    said = log()
+    if 'FATAL' in said or 'Unhandled' in said:
+        stop('the app reported an error')
+    print(f'\nEverything was there. What the app logged:\n{said or "nothing"}')
+
+
+if __name__ == '__main__':
+    main(sys.argv[1])
