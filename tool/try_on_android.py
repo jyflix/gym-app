@@ -7,9 +7,9 @@
 It finds everything by the words a screen reader would say, and stops at the
 first thing that is missing. Pictures of each step go to build/phone/.
 
-Give it a walk of your own: where to start, and what to tap after that.
+Give it a walk of your own: what to tap, one after the other.
 
-    python3 tool/try_on_android.py app.apk '/rack?role=owner' 'Step in' Money
+    python3 tool/try_on_android.py app.apk Explore 'Step in' '^Fuel$' 'Add '
 """
 
 import html
@@ -71,6 +71,10 @@ def see(pattern, seconds=40):
     while True:
         on = nodes()
         for words, box in on:
+            # A busy emulator: some other app hangs, and Android asks about it.
+            if words.endswith("isn't responding"):
+                print(f'  {words}')
+                adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
             if re.search(pattern, words):
                 print(f'  sees "{words[:70]}"')
                 return box
@@ -104,16 +108,15 @@ def picture(name):
         path.write_bytes(shot)
 
 
-def start(route=None):
-    """Opens the app the way a tap on its icon does, or a link to [route]."""
-    extra = f"--es route '{route}'" if route else ''
-    out = adb('shell', f'am start -W -n {APP}/.MainActivity {extra}')
+def start():
+    """Opens the app the way a tap on its icon does."""
+    out = adb('shell', 'am', 'start', '-W', '-n', f'{APP}/.MainActivity')
     took = re.search(r'TotalTime: (\d+)', out)
     print(f'  started in {took[1] if took else "?"} ms')
 
 
-def own_walk(route, *steps):
-    start(route)
+def own_walk(*steps):
+    start()
     for step in steps:
         tap(step)
         time.sleep(1.5)

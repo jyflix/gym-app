@@ -71,14 +71,14 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - { api: 34, name: fuel first, walk: "'/rack?role=member' 'Step in' '^Fuel$' '^You$'" }
-          - { api: 34, name: no fuel, walk: "'/rack?role=member' 'Step in' '^Train$' '^Classes$' '^You$' '^Today$' 'Your pass'" }
-          - { api: 34, name: guest, walk: "'/rack?role=guest' 'Step in' '^Tour$' '^Classes$' '^Plans$'" }
-          - { api: 34, name: front desk, walk: "'/rack?role=reception' 'Step in' '^Members$' '^Sign-ups' '^Till$' '^Lockers$'" }
-          - { api: 34, name: trainer, walk: "'/rack?role=trainer' 'Step in' '^Clients$' '^Plans$' '^Classes$' '^Inbox'" }
-          - { api: 34, name: nutritionist, walk: "'/rack?role=nutritionist' 'Step in' '^Clients$' '^Foods$' '^Inbox'" }
-          - { api: 34, name: technician, walk: "'/rack?role=technician' 'Step in' '^Machines$' '^Round$' '^Map$'" }
-          - { api: 34, name: owner, walk: "'/rack?role=owner' 'Step in' '^People$' '^Money$' '^Classes$' '^Control$'" }
+          - { api: 34, name: fuel first, walk: "Explore 'Step in' '^Fuel$' '^You$'" }
+          - { api: 34, name: no fuel, walk: "Explore 'Step in' '^Train$' '^Classes$' '^You$' '^Today$' 'Your pass'" }
+          - { api: 34, name: guest, walk: "Explore '^New user' 'Step in' '^Tour$' '^Classes$' '^Plans$'" }
+          - { api: 34, name: front desk, walk: "Explore '^Front desk' 'Step in' '^Members$' '^Sign-ups' '^Till$' '^Lockers$'" }
+          - { api: 34, name: trainer, walk: "Explore '^Front desk' '^Trainer' 'Step in' '^Clients$' '^Plans$' '^Classes$' '^Inbox'" }
+          - { api: 34, name: nutritionist, walk: "Explore '^Front desk' '^Trainer' '^Nutritionist' 'Step in' '^Clients$' '^Foods$' '^Inbox'" }
+          - { api: 34, name: technician, walk: "Explore '^Front desk' '^Trainer' '^Nutritionist' '^Technician' 'Step in' '^Machines$' '^Round$' '^Map$'" }
+          - { api: 34, name: owner, walk: "Explore '^Front desk' '^Trainer' '^Nutritionist' '^Technician' '^Owner' 'Step in' '^People$' '^Money$' '^Classes$' '^Control$'" }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
