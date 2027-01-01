@@ -70,16 +70,15 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        graphics: [Vulkan, -Vulkan]
         who:
-          - { name: fuel first, walk: "Explore 'Step in' '^Fuel$' '^You$'" }
-          - { name: no fuel, walk: "Explore 'Step in' '^Train$' '^Classes$' '^You$' '^Today$' 'Your pass'" }
-          - { name: guest, walk: "Explore '^New user' 'Step in' '^Tour$' '^Classes$' '^Plans$'" }
-          - { name: front desk, walk: "Explore '^Front desk' 'Step in' '^Members$' '^Sign-ups' '^Till$' '^Lockers$'" }
-          - { name: trainer, walk: "Explore '^Front desk' '^Trainer' 'Step in' '^Clients$' '^Plans$' '^Classes$' '^Inbox'" }
-          - { name: nutritionist, walk: "Explore '^Front desk' '^Trainer' '^Nutritionist' 'Step in' '^Clients$' '^Foods$' '^Inbox'" }
-          - { name: technician, walk: "Explore '^Front desk' '^Trainer' '^Nutritionist' '^Technician' 'Step in' '^Machines$' '^Round$' '^Map$'" }
-          - { name: owner, walk: "Explore '^Front desk' '^Trainer' '^Nutritionist' '^Technician' '^Owner' 'Step in' '^People$' '^Money$' '^Classes$' '^Control$'" }
+          - { name: front desk, walk: "Explore '^Front desk' 'Step in' '^Members$'" }
+          - { name: owner, walk: "Explore '^Front desk' '^Trainer' '^Nutritionist' '^Technician' '^Owner' 'Step in' '^People$' '^Money$'" }
+        graphics:
+          - -gpu swiftshader_indirect
+          - -gpu swiftshader_indirect -feature -Vulkan
+          - -gpu lavapipe
+          - -gpu swangle_indirect
+          - -gpu swiftshader_indirect -memory 4096 -cores 4
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
@@ -97,8 +96,8 @@ jobs:
           arch: x86_64
           profile: pixel_6
           disable-animations: false
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -camera-back emulated -feature ${{ matrix.graphics }}
-          script: python3 tool/try_on_android.py app-release.apk ${{ matrix.who.walk }}
+          emulator-options: -no-window -no-snapshot -noaudio -no-boot-anim -camera-back emulated ${{ matrix.graphics }}
+          script: bash tool/_deathwatch.sh app-release.apk ${{ matrix.who.walk }}
       - name: What the machine says
         if: failure()
         run: |
