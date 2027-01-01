@@ -611,6 +611,59 @@ void main() {
     );
 
     test(
+      'a new coach keeps everyone\'s spot, a new time does not',
+      () => club(Persona.owner, (c, store) async {
+        GymState g() => c.read(gymProvider);
+        ClassSlot slot(ClassSlot s, {String? coach, int? minute}) => ClassSlot(
+          id: s.id,
+          typeId: s.typeId,
+          trainerId: coach ?? s.trainerId,
+          weekday: s.weekday,
+          minute: minute ?? s.minute,
+        );
+        List<ClassSession> dates(String id) => [
+          for (final s in g().sessions)
+            if (s.slotId == id && s.start.isAfter(evening)) s,
+        ];
+        final old = g().slots.firstWhere(
+          (s) =>
+              s.trainerId == 't_kabir' &&
+              dates(s.id).length == 2 &&
+              dates(s.id).first.booked.isNotEmpty,
+        );
+        final before = dates(old.id);
+        // One date is handed to someone else and stays with them.
+        store
+          ..swapTrainer(before.last.id, 't_lina')
+          ..saveSlot(slot(old, coach: 't_imran'));
+        expect(dates(old.id).first.booked, before.first.booked);
+        expect(dates(old.id).first.waitlist, before.first.waitlist);
+        expect(dates(old.id).first.trainerId, 't_imran');
+        expect(dates(old.id).last.trainerId, 't_lina');
+        for (final (who, words) in [
+          ('t_kabir', 'another coach'),
+          ('t_imran', 'New class'),
+        ]) {
+          expect(g().noticesFor(who).first.title, contains(words));
+        }
+
+        // One date is off already, and it stays off at the new time.
+        store.cancelClass(before.last.id, 'Holiday.');
+        final who = before.first.booked.first;
+        store.saveSlot(slot(old, minute: old.minute + 30));
+        final open = [
+          for (final s in dates(old.id))
+            if (!s.isCancelled) s,
+        ];
+        expect(open.single.booked, isEmpty);
+        expect(dayOf(open.single.start), dayOf(before.first.start));
+        expect(g().noticesFor(who).first.title, contains('is cancelled'));
+        final ids = [for (final s in g().sessions) s.id];
+        expect(ids.toSet(), hasLength(ids.length));
+      }),
+    );
+
+    test(
       'attendance turns into points',
       () => club(Persona.trainer, (c, store) async {
         final s = c

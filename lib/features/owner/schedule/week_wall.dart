@@ -13,7 +13,6 @@ class WeekWall extends StatelessWidget {
   const WeekWall({
     super.key,
     required this.plan,
-    required this.keyOf,
     required this.page,
     required this.day,
     required this.today,
@@ -21,7 +20,6 @@ class WeekWall extends StatelessWidget {
   });
 
   final WeekPlan plan;
-  final String Function(String id) keyOf;
 
   /// Where the lanes below are, 0 for Monday. Moves while they are swiped.
   final ValueListenable<double> page;
@@ -73,7 +71,6 @@ class WeekWall extends StatelessWidget {
                   child: ExcludeSemantics(
                     child: WeekStack(
                       classes: plan.classes,
-                      keyOf: keyOf,
                       day: w,
                       minute: (_lane - 8) / (dayTo - dayFrom),
                       builder: (context, c) => Padding(

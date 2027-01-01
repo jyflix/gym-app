@@ -5,7 +5,6 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
-import 'package:knurl/app/stub.dart';
 import 'package:knurl/core/core.dart';
 import 'package:knurl/data/boot.dart';
 import 'package:knurl/data/data.dart';
@@ -409,7 +408,6 @@ void main() {
           t.element(find.byKey(const ValueKey('home'))).push<void>(path);
           await t.beat(1200);
           expect(find.byType(type), findsOneWidget, reason: path);
-          expect(find.byType(Stub), findsNothing, reason: path);
         },
       );
     }

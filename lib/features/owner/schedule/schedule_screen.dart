@@ -29,11 +29,6 @@ class _OwnerScheduleScreenState extends ConsumerState<OwnerScheduleScreen> {
   final _scroll = ScrollController();
   final _lanes = GlobalKey();
 
-  /// Ids that replaced another one. Their block stays the same.
-  final _keys = <String, String>{};
-
-  String _keyOf(String id) => _keys[id] ?? id;
-
   @override
   void initState() {
     super.initState();
@@ -104,7 +99,7 @@ class _OwnerScheduleScreenState extends ConsumerState<OwnerScheduleScreen> {
     final name = ref.read(gymProvider).classType(slot.typeId).name;
     final ok = attempt(
       context,
-      () => saveClass(ref, slot),
+      () => ref.read(gymProvider.notifier).saveSlot(slot),
       done: '$name is on. People can book it now',
       icon: Ph.calendarPlusFill,
     );
@@ -140,9 +135,10 @@ class _OwnerScheduleScreenState extends ConsumerState<OwnerScheduleScreen> {
     final name = g.classType(next.typeId).name;
     final lost = !keepsPeople(old, next) && peopleAhead(g, old.id) > 0;
     final moved = old.weekday != next.weekday || old.minute != next.minute;
+    final store = ref.read(gymProvider.notifier);
     final ok = attempt(
       context,
-      () => _save(next),
+      () => store.saveSlot(next),
       done: moved
           ? '$name is now on ${slotTime(next)}'
           : old.typeId != next.typeId
@@ -155,25 +151,10 @@ class _OwnerScheduleScreenState extends ConsumerState<OwnerScheduleScreen> {
           ? null
           : () {
               if (!mounted) return;
-              final back = old.withId(_idNow(next.id));
-              if (attempt(context, () => _save(back))) _follow(back);
+              if (attempt(context, () => store.saveSlot(old))) _follow(old);
             },
     );
     if (ok) _follow(next);
-  }
-
-  void _save(ClassSlot slot) {
-    final id = saveClass(ref, slot);
-    if (id != slot.id) _keys[id] = _keyOf(slot.id);
-  }
-
-  /// The id a class goes by after changes.
-  String _idNow(String id) {
-    final key = _keyOf(id);
-    for (final s in ref.read(gymProvider).slots) {
-      if (_keyOf(s.id) == key) return s.id;
-    }
-    return id;
   }
 
   Future<void> _remove(GymState g, ClassSlot slot) async {
@@ -190,18 +171,16 @@ class _OwnerScheduleScreenState extends ConsumerState<OwnerScheduleScreen> {
     if (!yes) return;
     await _sheetGone();
     if (!mounted) return;
+    final store = ref.read(gymProvider.notifier);
     attempt(
       context,
-      () {
-        final there = ref.read(gymProvider).slots.any((s) => s.id == slot.id);
-        if (there) ref.read(gymProvider.notifier).removeSlot(slot.id);
-      },
+      () => store.removeSlot(slot.id),
       done: '$name has left the timetable',
       icon: Ph.calendarXFill,
       action: n == 0 ? 'Undo' : null,
       onAction: n == 0
           ? () {
-              if (mounted) attempt(context, () => saveClass(ref, slot));
+              if (mounted) attempt(context, () => store.saveSlot(slot));
             }
           : null,
     );
@@ -243,7 +222,6 @@ class _OwnerScheduleScreenState extends ConsumerState<OwnerScheduleScreen> {
             const V(20),
             WeekWall(
               plan: plan,
-              keyOf: _keyOf,
               page: _page,
               day: _day,
               today: now().weekday,
@@ -261,7 +239,6 @@ class _OwnerScheduleScreenState extends ConsumerState<OwnerScheduleScreen> {
           child: DayLanes(
             key: _lanes,
             plan: plan,
-            keyOf: _keyOf,
             pages: _pages,
             coachOf: (id) => coach[id] ?? g.person(id),
             onClass: (c) => _open(c.id),

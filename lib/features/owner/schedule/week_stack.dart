@@ -10,7 +10,6 @@ class WeekStack extends StatefulWidget {
   const WeekStack({
     super.key,
     required this.classes,
-    required this.keyOf,
     required this.day,
     required this.minute,
     required this.builder,
@@ -19,7 +18,6 @@ class WeekStack extends StatefulWidget {
   final List<PlannedClass> classes;
 
   /// A class keeps its block when its id changes.
-  final String Function(String id) keyOf;
 
   /// Width of a day and height of a minute, in logical pixels.
   final double day;
@@ -40,8 +38,8 @@ class _WeekStackState extends State<WeekStack> {
   @override
   void didUpdateWidget(WeekStack old) {
     super.didUpdateWidget(old);
-    final before = {for (final c in old.classes) widget.keyOf(c.id): c};
-    final after = {for (final c in widget.classes) widget.keyOf(c.id): c};
+    final before = {for (final c in old.classes) c.id: c};
+    final after = {for (final c in widget.classes) c.id: c};
     for (final MapEntry(key: id, value: c) in before.entries) {
       if (!after.containsKey(id)) {
         _leaving[id] = c;
@@ -63,10 +61,7 @@ class _WeekStackState extends State<WeekStack> {
 
   @override
   Widget build(BuildContext context) {
-    final all = {
-      ..._leaving,
-      for (final c in widget.classes) widget.keyOf(c.id): c,
-    };
+    final all = {..._leaving, for (final c in widget.classes) c.id: c};
     final top = all.remove(_last);
     return Stack(
       clipBehavior: Clip.none,

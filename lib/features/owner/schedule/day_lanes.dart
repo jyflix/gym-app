@@ -12,7 +12,6 @@ class DayLanes extends StatelessWidget {
   const DayLanes({
     super.key,
     required this.plan,
-    required this.keyOf,
     required this.pages,
     required this.coachOf,
     required this.onClass,
@@ -21,7 +20,6 @@ class DayLanes extends StatelessWidget {
   });
 
   final WeekPlan plan;
-  final String Function(String id) keyOf;
   final PageController pages;
   final Person Function(String id) coachOf;
   final ValueChanged<PlannedClass> onClass;
@@ -102,7 +100,6 @@ class DayLanes extends StatelessWidget {
                             child: RepaintBoundary(
                               child: WeekStack(
                                 classes: plan.classes,
-                                keyOf: keyOf,
                                 day: w,
                                 minute: minute,
                                 builder: (context, c) => ClassBlock(

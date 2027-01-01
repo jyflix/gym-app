@@ -81,7 +81,7 @@ List<ClassSession> extendTimetable(
         <({ClassSlot slot, ClassType type, DateTime start, double pull})>[
           for (final slot in g.slots)
             if (slot.weekday == day.weekday &&
-                !have.contains(_sessionId(slot, day)))
+                !have.contains(sessionId(slot, day)))
               (
                 slot: slot,
                 type: g.classType(slot.typeId),
@@ -145,7 +145,7 @@ List<ClassSession> extendTimetable(
       final on =
           !over && !c.start.isAfter(t) && c.slot.trainerId != Persona.trainer;
       final session = ClassSession(
-        id: _sessionId(c.slot, day),
+        id: sessionId(c.slot, day),
         slotId: c.slot.id,
         typeId: c.slot.typeId,
         trainerId: c.slot.trainerId,
@@ -176,7 +176,8 @@ List<ClassSession> extendTimetable(
 /// Clients of the demo trainer and of the demo nutritionist.
 final _lookedAfter = {..._Seeder._meeraClients, ..._Seeder._ananyaClients};
 
-String _sessionId(ClassSlot slot, DateTime day) =>
+/// Id of a class on one day of the timetable.
+String sessionId(ClassSlot slot, DateTime day) =>
     '${slot.id}_${day.year}${day.month.toString().padLeft(2, '0')}${day.day.toString().padLeft(2, '0')}';
 
 /// Lets a plausible crowd in, for the first start and after a long break:

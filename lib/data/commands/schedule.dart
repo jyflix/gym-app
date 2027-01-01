@@ -1,6 +1,7 @@
 import '../../core/format.dart';
 import '../../domain/domain.dart';
 import '../gym_queries.dart';
+import '../seed/seed.dart';
 import 'base.dart';
 
 enum BookingResult { booked, waitlisted }
@@ -243,8 +244,16 @@ mixin ScheduleCommands on GymCommands {
   void swapTrainer(String sessionId, String trainerId) {
     need(Permission.manageSchedule);
     final s = _session(sessionId);
+    if (s.trainerId == trainerId) return;
     _put(s.copyWith(trainerId: trainerId));
     final name = state.classType(s.typeId).name;
+    tell(
+      s.trainerId,
+      '${state.person(trainerId).firstName} teaches $name for you',
+      body: Fmt.dayTime(s.start),
+      kind: NoticeKind.booking,
+      route: '/trainer/classes',
+    );
     tell(
       trainerId,
       'You teach $name',
@@ -258,39 +267,121 @@ mixin ScheduleCommands on GymCommands {
     );
   }
 
-  /// Adds a weekly class, or changes one. Sessions that people have not booked
-  /// yet follow along.
+  /// Adds a weekly class, or changes one. With a new coach everyone keeps their
+  /// spot. With a new time or kind the booked dates are called off, and the
+  /// people on them are told to book again.
   void saveSlot(ClassSlot slot) {
     need(Permission.manageSchedule);
-    final exists = state.slots.any((s) => s.id == slot.id);
+    final old = state.slots.where((s) => s.id == slot.id).firstOrNull;
+    final name = state.classType(slot.typeId).name;
+    final when =
+        '${Fmt.weekday(DateTime(2024, 1, slot.weekday))}s at ${Fmt.minuteOfDay(slot.minute)}';
     final t = now();
+    final moves =
+        old == null ||
+        old.weekday != slot.weekday ||
+        old.minute != slot.minute ||
+        old.typeId != slot.typeId;
+    // Dates that were called off before stay off.
+    final off = {
+      for (final s in state.sessions)
+        if (s.slotId == slot.id && s.isCancelled && s.start.isAfter(t))
+          dayOf(s.start),
+    };
+    if (old != null && moves) {
+      _clearDates(
+        slot.id,
+        old.typeId == slot.typeId
+            ? 'It moves to $when. Please book again.'
+            : '$name takes its place.',
+      );
+    }
     set(
       state.copyWith(
-        slots: exists
-            ? [for (final s in state.slots) s.id == slot.id ? slot : s]
-            : [...state.slots, slot],
+        slots: old == null
+            ? [...state.slots, slot]
+            : [for (final s in state.slots) s.id == slot.id ? slot : s],
+      ),
+    );
+    if (moves) {
+      _addDates(slot, except: off);
+    } else if (old.trainerId != slot.trainerId) {
+      set(
+        state.copyWith(
+          sessions: [
+            for (final s in state.sessions)
+              // A date that was handed to someone else stays with them.
+              s.slotId == slot.id &&
+                      s.isOpenAt(t) &&
+                      s.trainerId == old.trainerId
+                  ? s.copyWith(trainerId: slot.trainerId)
+                  : s,
+          ],
+        ),
+      );
+      tell(
+        old.trainerId,
+        '$name has another coach',
+        body: '${state.person(slot.trainerId).name} teaches $when now.',
+        kind: NoticeKind.booking,
+        route: '/trainer/classes',
+      );
+    }
+    tell(
+      slot.trainerId,
+      old == null || old.trainerId != slot.trainerId
+          ? 'New class: $name'
+          : '$name has a new time',
+      body: when,
+      kind: NoticeKind.booking,
+      route: '/trainer/classes',
+    );
+    log(
+      AuditKind.club,
+      '${old == null ? 'Added' : 'Changed'} $name on ${Fmt.weekday(DateTime(2024, 1, slot.weekday))} at ${Fmt.minuteOfDay(slot.minute)}',
+    );
+  }
+
+  /// Takes the coming dates of a class off the timetable. Booked ones stay in
+  /// sight as cancelled, and everyone on them hears why.
+  void _clearDates(String slotId, String reason) {
+    final t = now();
+    for (final s in state.sessions) {
+      if (s.slotId == slotId &&
+          s.isOpenAt(t) &&
+          (s.booked.isNotEmpty || s.waitlist.isNotEmpty)) {
+        cancelClass(s.id, reason);
+      }
+    }
+    set(
+      state.copyWith(
         sessions: [
           for (final s in state.sessions)
-            if (s.slotId != slot.id || s.start.isBefore(t)) s,
+            if (s.slotId != slotId || s.start.isBefore(t) || s.isCancelled) s,
         ],
       ),
     );
+  }
+
+  /// Puts a weekly class on the next two weeks.
+  void _addDates(ClassSlot slot, {required Set<DateTime> except}) {
+    final t = now();
     final type = state.classType(slot.typeId);
+    final taken = {for (final s in state.sessions) s.id};
     final fresh = <ClassSession>[];
     for (var d = 0; d < 14; d++) {
       final day = DateTime(t.year, t.month, t.day + d);
-      if (day.weekday != slot.weekday) continue;
-      final start = DateTime(
-        day.year,
-        day.month,
-        day.day,
-        slot.minute ~/ 60,
-        slot.minute % 60,
-      );
+      if (day.weekday != slot.weekday || except.contains(day)) continue;
+      final start = DateTime(day.year, day.month, day.day, 0, slot.minute);
       if (start.isBefore(t)) continue;
+      // The old time of the same day may have this id already.
+      var id = sessionId(slot, day);
+      while (taken.contains(id)) {
+        id = '${id}x';
+      }
       fresh.add(
         ClassSession(
-          id: '${slot.id}_${day.year}${day.month.toString().padLeft(2, '0')}${day.day.toString().padLeft(2, '0')}',
+          id: id,
           slotId: slot.id,
           typeId: slot.typeId,
           trainerId: slot.trainerId,
@@ -306,39 +397,19 @@ mixin ScheduleCommands on GymCommands {
           ..sort((a, b) => a.start.compareTo(b.start)),
       ),
     );
-    tell(
-      slot.trainerId,
-      exists ? '${type.name} has a new time' : 'New class: ${type.name}',
-      body:
-          '${Fmt.weekday(DateTime(2024, 1, slot.weekday))}s at ${Fmt.minuteOfDay(slot.minute)}',
-      kind: NoticeKind.booking,
-      route: '/trainer/classes',
-    );
-    log(
-      AuditKind.club,
-      '${exists ? 'Changed' : 'Added'} ${type.name} on ${Fmt.weekday(DateTime(2024, 1, slot.weekday))} at ${Fmt.minuteOfDay(slot.minute)}',
-    );
   }
 
   /// Takes a class out of the weekly timetable and cancels what is planned.
   void removeSlot(String slotId) {
     need(Permission.manageSchedule);
-    final slot = state.slots.firstWhere((s) => s.id == slotId);
-    for (final s in state.sessions) {
-      if (s.slotId == slotId && s.isOpenAt(now()) && s.booked.isNotEmpty) {
-        cancelClass(s.id, 'This class has left the timetable.');
-      }
-    }
-    final t = now();
+    final slot = state.slots.where((s) => s.id == slotId).firstOrNull;
+    if (slot == null) return;
+    _clearDates(slotId, 'This class has left the timetable.');
     set(
       state.copyWith(
         slots: [
           for (final s in state.slots)
             if (s.id != slotId) s,
-        ],
-        sessions: [
-          for (final s in state.sessions)
-            if (s.slotId != slotId || s.start.isBefore(t) || s.isCancelled) s,
         ],
       ),
     );
