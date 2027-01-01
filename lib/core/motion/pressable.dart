@@ -75,27 +75,27 @@ class _PressableState extends State<Pressable>
 
   @override
   Widget build(BuildContext context) {
-    Widget child = PressScope(
-      press: _press,
-      child: AnimatedBuilder(
-        animation: _press,
-        builder: (context, child) => Transform.scale(
-          scale: 1 - (1 - widget.scale) * _press.value,
-          child: child,
+    // The ring is always in the tree, so focus never resets the child's state.
+    final child = DecoratedBox(
+      position: DecorationPosition.foreground,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(widget.radius),
+        border: _focused
+            ? Border.all(color: context.k.accentInk, width: 2.5)
+            : null,
+      ),
+      child: PressScope(
+        press: _press,
+        child: AnimatedBuilder(
+          animation: _press,
+          builder: (context, child) => Transform.scale(
+            scale: 1 - (1 - widget.scale) * _press.value,
+            child: child,
+          ),
+          child: widget.child,
         ),
-        child: widget.child,
       ),
     );
-    if (_focused) {
-      child = DecoratedBox(
-        position: DecorationPosition.foreground,
-        decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(widget.radius),
-          border: Border.all(color: context.k.accentInk, width: 2.5),
-        ),
-        child: child,
-      );
-    }
     return Semantics(
       container: true,
       button: true,
