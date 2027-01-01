@@ -146,7 +146,13 @@ void main() {
         body: (stage, app) async {
           await tester.pumpWidget(app);
           await wait(tester, 200);
-          expect(find.text('24.5 t'), findsWidgets);
+          final kilos = stage.gym
+              .standings(
+                stage.gym.challenges.firstWhere((c) => c.id == 'c_tonnes'),
+              )
+              .firstWhere((s) => s.person.id == _me)
+              .score;
+          expect(find.text(Fmt.volume(kilos)), findsWidgets);
           expect(find.text('Watch again'), findsNothing);
         },
       );
@@ -640,6 +646,8 @@ void main() {
         as: _me,
         body: (stage, app) async {
           await tester.pumpWidget(app);
+          await wait(tester, 2000);
+          await tapText(tester, 'Classes');
           await wait(tester, 2000);
           expect(find.textContaining('to pass'), findsOneWidget);
           final pinned = find.textContaining(RegExp('to pass|Nobody is ahead'));

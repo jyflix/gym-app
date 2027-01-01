@@ -43,7 +43,7 @@ void main() {
       'fills the club with believable data',
       () => club(null, (c, _) async {
         final g = c.read(gymProvider);
-        expect(g.members.length, 64);
+        expect(g.members.length, 200);
         expect(g.team.length, seedTeamSize);
         expect(g.insideCount, inInclusiveRange(20, 40));
         expect(g.sessionsOn(evening), isNotEmpty);
@@ -115,6 +115,54 @@ void main() {
       }),
     );
 
+    for (final (day, hour) in [(8, 7), (9, 13), (11, 18), (13, 10), (14, 22)]) {
+      test('tells one story on the ${day}th at $hour', () {
+        final at = DateTime(2027, 3, day, hour, 25);
+        return club(null, at: at, (c, _) async {
+          final g = c.read(gymProvider);
+          final wasIn = {for (final v in g.visits) (v.personId, dayOf(v.inAt))};
+          for (final p in g.members) {
+            final plan = g.memberships[p.id]!;
+            expect(p.joined.isAfter(at), isFalse, reason: p.name);
+            expect(plan.start.isBefore(dayOf(p.joined)), isFalse);
+            final busy = [
+              for (final s in g.sessions)
+                if (s.booked.contains(p.id)) ...[
+                  (s.start, s.end, s.typeId),
+                  if (s.attended.contains(p.id) && s.status.name == 'done')
+                    if (!wasIn.contains((p.id, dayOf(s.start))))
+                      fail('${p.name} took ${s.id} without coming in'),
+                ],
+              for (final a in g.appointmentsFor(p.id))
+                if (a.status != AppointmentStatus.cancelled)
+                  (a.start, a.end, 'a session'),
+            ]..sort((x, y) => x.$1.compareTo(y.$1));
+            for (var i = 1; i < busy.length; i++) {
+              expect(
+                busy[i].$1.isBefore(busy[i - 1].$2),
+                isFalse,
+                reason: '${p.name}: ${busy[i - 1]} and ${busy[i]}',
+              );
+            }
+          }
+          // The demo member is booked once a day at most, and last month is
+          // the sum of what was paid.
+          final mine = g.bookingsOf(Persona.member);
+          expect({
+            for (final s in mine) dayOf(s.start),
+          }, hasLength(mine.length));
+          final last = g.months.last;
+          expect(
+            last.revenue.values.fold(0, (a, b) => a + b),
+            g.revenue(last.month, monthOf(at)),
+          );
+          expect(last.expenses, g.spent(last.month, monthOf(at)));
+          final now = g.allMonths.last;
+          expect(now.members, last.members + now.joined - now.left);
+        });
+      });
+    }
+
     for (final hour in [0, 3, 5, 9, 12, 21, 23]) {
       test(
         'works at $hour:10',
@@ -142,7 +190,7 @@ void main() {
       final g = c.read(gymProvider);
       final vault = MemoryVault({
         'schema': '${Boot.schema}',
-        for (final s in gymShelves) 'gym.${s.key}': jsonEncode(s.write(g)),
+        for (final s in gymShelves) 'gym.${s.key}': s.encode(g),
       });
       final back = (await Boot.load(vault)).gym;
       for (final s in gymShelves) {

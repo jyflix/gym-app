@@ -772,12 +772,12 @@ void main() {
 
     screen(
       'only those who trained together may review',
-      const CoachScreen(id: 't_kabir'),
+      const CoachScreen(id: 't_lina'),
       as: Persona.member,
       run: (tester, stage) async {
         await show(
           tester,
-          find.text('Train with Kabir once and you can add yours.'),
+          find.text('Train with Lina once and you can add yours.'),
         );
         expect(find.text('Add yours'), findsNothing);
       },

@@ -13,6 +13,7 @@ import '../theme/palette.dart';
 import '../theme/tokens.dart';
 import '../theme/type.dart';
 import 'buttons.dart';
+import 'chips.dart';
 
 /// A labelled text field. The label stays above the box, so it never hides.
 class KField extends StatelessWidget {
@@ -517,7 +518,8 @@ class _RulerPainter extends CustomPainter {
       old.needle != needle || old.tick != tick || old.maxTicks != maxTicks;
 }
 
-/// A row with a question on the left and a control on the right.
+/// A row with a question on the left and a control on the right. With a
+/// [KSwitch] the whole row flips it, and is one thing for screen readers.
 class SettingRow extends StatelessWidget {
   const SettingRow({
     super.key,
@@ -533,7 +535,7 @@ class SettingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final k = context.k;
-    return Padding(
+    final row = Padding(
       padding: const EdgeInsets.symmetric(horizontal: Gap.lg, vertical: 8),
       child: Row(
         children: [
@@ -555,5 +557,26 @@ class SettingRow extends StatelessWidget {
         ],
       ),
     );
+    if (control case KSwitch(:final value, :final onChanged)) {
+      void flip() {
+        Haptics.fire(Haptic.select);
+        onChanged?.call(!value);
+      }
+
+      return Semantics(
+        container: true,
+        label: subtitle == null ? title : '$title. $subtitle',
+        toggled: value,
+        enabled: onChanged != null,
+        onTap: onChanged == null ? null : flip,
+        excludeSemantics: true,
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: onChanged == null ? null : flip,
+          child: row,
+        ),
+      );
+    }
+    return row;
   }
 }

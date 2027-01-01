@@ -124,7 +124,7 @@ class const Visit({
   );
 }
 
-/// Check-ins per hour on one day, for busy-hours charts.
+/// How many people were inside at each hour of one day, for busy-hours charts.
 class const DayTraffic({
   required final DateTime day,
   required final List<int> hours,

@@ -1,3 +1,5 @@
+import 'dart:convert';
+
 import '../domain/domain.dart';
 import '../domain/json.dart';
 
@@ -42,7 +44,7 @@ class const GymState({
   /// Newest first.
   required final List<Visit> visits,
 
-  /// Check-ins per hour for past days, oldest first.
+  /// People inside per hour for past days, oldest first.
   required final List<DayTraffic> traffic,
   required final List<Locker> lockers,
   required final List<ClassType> classTypes,
@@ -207,7 +209,21 @@ class const GymShelf({
   required final Object Function(GymState s) pick,
   required final Object Function(GymState s) write,
   required final GymState Function(GymState s, Object json) read,
-});
+
+  /// The same as encoding what [write] gives, for shelves where that would take
+  /// too long.
+  final String Function(GymState s)? text,
+}) {
+  String encode(GymState s) => text?.call(s) ?? jsonEncode(write(s));
+}
+
+/// Thousands of visits, and a new one every few seconds: each is only put into
+/// words once.
+final _visitTexts = Expando<String>();
+
+String _visitsText(GymState s) =>
+    [for (final v in s.visits) _visitTexts[v] ??= jsonEncode(v.toJson())]
+        .toString();
 
 /// Every shelf of the store.
 final List<GymShelf> gymShelves = [
@@ -303,6 +319,7 @@ final List<GymShelf> gymShelves = [
     key: 'visits',
     pick: (s) => s.visits,
     write: (s) => [for (final x in s.visits) x.toJson()],
+    text: _visitsText,
     read: (s, j) => s.copyWith(visits: listIn(j, Visit.fromJson)),
   ),
   GymShelf(

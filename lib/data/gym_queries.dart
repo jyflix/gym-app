@@ -284,8 +284,8 @@ extension VisitQueries on GymState {
     return [for (final (p, _) in out) p];
   }
 
-  /// Average check-ins per hour for each weekday (Monday first), from past
-  /// days.
+  /// How many people are usually inside at each hour of each weekday (Monday
+  /// first), from past days.
   List<List<double>> get typicalWeek {
     final sums = List.generate(7, (_) => List.filled(24, 0.0));
     final days = List.filled(7, 0);

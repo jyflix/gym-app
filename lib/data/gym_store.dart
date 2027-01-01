@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:math' as math;
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -201,20 +200,12 @@ class GymStore extends GymCommands
         for (var i = gap.clamp(0, 70); i >= 1; i--)
           () {
             final day = DateTime(today.year, today.month, today.day - i);
-            final real = List.filled(24, 0);
-            for (final v in g.visitsOn(day)) {
-              real[v.inAt.hour]++;
-            }
             return DayTraffic(
               day: day,
               hours: [
                 for (var h = 0; h < 24; h++)
-                  math.max(
-                    real[h],
-                    (typicalCrowd(DateTime(day.year, day.month, day.day, h)) *
-                            .8)
-                        .round(),
-                  ),
+                  (typicalCrowd(DateTime(day.year, day.month, day.day, h)) * .8)
+                      .round(),
               ],
             );
           }(),
@@ -287,7 +278,7 @@ class GymSaver {
       if (before != null && identical(shelf.pick(before), shelf.pick(now))) {
         continue;
       }
-      await vault.write('gym.${shelf.key}', jsonEncode(shelf.write(now)));
+      await vault.write('gym.${shelf.key}', shelf.encode(now));
     }
     if (before == null) await vault.write('schema', '${Boot.schema}');
   }

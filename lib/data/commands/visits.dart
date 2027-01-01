@@ -184,8 +184,7 @@ mixin VisitCommands on GymCommands {
     final self = meId;
     final crowd = [
       for (final v in state.inside)
-        if (v.personId != self && state.person(v.personId).role == Role.member)
-          v,
+        if (v.personId != self && demoCrowd.contains(v.personId)) v,
     ];
     final gap = typicalCrowd(t) - crowd.length;
     final roll = rng.nextDouble();
@@ -203,10 +202,12 @@ mixin VisitCommands on GymCommands {
     }
     final arrive = rng.nextDouble() < (.5 + gap * .07).clamp(.08, .92);
     if (arrive) {
+      final wasIn = {for (final v in state.visitsOn(t)) v.personId};
       final outside = [
         for (final p in state.members)
           if (p.id != self &&
-              !state.isInside(p.id) &&
+              demoCrowd.contains(p.id) &&
+              !wasIn.contains(p.id) &&
               state.membershipState(p.id).canEnter)
             p,
       ];

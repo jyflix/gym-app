@@ -282,7 +282,12 @@ class KSwitch extends StatelessWidget {
   Widget build(BuildContext context) {
     final k = context.k;
     return Semantics(
+      container: true,
+      label: label,
       toggled: value,
+      enabled: onChanged != null,
+      onTap: onChanged == null ? null : () => onChanged!(!value),
+      excludeSemantics: true,
       child: Pressable(
         onTap: onChanged == null ? null : () => onChanged!(!value),
         label: label,

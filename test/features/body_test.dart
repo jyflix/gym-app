@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knurl/core/charts/charts.dart';
 import 'package:knurl/core/core.dart';
@@ -425,7 +427,13 @@ void main() {
         expect(find.text('32.5 kg up since November'), findsOneWidget);
         await t.tap(find.text('Back squat'));
         await settle(t, 900);
-        expect(find.text('22.5 kg up since November'), findsOneWidget);
+        final squats = [
+          for (final w in stage.gym.workoutsOf(me).reversed)
+            for (final s in w.sets)
+              if (s.exerciseId == 'back_squat') s.kg,
+        ];
+        final up = Fmt.plain(squats.reduce(math.max) - squats.first);
+        expect(find.text('$up kg up since November'), findsOneWidget);
         await t.tap(find.text('Volume'));
         await settle(t, 1600);
         expect(find.textContaining('so far this week'), findsOneWidget);
@@ -452,10 +460,12 @@ void main() {
         await t.pumpWidget(app);
         await settle(t);
         double y(String lift) => t.getTopLeft(find.text(lift)).dy;
-        expect(y('Split squat'), lessThan(y('Back squat')));
+        // The pull-up is done without weight, and the squat is heavy.
+        final newest = y('Back squat') - y('Pull-up');
         await t.tap(find.text('Heaviest first'));
         await settle(t, 900);
-        expect(y('Back squat'), lessThan(y('Split squat')));
+        expect(y('Back squat'), lessThan(y('Pull-up')));
+        expect(y('Back squat') - y('Pull-up'), isNot(newest));
         await t.tap(find.text('Back squat'));
         await settle(t, 900);
         expect(find.text('Every step up'), findsOneWidget);

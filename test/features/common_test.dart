@@ -559,7 +559,7 @@ void main() {
             'Keep the screen on',
             'Live demo',
           ]) {
-            await tapOn(tester, find.bySemanticsLabel(name));
+            await tapOn(tester, find.text(name));
           }
           final p = prefs(stage);
           expect(

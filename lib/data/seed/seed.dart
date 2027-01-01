@@ -29,90 +29,208 @@ int typicalCrowd(DateTime t) {
   return (v * (t.weekday > 5 ? .72 : 1)).round();
 }
 
+/// The people who bring the demo to life. The demo member and everyone who signs
+/// up later only do what you make them do.
+final demoCrowd = {
+  for (final (name, _) in seedMembers.skip(1)) _memberId(name),
+};
+
+String _memberId(String name) => 'm_${name.split(' ').first.toLowerCase()}';
+
+/// How many classes a week someone likes to take.
+int _classesAWeek(String id) =>
+    const [0, 0, 1, 2, 2, 3, 3, 3, 4, 5][_seedOf('$id classes') % 10];
+
 /// Adds sessions for the two weeks after [t] that the timetable calls for and
-/// that do not exist yet, with a plausible number of bookings.
+/// that do not exist yet. The crowd books the way people do: as often as they
+/// like to, once a day, the sooner the class the more of them, and only what
+/// their plan covers.
 List<ClassSession> extendTimetable(
   GymState g,
   DateTime t, {
   int from = 0,
   int days = 14,
+  Set<String> except = const {},
 }) {
   final have = {for (final s in g.sessions) s.id};
-  final ids = [for (final p in g.members) p.id];
+  final busy = <(String, DateTime), List<Appointment>>{};
+  for (final a in g.appointments) {
+    (busy[(a.memberId, dayOf(a.start))] ??= []).add(a);
+  }
+  // Classes taken per person in the week that is being filled.
+  final taken = <String, int>{};
+  void count(ClassSession s) {
+    for (final id in s.booked) {
+      taken.update(id, (n) => n + 1, ifAbsent: () => 1);
+    }
+  }
+
+  final crowd = [
+    for (final p in g.members)
+      if (demoCrowd.contains(p.id) && !except.contains(p.id)) p,
+  ];
+  final first = DateTime(t.year, t.month, t.day + from);
+  g.sessions.where((s) => !s.start.isBefore(weekOf(first))).forEach(count);
+
   final added = <ClassSession>[];
   for (var d = from; d < days; d++) {
     final day = DateTime(t.year, t.month, t.day + d);
-    for (final slot in g.slots) {
-      if (slot.weekday != day.weekday) continue;
-      final id =
-          '${slot.id}_${day.year}${day.month.toString().padLeft(2, '0')}${day.day.toString().padLeft(2, '0')}';
-      if (have.contains(id)) continue;
-      final type = g.classType(slot.typeId);
-      final start = DateTime(
-        day.year,
-        day.month,
-        day.day,
-        slot.minute ~/ 60,
-        slot.minute % 60,
+    if (day.weekday == 1) taken.clear();
+    final rng = math.Random(_seedOf('classes ${dayKey('', day)}'));
+    final open =
+        <({ClassSlot slot, ClassType type, DateTime start, double pull})>[
+          for (final slot in g.slots)
+            if (slot.weekday == day.weekday &&
+                !have.contains(_sessionId(slot, day)))
+              (
+                slot: slot,
+                type: g.classType(slot.typeId),
+                start: DateTime(day.year, day.month, day.day, 0, slot.minute),
+                pull:
+                    (slot.minute >= 1020
+                        ? .8
+                        : slot.minute < 600
+                        ? .6
+                        : .42) *
+                    const [.75, .9, 1.0, 1.15, 1.7][_seedOf(slot.id) % 5],
+              ),
+        ];
+    if (open.isEmpty) continue;
+    final booked = [for (final _ in open) <String>[]];
+    final waiting = [for (final _ in open) <String>[]];
+    final going = {for (final s in g.sessionsOn(day)) ...s.booked};
+    final early = d <= 1 ? 1.0 : math.max(.3, 1.05 - d * .06);
+    for (final p in [...crowd]..shuffle(rng)) {
+      if (going.contains(p.id)) continue;
+      final left = _classesAWeek(p.id) - (taken[p.id] ?? 0);
+      if (rng.nextDouble() > left / (8 - day.weekday) * early) continue;
+      final plan = g.memberships[p.id];
+      if (plan == null || plan.frozenSince != null) continue;
+      final offPeak = plan.planId == 'offpeak';
+      // Each class they could take, by how much they feel like it.
+      final wish = [
+        for (final (i, c) in open.indexed)
+          if (c.start.isAfter(plan.end) ||
+              c.start.isBefore(p.joined) ||
+              waiting[i].length > 2 ||
+              (offPeak &&
+                  (day.weekday > 5 ||
+                      c.slot.minute < 600 ||
+                      c.slot.minute >= 960)) ||
+              (busy[(p.id, day)] ?? const []).any(
+                (a) =>
+                    a.status != AppointmentStatus.cancelled &&
+                    a.start.isBefore(
+                      c.start.add(Duration(minutes: c.type.minutes)),
+                    ) &&
+                    c.start.isBefore(a.end),
+              ))
+            0.0
+          else
+            c.pull *
+                c.type.capacity *
+                (_seedOf('${p.id} ${c.type.id}') % 3 == 0 ? 2.5 : 1),
+      ];
+      var at = rng.nextDouble() * wish.fold(0.0, (s, w) => s + w);
+      if (at == 0) continue;
+      final pick = wish.indexWhere((w) => (at -= w) < 0);
+      if (pick < 0) continue;
+      final full = booked[pick].length >= open[pick].type.capacity;
+      (full ? waiting : booked)[pick].add(p.id);
+    }
+    for (final (i, c) in open.indexed) {
+      final end = c.start.add(Duration(minutes: c.type.minutes));
+      final over = end.isBefore(t);
+      // The demo trainer starts their own classes.
+      final on =
+          !over && !c.start.isAfter(t) && c.slot.trainerId != Persona.trainer;
+      final session = ClassSession(
+        id: _sessionId(c.slot, day),
+        slotId: c.slot.id,
+        typeId: c.slot.typeId,
+        trainerId: c.slot.trainerId,
+        start: c.start,
+        minutes: c.type.minutes,
+        capacity: c.type.capacity,
+        booked: booked[i],
+        waitlist: waiting[i],
+        attended: over || on
+            ? [
+                for (final b in booked[i])
+                  if (rng.nextDouble() < .9) b,
+              ]
+            : const [],
+        status: over
+            ? SessionStatus.done
+            : on
+            ? SessionStatus.live
+            : SessionStatus.scheduled,
       );
-      final rng = math.Random(_seedOf(id));
-      final evening = slot.minute >= 1020;
-      final pull = evening ? .74 : (slot.minute < 600 ? .6 : .42);
-      final distance = d <= 0 ? 1.0 : math.max(.18, 1 - d * .075);
-      final want = (type.capacity * (pull + rng.nextDouble() * .42) * distance)
-          .round();
-      final pool = [...ids]..shuffle(rng);
-      final booked = pool.take(math.min(want, type.capacity)).toList();
-      final extra = want - type.capacity;
-      final past = start.add(Duration(minutes: type.minutes)).isBefore(t);
-      added.add(
-        ClassSession(
-          id: id,
-          slotId: slot.id,
-          typeId: slot.typeId,
-          trainerId: slot.trainerId,
-          start: start,
-          minutes: type.minutes,
-          capacity: type.capacity,
-          booked: booked,
-          waitlist: extra > 0
-              ? pool.skip(booked.length).take(extra).toList()
-              : const [],
-          attended: past
-              ? [
-                  for (final b in booked)
-                    if (rng.nextDouble() < .88) b,
-                ]
-              : const [],
-          status: past ? SessionStatus.done : SessionStatus.scheduled,
-        ),
-      );
+      count(session);
+      added.add(session);
     }
   }
   return [...g.sessions, ...added]..sort((a, b) => a.start.compareTo(b.start));
 }
 
-/// Lets a plausible crowd in, for the first start and after a long break.
-List<Visit> arrivals(GymState g, DateTime t, {Set<String> except = const {}}) {
+/// Clients of the demo trainer and of the demo nutritionist.
+final _lookedAfter = {..._Seeder._meeraClients, ..._Seeder._ananyaClients};
+
+String _sessionId(ClassSlot slot, DateTime day) =>
+    '${slot.id}_${day.year}${day.month.toString().padLeft(2, '0')}${day.day.toString().padLeft(2, '0')}';
+
+/// Lets a plausible crowd in, for the first start and after a long break:
+/// whoever is in a class right now, and others who were not in yet today.
+List<Visit> arrivals(GymState g, DateTime t) {
   final rng = math.Random(t.millisecondsSinceEpoch ~/ 60000);
   final inside = {for (final v in g.inside) v.personId};
+  final wasIn = {for (final v in g.visitsOn(t)) v.personId};
+  final out = <Visit>[];
+  void enter(String id, DateTime at, Zone zone) {
+    if (!demoCrowd.contains(id) || !inside.add(id)) return;
+    out.add(
+      Visit(
+        id: 'v_in_${t.millisecondsSinceEpoch ~/ 1000}_${out.length}',
+        personId: id,
+        inAt: at.isAfter(t) ? t : at,
+        zone: zone,
+      ),
+    );
+  }
+
+  for (final s in g.sessionsOn(t)) {
+    final soon = s.start.difference(t).inMinutes;
+    if (soon > 12 || t.difference(s.end).inMinutes > 15) continue;
+    final here = s.attended.isEmpty ? s.booked : s.attended;
+    for (final id in here) {
+      enter(
+        id,
+        s.start.subtract(Duration(minutes: 13 + rng.nextInt(9))),
+        s.isOnAt(t) ? g.classType(s.typeId).zone : Zone.lockers,
+      );
+    }
+  }
   final pool = [
     for (final p in g.members)
       if (!inside.contains(p.id) &&
-          !except.contains(p.id) &&
+          !wasIn.contains(p.id) &&
           g.membershipState(p.id).canEnter)
         p.id,
   ]..shuffle(rng);
+  // Half of the people the demo roles look after are around.
+  final known = {
+    for (final id in pool)
+      if (_lookedAfter.contains(id) && rng.nextBool()) id,
+  };
   final need = (typicalCrowd(t) - inside.length).clamp(0, pool.length);
-  return [
-    for (var i = 0; i < need; i++)
-      Visit(
-        id: 'v_in_${t.millisecondsSinceEpoch ~/ 1000}_$i',
-        personId: pool[i],
-        inAt: t.subtract(Duration(minutes: 2 + rng.nextInt(70), seconds: i)),
-        zone: randomZone(rng),
-      ),
-  ];
+  for (final (i, id) in {...known, ...pool}.take(need).indexed) {
+    enter(
+      id,
+      t.subtract(Duration(minutes: 2 + rng.nextInt(70), seconds: i % 60)),
+      randomZone(rng),
+    );
+  }
+  return out;
 }
 
 /// Where people usually are.
@@ -147,11 +265,23 @@ class _Seeder {
   DateTime _ago(int minutes) => t.subtract(Duration(minutes: minutes));
 
   late final List<String> ids = [
-    for (final (name, _) in seedMembers)
-      'm_${name.split(' ').first.toLowerCase()}',
+    for (final (name, _) in seedMembers) _memberId(name),
   ];
 
-  static const _quiet = {'m_manish', 'm_tarun', 'm_esha', 'm_sahil'};
+  /// Everyone has their own dice, so adding a person does not change the others.
+  final _dice = <String, math.Random>{};
+  math.Random _of(String id) => _dice[id] ??= math.Random(_seedOf(id));
+
+  static const _quiet = {
+    'm_manish',
+    'm_tarun',
+    'm_esha',
+    'm_sahil',
+    'm_chetan',
+    'm_garima',
+    'm_ujjwal',
+    'm_fiona',
+  };
   static const _expired = {'m_gaurav', 'm_jatin', 'm_charu', 'm_xavier'};
   static const _frozen = {'m_lakshmi', 'm_leo'};
   static const _ending = {
@@ -160,6 +290,10 @@ class _Seeder {
     'm_daniel',
     'm_shreya',
     'm_yash',
+    'm_akash',
+    'm_nadia',
+    'm_parth',
+    'm_usha',
   };
   static const _meeraClients = [
     'm_aarav',
@@ -181,11 +315,12 @@ class _Seeder {
   ];
 
   GymState build() {
-    final people = _people();
-    final profiles = _profiles();
     final memberships = _memberships();
+    final people = _people(memberships);
+    final profiles = _profiles();
     final workouts = _workouts();
-    final visits = _visits(workouts);
+    final payments = _payments(memberships, people);
+    final expenses = _expenses();
 
     var g = GymState(
       info: const GymInfo(),
@@ -195,13 +330,13 @@ class _Seeder {
       staff: {for (final s in seedStaff) s.id: s.work},
       plans: seedPlans,
       memberships: memberships,
-      payments: _payments(memberships),
+      payments: payments,
       invoices: _invoices(),
       promos: _promos(),
-      expenses: _expenses(),
-      months: _months(),
+      expenses: expenses,
+      months: _months(payments, expenses, people, memberships),
       products: seedProducts,
-      visits: visits,
+      visits: const [],
       traffic: _traffic(),
       lockers: [
         for (var i = 1; i <= 60; i++)
@@ -243,20 +378,21 @@ class _Seeder {
       audit: _audit(),
     );
     g = g.copyWith(
-      sessions: _withDemoBookings(extendTimetable(g, t, from: -14)),
+      sessions: _withDemoBookings(
+        extendTimetable(g, t, from: -14, except: _quiet),
+      ),
     );
+    g = g.copyWith(visits: _visits(g));
     g = g.copyWith(
-      visits: [
-        ...arrivals(g, t, except: {Persona.member}),
-        ...g.visits,
-      ]..sort((a, b) => b.inAt.compareTo(a.inAt)),
+      visits: [...arrivals(g, t), ...g.visits]
+        ..sort((a, b) => b.inAt.compareTo(a.inAt)),
     );
     return g.copyWith(lockers: _fillLockers(g));
   }
 
   // People -------------------------------------------------------------------
 
-  List<Person> _people() => [
+  List<Person> _people(Map<String, Membership> memberships) => [
     for (final s in seedStaff)
       Person(
         id: s.id,
@@ -283,20 +419,25 @@ class _Seeder {
         name: name,
         role: Role.member,
         look: look,
-        joined: i == 0
-            ? _day(-127)
-            : i % 9 == 4
-            ? _day(-rng.nextInt(26) - 1)
-            : _day(-60 - rng.nextInt(800)),
-        phone: _phone(),
+        // Nobody had a plan before they joined.
+        joined: i == 0 || ids[i] == 'm_mira' || _isNew(i)
+            ? memberships[ids[i]]!.start
+            : memberships[ids[i]]!.start.subtract(
+                Duration(days: 30 + _of(ids[i]).nextInt(600)),
+              ),
+        phone: _phone(_of(ids[i])),
         email:
             '${name.toLowerCase().replaceAll(RegExp('[^a-z]+'), '.')}@mail.example',
       ),
   ];
 
+  /// Joined in the last few weeks.
+  bool _isNew(int i) => i % 9 == 4 && !_frozen.contains(ids[i]);
+
   /// Indian mobile numbers never start with 5, so nobody owns these.
-  String _phone() {
-    String n(int len) => List.generate(len, (_) => rng.nextInt(10)).join();
+  String _phone([math.Random? dice]) {
+    final r = dice ?? rng;
+    String n(int len) => List.generate(len, (_) => r.nextInt(10)).join();
     return '+91 555${n(2)} ${n(5)}';
   }
 
@@ -321,13 +462,13 @@ class _Seeder {
           nutritionistId: _ananyaClients.contains(id)
               ? Persona.nutritionist
               : null,
-          heightCm: 154 + rng.nextInt(34),
-          targetKg: (54 + rng.nextInt(30)).toDouble(),
-          birthYear: t.year - 19 - rng.nextInt(36),
+          heightCm: 154 + _of(id).nextInt(34),
+          targetKg: (54 + _of(id).nextInt(30)).toDouble(),
+          birthYear: t.year - 19 - _of(id).nextInt(36),
           weeklyGoal: 2 + i % 3,
-          xp: 300 + rng.nextInt(4200),
-          ptCredits: _meeraClients.contains(id) ? 2 + rng.nextInt(8) : 0,
-          emergency: i % 4 == 0 ? 'Family, ${_phone()}' : '',
+          xp: 300 + _of(id).nextInt(4200),
+          ptCredits: _meeraClients.contains(id) ? 2 + _of(id).nextInt(8) : 0,
+          emergency: i % 4 == 0 ? 'Family, ${_phone(_of(id))}' : '',
           notes: switch (i) {
             1 => 'Old ankle sprain on the left. No jumping for now.',
             3 => 'Nervous about the barbell. Start with the technique bar.',
@@ -365,22 +506,30 @@ class _Seeder {
         _ => seedPlans[4],
       };
       final length = plan.months * 30;
+      final r = _of(id);
       final int left;
       if (_expired.contains(id)) {
-        left = -2 - rng.nextInt(16);
+        left = -2 - r.nextInt(16);
       } else if (_ending.contains(id)) {
-        left = 1 + rng.nextInt(8);
+        left = 1 + r.nextInt(8);
+      } else if (_isNew(i)) {
+        left = length - 1 - r.nextInt(math.min(26, length - 11));
       } else {
-        left = 11 + rng.nextInt(math.max(1, length - 12));
+        left = 11 + r.nextInt(math.max(1, length - 12));
       }
-      final end = _day(left, 23, 59);
+      // These two joined as the sign-ups and the community page say.
+      final since = switch (id) {
+        'm_mira' => 1,
+        'm_arjun' => 17,
+        _ => length - left,
+      };
       out[id] = Membership(
         memberId: id,
         planId: plan.id,
-        start: DateTime(end.year, end.month, end.day - length),
-        end: end,
+        start: _day(-since),
+        end: _day(length - since, 23, 59),
         freezeDaysLeft: plan.freezeDays,
-        autoRenew: i % 3 != 0,
+        autoRenew: i % 3 != 0 && !_ending.contains(id),
         frozenSince: _frozen.contains(id) ? _day(-4) : null,
         frozenUntil: _frozen.contains(id) ? _day(6) : null,
       );
@@ -596,11 +745,14 @@ class _Seeder {
 
   // Attendance ---------------------------------------------------------------
 
-  List<Visit> _visits(List<WorkoutLog> workouts) {
+  /// Everybody who trained, took a class or had a session was in the club that
+  /// day. On other days people come as often as they usually do.
+  List<Visit> _visits(GymState g) {
     final out = <Visit>[];
     final taken = <(String, DateTime)>{};
-    void add(String who, DateTime inAt, int minutes, {String? by}) {
+    void add(String who, DateTime inAt, int minutes, {Zone? zone, String? by}) {
       if (!taken.add((who, dayOf(inAt)))) return;
+      // Still in there: [arrivals] does those.
       if (inAt.add(Duration(minutes: minutes)).isAfter(t)) return;
       out.add(
         Visit(
@@ -608,35 +760,59 @@ class _Seeder {
           personId: who,
           inAt: inAt,
           outAt: inAt.add(Duration(minutes: minutes)),
-          zone: randomZone(rng),
+          zone: zone ?? randomZone(rng),
           by: by,
         ),
       );
     }
 
-    for (final w in workouts) {
+    for (final w in g.workouts) {
       add(
         w.memberId,
         w.start.subtract(const Duration(minutes: 9)),
         w.minutes + 18,
       );
     }
+    for (final s in g.sessions) {
+      // [arrivals] keeps people inside for a quarter of an hour after a class.
+      final gone = t.difference(s.end).inMinutes > 15;
+      for (final who in s.attended) {
+        final inAt = s.start.subtract(Duration(minutes: 7 + rng.nextInt(12)));
+        final stay = s.minutes + 25 + rng.nextInt(30);
+        add(
+          who,
+          inAt,
+          gone ? math.min(stay, t.difference(inAt).inMinutes - 1) : stay,
+          zone: g.classType(s.typeId).zone,
+        );
+      }
+    }
+    for (final a in g.appointments) {
+      if (a.status == AppointmentStatus.done) {
+        add(
+          a.memberId,
+          a.start.subtract(const Duration(minutes: 8)),
+          a.minutes + 30,
+        );
+      }
+    }
     for (final (i, id) in ids.skip(1).indexed) {
-      final perWeek = 1 + (i * 7 + 3) % 5;
-      final hour = switch (i % 4) {
-        0 => 6,
-        1 => 18,
-        2 => 19,
-        _ => 8,
-      };
+      final joined = g.person(id).joined;
+      final classes = _classesAWeek(id);
+      final perWeek = math.max(1 + (i * 7 + 3) % 5, classes);
+      final hour = const [6, 18, 19, 8, 17, 12, 20][i % 7];
       final stop = _quiet.contains(id)
           ? 13 + i % 9
           : _expired.contains(id)
-          ? 6 + i % 8
+          ? daysBetween(g.memberships[id]!.end, t)
+          : _frozen.contains(id)
+          ? 4
           : 0;
       for (var d = -30; d <= 0; d++) {
-        if (-d < stop) continue;
-        if (rng.nextDouble() > perWeek / 7) continue;
+        if (-d < stop || _day(d, 23).isBefore(joined)) continue;
+        // Classes are only known for the last two weeks.
+        final rest = perWeek - (d >= -14 ? classes : 0);
+        if (rng.nextDouble() > rest / 7) continue;
         add(
           id,
           _day(d, hour + rng.nextInt(2), rng.nextInt(60)),
@@ -648,6 +824,7 @@ class _Seeder {
     return out..sort((a, b) => b.inAt.compareTo(a.inAt));
   }
 
+  /// How many people were inside, hour by hour, in the last ten weeks.
   List<DayTraffic> _traffic() => [
     for (var d = -70; d < 0; d++)
       DayTraffic(
@@ -688,32 +865,25 @@ class _Seeder {
 
   List<ClassSession> _withDemoBookings(List<ClassSession> sessions) {
     final out = [...sessions];
-    // Nobody is double-booked by chance, least of all the demo member.
-    for (final (i, s) in out.indexed) {
-      if (!s.booked.contains(Persona.member) &&
-          !s.waitlist.contains(Persona.member)) {
-        continue;
-      }
-      List<String> without(List<String> l) => [
-        for (final x in l)
-          if (x != Persona.member) x,
-      ];
-      out[i] = s.copyWith(
-        booked: without(s.booked),
-        waitlist: without(s.waitlist),
-        attended: without(s.attended),
-      );
-    }
+    final days = <DateTime>{};
     void join(bool Function(ClassSession s) test, {bool attended = false}) {
+      bool fits(ClassSession s) => test(s) && !days.contains(dayOf(s.start));
       // The next one ahead, or the latest one behind.
-      final i = attended ? out.lastIndexWhere(test) : out.indexWhere(test);
+      final i = attended ? out.lastIndexWhere(fits) : out.indexWhere(fits);
       if (i < 0) return;
       final s = out[i];
+      days.add(dayOf(s.start));
       final booked = [...s.booked];
       if (booked.length >= s.capacity) booked.removeLast();
       out[i] = s.copyWith(
         booked: [...booked, Persona.member],
-        attended: attended ? [...s.attended, Persona.member] : null,
+        attended: attended
+            ? [
+                for (final a in s.attended)
+                  if (booked.contains(a)) a,
+                Persona.member,
+              ]
+            : null,
       );
     }
 
@@ -729,12 +899,13 @@ class _Seeder {
           s.start.isAfter(t.add(const Duration(days: 3))) &&
           s.typeId == 'mobility',
     );
-    for (final type in ['strength_basics', 'yoga', 'boxing', 'mobility']) {
+    for (final type in ['boxing', 'strength_basics', 'yoga', 'mobility']) {
       join(
         (s) =>
             s.typeId == type &&
-            s.start.isBefore(t) &&
-            s.status == SessionStatus.done,
+            s.status == SessionStatus.done &&
+            // Classes are for the days between workouts.
+            !_myDays.contains(s.start.weekday),
         attended: true,
       );
     }
@@ -1067,137 +1238,135 @@ class _Seeder {
 
   // Money --------------------------------------------------------------------
 
-  List<Payment> _payments(Map<String, Membership> memberships) {
+  /// Everything that was paid in the last two months, and how the demo member
+  /// started.
+  List<Payment> _payments(
+    Map<String, Membership> memberships,
+    List<Person> people,
+  ) {
     final out = <Payment>[];
-    String nameOf(String id) => seedMembers[ids.indexOf(id)].$1;
-    for (final m in memberships.values) {
-      if (m.start.isBefore(_day(-62))) continue;
-      final plan = seedPlans.firstWhere((p) => p.id == m.planId);
-      final at = DateTime(
-        m.start.year,
-        m.start.month,
-        m.start.day,
-        9 + rng.nextInt(10),
-        rng.nextInt(60),
-      );
-      if (at.isAfter(t)) continue;
+    final from = _day(-62);
+    final who = {for (final p in people) p.id: p};
+    void add(
+      DateTime at,
+      PayKind kind,
+      PayMethod method,
+      List<SaleLine> lines, {
+      String? by,
+      String? staff,
+    }) {
+      if (at.isAfter(t)) return;
       out.add(
         Payment(
           id: _id('p'),
-          personId: m.memberId,
-          who: nameOf(m.memberId),
-          amount: plan.price,
-          kind: PayKind.membership,
-          method: _pick(const [
+          personId: by,
+          who: who[by]?.name ?? 'Walk-in guest',
+          amount: lines.fold(0, (s, l) => s + l.total),
+          kind: kind,
+          method: method,
+          at: at,
+          lines: lines,
+          by: staff,
+        ),
+      );
+    }
+
+    // Plans: when they started, and each renewal before that.
+    for (final m in memberships.values) {
+      final plan = seedPlans.firstWhere((p) => p.id == m.planId);
+      final length = daysBetween(m.start, m.end);
+      final joined = dayOf(who[m.memberId]!.joined);
+      for (
+        var day = m.start;
+        !day.isBefore(joined) && !day.isBefore(from);
+        day = DateTime(day.year, day.month, day.day - length)
+      ) {
+        add(
+          DateTime(
+            day.year,
+            day.month,
+            day.day,
+            9 + rng.nextInt(10),
+            rng.nextInt(60),
+          ),
+          PayKind.membership,
+          _pick(const [
             PayMethod.upi,
             PayMethod.upi,
             PayMethod.card,
             PayMethod.cash,
           ]),
-          at: at,
-          lines: [
-            SaleLine(name: '${plan.name} plan', qty: 1, price: plan.price),
-          ],
-          by: rng.nextBool() ? Persona.reception : null,
-        ),
-      );
-    }
-    final monthAgo = _day(-127, 11);
-    out.add(
-      Payment(
-        id: _id('p'),
-        personId: Persona.member,
-        who: 'Aarav Mehta',
-        amount: 11999,
-        kind: PayKind.membership,
-        method: PayMethod.upi,
-        at: monthAgo,
-        lines: const [SaleLine(name: 'Six months plan', qty: 1, price: 11999)],
-      ),
-    );
-    out.add(
-      Payment(
-        id: _id('p'),
-        personId: Persona.member,
-        who: 'Aarav Mehta',
-        amount: 5600,
-        kind: PayKind.training,
-        method: PayMethod.card,
-        at: _day(-19, 18, 40),
-        lines: const [SaleLine(name: 'Personal training', qty: 4, price: 1400)],
-        by: Persona.reception,
-      ),
-    );
-
-    for (var d = -58; d <= 0; d++) {
-      final sales = 4 + rng.nextInt(5);
-      for (var i = 0; i < sales; i++) {
-        final at = _day(d, 7 + rng.nextInt(14), rng.nextInt(60));
-        if (at.isAfter(t)) continue;
-        final who = _pick(ids);
-        final lines = [
-          for (var l = 0; l < 1 + rng.nextInt(2); l++)
-            () {
-              final p = _pick(
-                rng.nextDouble() < .8
-                    ? seedProducts.sublist(0, 8)
-                    : seedProducts.sublist(8),
-              );
-              return SaleLine(
-                name: p.name,
-                qty: 1 + rng.nextInt(2),
-                price: p.price,
-                productId: p.id,
-              );
-            }(),
-        ];
-        out.add(
-          Payment(
-            id: _id('p'),
-            personId: who,
-            who: nameOf(who),
-            amount: lines.fold(0, (s, l) => s + l.total),
-            kind: PayKind.shop,
-            method: _pick(PayMethod.values),
-            at: at,
-            lines: lines,
-            by: at.hour < 14 ? Persona.reception : 'r_nisha',
-          ),
+          [SaleLine(name: '${plan.name} plan', qty: 1, price: plan.price)],
+          by: m.memberId,
+          staff: rng.nextBool() ? Persona.reception : null,
         );
       }
-      if (d % 2 == 0) {
-        final at = _day(d, 17, rng.nextInt(60));
-        final who = _meeraClients[1 + rng.nextInt(7)];
-        if (!at.isAfter(t)) {
-          out.add(
-            Payment(
-              id: _id('p'),
-              personId: who,
-              who: nameOf(who),
-              amount: 5600,
-              kind: PayKind.training,
-              method: PayMethod.upi,
-              at: at,
-              lines: const [
-                SaleLine(name: 'Personal training', qty: 4, price: 1400),
-              ],
-            ),
-          );
-        }
+    }
+    add(_day(-127, 11), PayKind.membership, PayMethod.upi, const [
+      SaleLine(name: 'Six months plan', qty: 1, price: 11999),
+    ], by: Persona.member);
+    add(
+      _day(-19, 18, 40),
+      PayKind.training,
+      PayMethod.card,
+      const [SaleLine(name: 'Personal training', qty: 4, price: 1400)],
+      by: Persona.member,
+      staff: Persona.reception,
+    );
+
+    for (var d = -60; d <= 0; d++) {
+      // The shop.
+      final regulars = [
+        for (final id in ids)
+          if (who[id]!.joined.isBefore(_day(d))) id,
+      ];
+      for (var i = 4 + rng.nextInt(4); i > 0; i--) {
+        final at = _day(d, 7 + rng.nextInt(14), rng.nextInt(60));
+        add(
+          at,
+          PayKind.shop,
+          _pick(PayMethod.values),
+          [
+            for (var l = 0; l < 1 + rng.nextInt(2); l++)
+              () {
+                final p = _pick(
+                  rng.nextDouble() < .8
+                      ? seedProducts.sublist(0, 8)
+                      : seedProducts.sublist(8),
+                );
+                return SaleLine(
+                  name: p.name,
+                  qty: 1 + rng.nextInt(2),
+                  price: p.price,
+                  productId: p.id,
+                );
+              }(),
+          ],
+          by: _pick(regulars),
+          staff: at.hour < 14 ? Persona.reception : 'r_nisha',
+        );
       }
-      final pass = _day(d, 10 + rng.nextInt(9), rng.nextInt(60));
-      if (d % 3 != 0 && !pass.isAfter(t)) {
-        out.add(
-          Payment(
-            id: _id('p'),
-            who: 'Walk-in guest',
-            amount: 399,
-            kind: PayKind.dayPass,
-            method: PayMethod.cash,
-            at: pass,
-            lines: const [SaleLine(name: 'Day pass', qty: 1, price: 399)],
-            by: Persona.reception,
-          ),
+      // Training comes in packs of four, with the coach's own rate.
+      if (_day(d).weekday < 7) {
+        final (client, rate) = switch (d % 3) {
+          0 => (ids[10 + (d + 90) % 20], 1300),
+          _ => (_meeraClients[1 + rng.nextInt(7)], 1400),
+        };
+        add(
+          _day(d, 16 + rng.nextInt(3), rng.nextInt(60)),
+          PayKind.training,
+          _pick(const [PayMethod.upi, PayMethod.card]),
+          [SaleLine(name: 'Personal training', qty: 4, price: rate)],
+          by: client,
+        );
+      }
+      for (var i = rng.nextInt(4); i > 0; i--) {
+        add(
+          _day(d, 9 + rng.nextInt(10), rng.nextInt(60)),
+          PayKind.dayPass,
+          _pick(const [PayMethod.cash, PayMethod.upi]),
+          const [SaleLine(name: 'Day pass', qty: 1, price: 399)],
+          staff: Persona.reception,
         );
       }
     }
@@ -1297,34 +1466,78 @@ class _Seeder {
     return out..sort((a, b) => b.on.compareTo(a.on));
   }
 
-  List<MonthFigures> _months() => [
-    for (var m = 11; m >= 1; m--)
-      () {
-        final month = DateTime(today.year, today.month - m);
-        final grow = 1 - m * .032 + math.sin(m * 1.3) * .03;
-        // People join in January and disappear in May.
-        final season = switch (month.month) {
-          1 => 1.16,
-          5 || 6 => .93,
-          _ => 1.0,
-        };
-        int v(double base) => (base * grow * season / 100).round() * 100;
-        return MonthFigures(
+  /// The closed months. The last one is added up from its payments, and the
+  /// ones before it lead there.
+  List<MonthFigures> _months(
+    List<Payment> payments,
+    List<Expense> expenses,
+    List<Person> people,
+    Map<String, Membership> memberships,
+  ) {
+    final start = monthOf(t);
+    final before = DateTime(t.year, t.month - 1);
+    bool lastMonth(DateTime d) => !d.isBefore(before) && d.isBefore(start);
+    final earned = {for (final k in PayKind.values) k: 0};
+    for (final p in payments) {
+      if (lastMonth(p.at)) earned[p.kind] = earned[p.kind]! + p.amount;
+    }
+    final spent = [
+      for (final e in expenses)
+        if (lastMonth(e.on)) e.amount,
+    ].fold(0, (a, b) => a + b);
+
+    final joined = [
+      for (final p in people)
+        if (p.role == Role.member) p.joined,
+    ];
+    final gone = [
+      for (final m in memberships.values)
+        if (m.end.isBefore(t)) m.end,
+    ];
+    // How many people had a plan when last month closed.
+    var members =
+        ids.length -
+        gone.length -
+        joined.where((d) => !d.isBefore(start)).length +
+        gone.where((d) => !d.isBefore(start)).length;
+
+    // People join in January and disappear in May.
+    double season(int month) => switch (month) {
+      1 => 1.14,
+      5 || 6 => .93,
+      _ => 1.0,
+    };
+    double trend(int back) =>
+        (1 - back * .027 + math.sin(back * 1.3) * .025) *
+        season(DateTime(t.year, t.month - back).month);
+
+    final out = <MonthFigures>[];
+    for (var back = 1; back < 12; back++) {
+      final month = DateTime(t.year, t.month - back);
+      final scale = back == 1 ? 1.0 : trend(back) / trend(1);
+      final came = back == 1
+          ? joined.where(lastMonth).length
+          : 9 + (back * 5) % 7 + (month.month == 1 ? 9 : 0);
+      final left = back == 1
+          ? 6 + gone.where(lastMonth).length
+          : 5 + (back * 3) % 5 + (month.month == 5 ? 4 : 0);
+      int v(int base) => back == 1 ? base : (base * scale / 100).round() * 100;
+      out.add(
+        MonthFigures(
           month: month,
-          revenue: {
-            PayKind.membership: v(612000),
-            PayKind.training: v(214000),
-            PayKind.shop: v(58000),
-            PayKind.dayPass: v(21000),
-            PayKind.other: v(6000),
-          },
-          expenses: v(742000 - m * 2100),
-          members: (62 - m * 1.9 + math.sin(m.toDouble()) * 1.5).round(),
-          joined: 4 + (m * 5) % 6,
-          left: 1 + (m * 3) % 4,
-        );
-      }(),
-  ];
+          revenue: {for (final e in earned.entries) e.key: v(e.value)},
+          expenses: back == 1
+              ? spent
+              : (spent * (1 - back * .006) / 100).round() * 100,
+          members: members,
+          joined: came,
+          left: left,
+        ),
+      );
+      members += left - came;
+    }
+    return out.reversed.toList();
+  }
 
   // Front desk ----------------------------------------------------------------
 
