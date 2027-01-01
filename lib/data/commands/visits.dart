@@ -1,0 +1,222 @@
+import 'dart:math' as math;
+
+import '../../core/format.dart';
+import '../../domain/domain.dart';
+import '../gym_queries.dart';
+import '../seed/seed.dart';
+import 'base.dart';
+
+/// Coming in, going out and lockers.
+mixin VisitCommands on GymCommands {
+  /// Lets someone in. Members scan themselves; staff can do it for them.
+  Visit checkIn(String personId, {VisitKind? kind}) {
+    needFor(personId, Permission.checkIn);
+    final who = state.person(personId);
+    if (state.isInside(personId)) {
+      throw GymRule('${who.firstName} is already inside.');
+    }
+    final t = now();
+    if (who.role == Role.member) {
+      final m = state.memberships[personId];
+      switch (state.membershipState(personId)) {
+        case MembershipState.expired || MembershipState.cancelled:
+          throw GymRule(
+            '${who.firstName}\'s plan ended on ${Fmt.date(m!.end)}. Renew it to come in.',
+          );
+        case MembershipState.frozen:
+          throw GymRule(
+            '${who.firstName}\'s plan is paused. Resume it to come in.',
+          );
+        case MembershipState.none:
+          throw GymRule('${who.firstName} has no plan yet.');
+        case MembershipState.active || MembershipState.endingSoon:
+      }
+    }
+    final lead = state.leadOf(personId);
+    if (who.role == Role.guest && lead?.trialAt == null && me.id == personId) {
+      throw const GymRule('Book your free first visit, then scan in.');
+    }
+
+    final going = state
+        .bookingsOf(personId)
+        .where(
+          (s) =>
+              s.booked.contains(personId) &&
+              s.start.difference(t).inMinutes < 45,
+        )
+        .firstOrNull;
+    final visit = Visit(
+      id: newId('v'),
+      personId: personId,
+      inAt: t,
+      zone: going == null
+          ? (who.role == Role.guest ? Zone.frontDesk : Zone.strength)
+          : state.classType(going.typeId).zone,
+      kind:
+          kind ?? (who.role == Role.guest ? VisitKind.trial : VisitKind.member),
+      by: me.id == personId ? null : me.id,
+    );
+    final firstToday = !state.visits.any(
+      (v) => v.personId == personId && sameDay(v.inAt, t),
+    );
+    set(state.copyWith(visits: [visit, ...state.visits]));
+
+    if (who.role == Role.member) {
+      if (firstToday) addXp(personId, 15);
+      checkAwards(personId);
+      final trainer = state.profileOf(personId).trainerId;
+      if (trainer != null && (state.staff[trainer]?.worksAt(t) ?? false)) {
+        tell(
+          trainer,
+          '${who.firstName} just came in',
+          kind: NoticeKind.training,
+          route: '/trainer/client/$personId',
+        );
+      }
+    }
+    if (lead != null && lead.stage.isOpen) {
+      set(
+        state.copyWith(
+          leads: [
+            for (final l in state.leads)
+              l.id == lead.id ? l.copyWith(stage: LeadStage.visited) : l,
+          ],
+        ),
+      );
+    }
+    log(AuditKind.desk, 'Checked in ${who.name}');
+    return visit;
+  }
+
+  /// Ends a visit and frees the locker.
+  void checkOut(String personId) {
+    needFor(personId, Permission.checkIn);
+    final open = state.openVisit(personId);
+    if (open == null) {
+      throw GymRule('${state.person(personId).firstName} is not inside.');
+    }
+    _leave(open, now());
+    log(AuditKind.desk, 'Checked out ${state.person(personId).name}');
+  }
+
+  void _leave(Visit visit, DateTime at) => set(
+    state.copyWith(
+      visits: [
+        for (final v in state.visits)
+          v.id == visit.id ? v.copyWith(outAt: at) : v,
+      ],
+      lockers: state.lockers.any((l) => l.memberId == visit.personId)
+          ? [
+              for (final l in state.lockers)
+                l.memberId == visit.personId ? Locker(number: l.number) : l,
+            ]
+          : null,
+    ),
+  );
+
+  void assignLocker(int number, String memberId) {
+    need(Permission.manageLockers);
+    final locker = state.lockers.firstWhere((l) => l.number == number);
+    if (!locker.isFree) throw GymRule('Locker $number is not free.');
+    final old = state.lockerOf(memberId);
+    set(
+      state.copyWith(
+        lockers: [
+          for (final l in state.lockers)
+            if (l.number == number)
+              Locker(number: number, memberId: memberId, since: now())
+            else if (l.number == old?.number)
+              Locker(number: l.number)
+            else
+              l,
+        ],
+      ),
+    );
+    tell(
+      memberId,
+      'Locker $number is yours',
+      body: 'It opens with your pass until you leave.',
+    );
+    log(
+      AuditKind.desk,
+      'Gave locker $number to ${state.person(memberId).name}',
+    );
+  }
+
+  void releaseLocker(int number) {
+    need(Permission.manageLockers);
+    _setLocker(Locker(number: number));
+    log(AuditKind.desk, 'Released locker $number');
+  }
+
+  void setLockerBroken(int number, {required bool broken}) {
+    need(Permission.manageLockers);
+    _setLocker(Locker(number: number, broken: broken));
+    log(
+      AuditKind.building,
+      broken ? 'Took locker $number out of use' : 'Put locker $number back',
+    );
+  }
+
+  void _setLocker(Locker locker) => set(
+    state.copyWith(
+      lockers: [
+        for (final l in state.lockers) l.number == locker.number ? locker : l,
+      ],
+    ),
+  );
+
+  /// One beat of everyday life: someone comes in, moves on or goes home. Keeps
+  /// the demo club alive and steers toward a typical crowd for the hour.
+  void liveBeat(math.Random rng) {
+    final t = now();
+    final self = meId;
+    final crowd = [
+      for (final v in state.inside)
+        if (v.personId != self && state.person(v.personId).role == Role.member)
+          v,
+    ];
+    final gap = typicalCrowd(t) - crowd.length;
+    final roll = rng.nextDouble();
+    if (roll < .34 && crowd.isNotEmpty) {
+      final v = crowd[rng.nextInt(crowd.length)];
+      set(
+        state.copyWith(
+          visits: [
+            for (final x in state.visits)
+              x.id == v.id ? x.copyWith(zone: randomZone(rng)) : x,
+          ],
+        ),
+      );
+      return;
+    }
+    final arrive = rng.nextDouble() < (.5 + gap * .07).clamp(.08, .92);
+    if (arrive) {
+      final outside = [
+        for (final p in state.members)
+          if (p.id != self &&
+              !state.isInside(p.id) &&
+              state.membershipState(p.id).canEnter)
+            p,
+      ];
+      if (outside.isEmpty) return;
+      final p = outside[rng.nextInt(outside.length)];
+      set(
+        state.copyWith(
+          visits: [
+            Visit(
+              id: newId('v'),
+              personId: p.id,
+              inAt: t,
+              zone: randomZone(rng),
+            ),
+            ...state.visits,
+          ],
+        ),
+      );
+    } else if (crowd.isNotEmpty) {
+      crowd.sort((a, b) => a.inAt.compareTo(b.inAt));
+      _leave(crowd.first, t);
+    }
+  }
+}

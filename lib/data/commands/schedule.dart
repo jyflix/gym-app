@@ -1,0 +1,525 @@
+import '../../core/format.dart';
+import '../../domain/domain.dart';
+import '../gym_queries.dart';
+import 'base.dart';
+
+enum BookingResult { booked, waitlisted }
+
+/// Classes and one-to-one appointments.
+mixin ScheduleCommands on GymCommands {
+  ClassSession _session(String id) =>
+      state.session(id) ??
+      (throw const GymRule('That class is no longer in the timetable.'));
+
+  void _put(ClassSession s) => set(
+    state.copyWith(
+      sessions: [for (final x in state.sessions) x.id == s.id ? s : x],
+    ),
+  );
+
+  /// Books a spot, or joins the waiting list when the class is full.
+  BookingResult bookClass(String sessionId, {String? memberId}) {
+    final id = memberId ?? me.id;
+    needFor(id, Permission.checkIn);
+    final who = state.person(id);
+    final s = _session(sessionId);
+    final type = state.classType(s.typeId);
+    final t = now();
+    if (!s.isOpenAt(t)) {
+      throw GymRule(
+        s.isCancelled
+            ? '${type.name} was cancelled.'
+            : '${type.name} has already started.',
+      );
+    }
+    if (s.booked.contains(id) || s.waitlist.contains(id)) {
+      throw GymRule(
+        me.id == id
+            ? 'You are already on the list.'
+            : '${who.firstName} is already on the list.',
+      );
+    }
+    if (who.role == Role.guest) {
+      final lead = state.leadOf(id);
+      if (lead?.sessionId != null && lead!.sessionId != sessionId) {
+        throw const GymRule(
+          'Your first class is free, the next ones come with a plan. Cancel the other class to switch.',
+        );
+      }
+    } else {
+      final membership = state.memberships[id];
+      if (membership == null ||
+          membership.stateAt(s.start) == MembershipState.expired) {
+        throw const GymRule(
+          'The plan ends before this class. Renew it to book.',
+        );
+      }
+      if (membership.frozenSince != null) {
+        throw const GymRule('The plan is paused. Resume it to book.');
+      }
+      final m = s.start.hour * 60 + s.start.minute;
+      if (membership.planId == 'offpeak' &&
+          (s.start.weekday > 5 || m < 600 || m >= 960)) {
+        throw const GymRule(
+          'The Off-peak plan covers weekday classes from 10 am to 4 pm.',
+        );
+      }
+    }
+    for (final other in state.bookingsOf(id)) {
+      if (other.booked.contains(id) &&
+          s.start.isBefore(other.end) &&
+          s.end.isAfter(other.start)) {
+        throw GymRule(
+          '${state.classType(other.typeId).name} is at the same time.',
+        );
+      }
+    }
+
+    if (s.isFull) {
+      _put(s.copyWith(waitlist: [...s.waitlist, id]));
+      return BookingResult.waitlisted;
+    }
+    _put(s.copyWith(booked: [...s.booked, id]));
+    if (who.role == Role.guest) _planTrial(id, s);
+    if (me.id != id) {
+      tell(
+        id,
+        'You are booked: ${type.name}',
+        body: Fmt.dayTime(s.start),
+        kind: NoticeKind.booking,
+        route: '/class/${s.id}',
+      );
+      log(AuditKind.desk, 'Booked ${who.name} into ${type.name}');
+    }
+    return BookingResult.booked;
+  }
+
+  void _planTrial(String guestId, ClassSession s) {
+    final lead = state.leadOf(guestId);
+    if (lead == null) return;
+    set(
+      state.copyWith(
+        leads: [
+          for (final l in state.leads)
+            l.id == lead.id
+                ? l.copyWith(
+                    stage: LeadStage.trial,
+                    trialAt: s.start,
+                    sessionId: s.id,
+                  )
+                : l,
+        ],
+      ),
+    );
+    tellRole(
+      Role.reception,
+      'Trial booked: ${lead.name}',
+      body: '${state.classType(s.typeId).name}, ${Fmt.dayTime(s.start)}',
+      kind: NoticeKind.booking,
+      route: '/desk/leads',
+    );
+  }
+
+  /// Gives a spot back. The first person waiting gets it.
+  void cancelBooking(String sessionId, {String? memberId}) {
+    final id = memberId ?? me.id;
+    needFor(id, Permission.checkIn);
+    final s = _session(sessionId);
+    if (!s.isOpenAt(now())) {
+      throw const GymRule('The class has started, so it can\'t be cancelled.');
+    }
+    final had = s.booked.contains(id);
+    final booked = [...s.booked]..remove(id);
+    final waitlist = [...s.waitlist]..remove(id);
+    String? lucky;
+    if (had && waitlist.isNotEmpty) {
+      lucky = waitlist.removeAt(0);
+      booked.add(lucky);
+    }
+    _put(s.copyWith(booked: booked, waitlist: waitlist));
+    final type = state.classType(s.typeId);
+    if (lucky != null) {
+      tell(
+        lucky,
+        'You are in: ${type.name}',
+        body: 'A spot opened up for ${Fmt.dayTime(s.start)}.',
+        kind: NoticeKind.booking,
+        route: '/class/${s.id}',
+      );
+    }
+    final lead = state.leadOf(id);
+    if (lead != null && lead.sessionId == sessionId && lead.stage.isOpen) {
+      set(
+        state.copyWith(
+          leads: [
+            for (final l in state.leads)
+              l.id == lead.id
+                  ? Lead(
+                      id: l.id,
+                      name: l.name,
+                      phone: l.phone,
+                      email: l.email,
+                      source: l.source,
+                      stage: LeadStage.contacted,
+                      goal: l.goal,
+                      created: l.created,
+                      note: l.note,
+                      personId: l.personId,
+                    )
+                  : l,
+          ],
+        ),
+      );
+    }
+    if (me.id != id) {
+      log(AuditKind.desk, 'Took ${state.person(id).name} off ${type.name}');
+    }
+  }
+
+  void _needClass(ClassSession s) {
+    if (s.trainerId == me.id) {
+      need(Permission.takeAttendance);
+    } else {
+      need(Permission.manageSchedule);
+    }
+  }
+
+  void startClass(String sessionId) {
+    final s = _session(sessionId);
+    _needClass(s);
+    _put(s.copyWith(status: SessionStatus.live));
+  }
+
+  /// Marks someone as here or not here.
+  void markAttendance(
+    String sessionId,
+    String memberId, {
+    required bool present,
+  }) {
+    final s = _session(sessionId);
+    _needClass(s);
+    final attended = [...s.attended]..remove(memberId);
+    if (present) attended.add(memberId);
+    _put(s.copyWith(attended: attended));
+  }
+
+  /// Closes the class. Everyone who came gets points.
+  void finishClass(String sessionId) {
+    final s = _session(sessionId);
+    _needClass(s);
+    if (s.status == SessionStatus.done) return;
+    _put(s.copyWith(status: SessionStatus.done));
+    final type = state.classType(s.typeId);
+    for (final id in s.attended) {
+      addXp(id, 20 + type.intensity * 5);
+      checkAwards(id);
+      tell(
+        id,
+        'Nice work in ${type.name}',
+        body: 'Plus ${20 + type.intensity * 5} points. How was it?',
+        kind: NoticeKind.training,
+        route: '/class/${s.id}',
+      );
+    }
+    log(
+      AuditKind.training,
+      'Finished ${type.name} with ${Fmt.count(s.attended.length, 'person', 'people')}',
+    );
+  }
+
+  /// Calls a class off and tells everyone on the list.
+  void cancelClass(String sessionId, String reason) {
+    final s = _session(sessionId);
+    _needClass(s);
+    _put(s.copyWith(status: SessionStatus.cancelled));
+    final type = state.classType(s.typeId);
+    for (final id in {...s.booked, ...s.waitlist, s.trainerId}) {
+      tell(
+        id,
+        '${type.name} is cancelled',
+        body: '${Fmt.dayTime(s.start)}. ${reason.trim()}',
+        kind: NoticeKind.booking,
+        route: '/class/${s.id}',
+      );
+    }
+    log(AuditKind.club, 'Cancelled ${type.name} on ${Fmt.date(s.start)}');
+  }
+
+  /// Hands a class to another trainer.
+  void swapTrainer(String sessionId, String trainerId) {
+    need(Permission.manageSchedule);
+    final s = _session(sessionId);
+    _put(s.copyWith(trainerId: trainerId));
+    final name = state.classType(s.typeId).name;
+    tell(
+      trainerId,
+      'You teach $name',
+      body: Fmt.dayTime(s.start),
+      kind: NoticeKind.booking,
+      route: '/trainer/classes',
+    );
+    log(
+      AuditKind.club,
+      'Gave $name on ${Fmt.date(s.start)} to ${state.person(trainerId).name}',
+    );
+  }
+
+  /// Adds a weekly class, or changes one. Sessions that people have not booked
+  /// yet follow along.
+  void saveSlot(ClassSlot slot) {
+    need(Permission.manageSchedule);
+    final exists = state.slots.any((s) => s.id == slot.id);
+    final t = now();
+    set(
+      state.copyWith(
+        slots: exists
+            ? [for (final s in state.slots) s.id == slot.id ? slot : s]
+            : [...state.slots, slot],
+        sessions: [
+          for (final s in state.sessions)
+            if (s.slotId != slot.id || s.start.isBefore(t)) s,
+        ],
+      ),
+    );
+    final type = state.classType(slot.typeId);
+    final fresh = <ClassSession>[];
+    for (var d = 0; d < 14; d++) {
+      final day = DateTime(t.year, t.month, t.day + d);
+      if (day.weekday != slot.weekday) continue;
+      final start = DateTime(
+        day.year,
+        day.month,
+        day.day,
+        slot.minute ~/ 60,
+        slot.minute % 60,
+      );
+      if (start.isBefore(t)) continue;
+      fresh.add(
+        ClassSession(
+          id: '${slot.id}_${day.year}${day.month.toString().padLeft(2, '0')}${day.day.toString().padLeft(2, '0')}',
+          slotId: slot.id,
+          typeId: slot.typeId,
+          trainerId: slot.trainerId,
+          start: start,
+          minutes: type.minutes,
+          capacity: type.capacity,
+        ),
+      );
+    }
+    set(
+      state.copyWith(
+        sessions: [...state.sessions, ...fresh]
+          ..sort((a, b) => a.start.compareTo(b.start)),
+      ),
+    );
+    tell(
+      slot.trainerId,
+      exists ? '${type.name} has a new time' : 'New class: ${type.name}',
+      body:
+          '${Fmt.weekday(DateTime(2024, 1, slot.weekday))}s at ${Fmt.minuteOfDay(slot.minute)}',
+      kind: NoticeKind.booking,
+      route: '/trainer/classes',
+    );
+    log(
+      AuditKind.club,
+      '${exists ? 'Changed' : 'Added'} ${type.name} on ${Fmt.weekday(DateTime(2024, 1, slot.weekday))} at ${Fmt.minuteOfDay(slot.minute)}',
+    );
+  }
+
+  /// Takes a class out of the weekly timetable and cancels what is planned.
+  void removeSlot(String slotId) {
+    need(Permission.manageSchedule);
+    final slot = state.slots.firstWhere((s) => s.id == slotId);
+    for (final s in state.sessions) {
+      if (s.slotId == slotId && s.isOpenAt(now()) && s.booked.isNotEmpty) {
+        cancelClass(s.id, 'This class has left the timetable.');
+      }
+    }
+    final t = now();
+    set(
+      state.copyWith(
+        slots: [
+          for (final s in state.slots)
+            if (s.id != slotId) s,
+        ],
+        sessions: [
+          for (final s in state.sessions)
+            if (s.slotId != slotId || s.start.isBefore(t) || s.isCancelled) s,
+        ],
+      ),
+    );
+    log(
+      AuditKind.club,
+      'Removed ${state.classType(slot.typeId).name} from ${Fmt.weekday(DateTime(2024, 1, slot.weekday))}',
+    );
+  }
+
+  // Appointments --------------------------------------------------------------
+
+  Appointment _appointment(String id) =>
+      state.appointment(id) ??
+      (throw const GymRule('That appointment no longer exists.'));
+
+  void _putAppointment(Appointment a) => set(
+    state.copyWith(
+      appointments: [for (final x in state.appointments) x.id == a.id ? a : x],
+    ),
+  );
+
+  /// A member asks for time with a professional, or staff plan it directly.
+  Appointment planAppointment({
+    required String staffId,
+    required DateTime start,
+    String? memberId,
+    AppointmentKind kind = AppointmentKind.training,
+    String focus = '',
+    int minutes = 60,
+  }) {
+    final member = memberId ?? me.id;
+    final byStaff = me.role.isStaff;
+    if (!byStaff && member != me.id) {
+      throw const GymRule('You can only book for yourself.');
+    }
+    final free = state.freeTimes(staffId, start, minutes: minutes);
+    if (!free.any((f) => f.isAtSameMomentAs(start))) {
+      throw GymRule(
+        '${state.person(staffId).firstName} is not free at ${Fmt.time(start)}. Pick another time.',
+      );
+    }
+    final a = Appointment(
+      id: newId('a'),
+      staffId: staffId,
+      memberId: member,
+      start: start,
+      minutes: minutes,
+      kind: kind,
+      focus: focus.trim(),
+      status: byStaff
+          ? AppointmentStatus.confirmed
+          : AppointmentStatus.requested,
+    );
+    set(
+      state.copyWith(
+        appointments: [...state.appointments, a]
+          ..sort((x, y) => x.start.compareTo(y.start)),
+      ),
+    );
+    final name = state.person(member).firstName;
+    if (byStaff) {
+      _charge(a);
+      tell(
+        member,
+        '${kind.label} with ${state.person(staffId).firstName}',
+        body: Fmt.dayTime(start),
+        kind: NoticeKind.booking,
+        route: '/member/bookings',
+      );
+    } else {
+      tell(
+        staffId,
+        '$name wants a session',
+        body: '${Fmt.dayTime(start)}${focus.isEmpty ? '' : '. $focus'}',
+        kind: NoticeKind.booking,
+        route: kind == AppointmentKind.nutrition
+            ? '/nutrition/today'
+            : '/trainer/today',
+      );
+    }
+    return a;
+  }
+
+  /// Uses a prepaid session, or writes an invoice when there is none.
+  void _charge(Appointment a) {
+    final p = state.profileOf(a.memberId);
+    if (a.kind == AppointmentKind.training && p.ptCredits > 0) {
+      setProfile(p.copyWith(ptCredits: p.ptCredits - 1));
+      return;
+    }
+    if (a.kind == AppointmentKind.tour) return;
+    final rate = state.staff[a.staffId]?.sessionRate ?? 0;
+    if (rate == 0) return;
+    set(
+      state.copyWith(
+        invoices: [
+          ...state.invoices,
+          Invoice(
+            id: newId('i'),
+            memberId: a.memberId,
+            amount: rate,
+            reason: '${a.kind.label}, ${Fmt.date(a.start)}',
+            due: a.start,
+          ),
+        ],
+      ),
+    );
+  }
+
+  void answerAppointment(String id, {required bool accept}) {
+    final a = _appointment(id);
+    if (a.staffId != me.id) need(Permission.manageSchedule);
+    if (a.status != AppointmentStatus.requested) return;
+    _putAppointment(
+      a.copyWith(
+        status: accept
+            ? AppointmentStatus.confirmed
+            : AppointmentStatus.cancelled,
+      ),
+    );
+    if (accept) _charge(a);
+    final name = state.person(a.staffId).firstName;
+    tell(
+      a.memberId,
+      accept ? '$name said yes' : '$name can\'t make it',
+      body: accept
+          ? Fmt.dayTime(a.start)
+          : 'Pick another time for ${Fmt.date(a.start)}.',
+      kind: NoticeKind.booking,
+      route: '/member/bookings',
+    );
+  }
+
+  void cancelAppointment(String id) {
+    final a = _appointment(id);
+    if (me.id != a.memberId && me.id != a.staffId) {
+      need(Permission.manageSchedule);
+    }
+    if (!a.isOpen) return;
+    _putAppointment(a.copyWith(status: AppointmentStatus.cancelled));
+    // Cancel more than four hours ahead and the session is not lost.
+    final early = a.start.difference(now()).inHours >= 4;
+    if (a.status == AppointmentStatus.confirmed &&
+        a.kind == AppointmentKind.training &&
+        (early || me.id == a.staffId)) {
+      final p = state.profileOf(a.memberId);
+      setProfile(p.copyWith(ptCredits: p.ptCredits + 1));
+    }
+    final other = me.id == a.staffId ? a.memberId : a.staffId;
+    tell(
+      other,
+      '${me.firstName} cancelled',
+      body: '${a.kind.label}, ${Fmt.dayTime(a.start)}',
+      kind: NoticeKind.booking,
+    );
+  }
+
+  /// Closes an appointment with a note the member can read.
+  void finishAppointment(String id, {String note = '', bool missed = false}) {
+    final a = _appointment(id);
+    if (a.staffId != me.id) need(Permission.manageSchedule);
+    _putAppointment(
+      a.copyWith(
+        status: missed ? AppointmentStatus.missed : AppointmentStatus.done,
+        note: note.trim(),
+      ),
+    );
+    if (missed) return;
+    addXp(a.memberId, 40);
+    tell(
+      a.memberId,
+      '${me.firstName} wrote up your session',
+      body: note.trim().isEmpty ? 'Plus 40 points.' : note.trim(),
+      kind: NoticeKind.training,
+      route: '/member/bookings',
+    );
+  }
+}

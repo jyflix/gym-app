@@ -1,0 +1,140 @@
+import '../../core/format.dart';
+import '../../domain/domain.dart';
+import '../gym_queries.dart';
+import 'base.dart';
+
+/// People who might join, and notes between shifts.
+mixin DeskCommands on GymCommands {
+  void _putLead(Lead lead) => set(
+    state.copyWith(
+      leads: [for (final l in state.leads) l.id == lead.id ? lead : l],
+    ),
+  );
+
+  Lead _lead(String id) =>
+      state.lead(id) ?? (throw const GymRule('That sign-up was removed.'));
+
+  Lead addLead({
+    required String name,
+    required String phone,
+    String email = '',
+    LeadSource source = LeadSource.walkIn,
+    Goal goal = Goal.fitter,
+    String note = '',
+  }) {
+    need(Permission.manageLeads);
+    if (name.trim().isEmpty) throw const GymRule('Add a name first.');
+    final lead = Lead(
+      id: newId('l'),
+      name: name.trim(),
+      phone: phone.trim(),
+      email: email.trim(),
+      source: source,
+      goal: goal,
+      created: now(),
+      note: note.trim(),
+    );
+    set(state.copyWith(leads: [lead, ...state.leads]));
+    log(AuditKind.desk, 'Added ${lead.name} as a new contact');
+    return lead;
+  }
+
+  void moveLead(String id, LeadStage stage) {
+    need(Permission.manageLeads);
+    final lead = _lead(id);
+    if (lead.stage == stage) return;
+    _putLead(lead.copyWith(stage: stage));
+    log(AuditKind.desk, 'Moved ${lead.name} to ${stage.label}');
+  }
+
+  void editLead(Lead lead) {
+    need(Permission.manageLeads);
+    _lead(lead.id);
+    _putLead(lead);
+  }
+
+  /// Plans a first visit, with or without a class.
+  void planTrial(String leadId, DateTime at, {String? sessionId}) {
+    need(Permission.manageLeads);
+    final lead = _lead(leadId);
+    if (at.isBefore(now())) throw const GymRule('Pick a time that is ahead.');
+    _putLead(
+      lead.copyWith(stage: LeadStage.trial, trialAt: at, sessionId: sessionId),
+    );
+    if (lead.personId != null) {
+      tell(
+        lead.personId!,
+        'Your first visit is set',
+        body: '${Fmt.dayTime(at)}. Bring shoes and water.',
+        kind: NoticeKind.booking,
+        route: '/start/home',
+      );
+    }
+    log(AuditKind.desk, 'Planned a trial for ${lead.name}, ${Fmt.dayTime(at)}');
+  }
+
+  /// A new user asks to come by for a tour and a free session.
+  void requestVisit(DateTime at) {
+    final who = me;
+    final lead = state.leadOf(who.id);
+    if (lead == null) {
+      throw const GymRule('You are already a member. Just come in!');
+    }
+    _putLead(lead.copyWith(stage: LeadStage.trial, trialAt: at));
+    tellRole(
+      Role.reception,
+      'Tour booked: ${who.name}',
+      body: Fmt.dayTime(at),
+      kind: NoticeKind.booking,
+      route: '/desk/leads',
+    );
+  }
+
+  /// Saves the answers a new user gave, so staff know them before they arrive.
+  void saveQuiz({required MemberProfile profile, required double kg}) {
+    setProfile(profile);
+    final id = profile.id;
+    final entry = BodyEntry(id: newId('b'), memberId: id, on: now(), kg: kg);
+    set(
+      state.copyWith(
+        body: [
+          for (final b in state.body)
+            if (b.memberId != id || !sameDay(b.on, now())) b,
+          entry,
+        ],
+      ),
+    );
+    final lead = state.leadOf(id);
+    if (lead != null) {
+      _putLead(
+        lead.copyWith(
+          goal: profile.goal,
+          note:
+              '${profile.level.label}. Wants to ${profile.goal.label.toLowerCase()}, ${Fmt.count(profile.weeklyGoal, 'day')} a week.',
+        ),
+      );
+    }
+  }
+
+  void addHandover(String text) {
+    need(Permission.checkIn);
+    if (text.trim().isEmpty) throw const GymRule('Write something first.');
+    set(
+      state.copyWith(
+        handover: [
+          HandoverNote(id: newId('h'), by: me.id, at: now(), text: text.trim()),
+          ...state.handover,
+        ],
+      ),
+    );
+  }
+
+  void toggleHandover(String id) {
+    need(Permission.checkIn);
+    set(
+      state.copyWith(
+        handover: [for (final h in state.handover) h.id == id ? h.toggled : h],
+      ),
+    );
+  }
+}

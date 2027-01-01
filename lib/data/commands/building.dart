@@ -1,0 +1,252 @@
+import '../../core/format.dart';
+import '../../domain/domain.dart';
+import '../gym_queries.dart';
+import 'base.dart';
+
+/// Repairs, service and the daily walk-round.
+mixin BuildingCommands on GymCommands {
+  Ticket _ticket(String id) =>
+      state.ticket(id) ?? (throw const GymRule('That job was removed.'));
+
+  void _putTicket(Ticket t) => set(
+    state.copyWith(
+      tickets: [for (final x in state.tickets) x.id == t.id ? t : x],
+    ),
+  );
+
+  void _putMachine(Machine m) => set(
+    state.copyWith(
+      machines: [for (final x in state.machines) x.id == m.id ? m : x],
+    ),
+  );
+
+  /// Anyone in the club can report a problem.
+  Ticket reportIssue({
+    required String title,
+    required Zone zone,
+    String detail = '',
+    String? machineId,
+    Priority priority = Priority.normal,
+
+    /// Nobody should use it until it is fixed.
+    bool unusable = false,
+  }) {
+    need(Permission.reportIssues);
+    if (title.trim().isEmpty) throw const GymRule('Say what is wrong first.');
+    final who = me;
+    final ticket = Ticket(
+      id: newId('k'),
+      title: title.trim(),
+      detail: detail.trim(),
+      zone: zone,
+      machineId: machineId,
+      priority: priority,
+      reporterId: who.id,
+      opened: now(),
+    );
+    set(state.copyWith(tickets: [ticket, ...state.tickets]));
+    final machine = state.machine(machineId);
+    if (machine != null && machine.status != MachineStatus.down) {
+      _putMachine(
+        machine.copyWith(
+          status: unusable ? MachineStatus.down : MachineStatus.watch,
+        ),
+      );
+    }
+    tellRole(
+      Role.technician,
+      priority == Priority.urgent ? 'Urgent: $title' : 'New job: $title',
+      body: 'Reported by ${who.firstName}, ${zone.label.toLowerCase()}.',
+      kind: NoticeKind.repair,
+      route: '/tech/job/${ticket.id}',
+    );
+    if (priority == Priority.urgent) {
+      tellRole(
+        Role.owner,
+        title,
+        body: 'Urgent repair, reported by ${who.firstName}.',
+        kind: NoticeKind.repair,
+        route: '/owner/building',
+      );
+    }
+    log(AuditKind.building, 'Reported "$title"');
+    return ticket;
+  }
+
+  void _note(Ticket t, String text, {TicketStatus? status, int? cost}) {
+    _putTicket(
+      t.copyWith(
+        status: status,
+        cost: cost,
+        assigneeId: t.assigneeId ?? me.id,
+        started: t.started ?? now(),
+        updates: [
+          ...t.updates,
+          TicketUpdate(at: now(), by: me.id, text: text.trim()),
+        ],
+      ),
+    );
+  }
+
+  void startJob(String id) {
+    need(Permission.manageTickets);
+    final t = _ticket(id);
+    _note(t, 'Started working on it.', status: TicketStatus.doing);
+    tell(
+      t.reporterId,
+      '${me.firstName} is on it',
+      body: t.title,
+      kind: NoticeKind.repair,
+    );
+    log(AuditKind.building, 'Started "${t.title}"');
+  }
+
+  void waitForParts(String id, String what, {int cost = 0}) {
+    need(Permission.manageTickets);
+    final t = _ticket(id);
+    _note(
+      t,
+      what.trim().isEmpty ? 'Waiting for parts.' : what,
+      status: TicketStatus.waiting,
+      cost: t.cost + cost,
+    );
+  }
+
+  void addJobNote(String id, String text) {
+    need(Permission.manageTickets);
+    if (text.trim().isEmpty) throw const GymRule('Write something first.');
+    _note(_ticket(id), text);
+  }
+
+  void setPriority(String id, Priority priority) {
+    need(Permission.manageTickets);
+    _putTicket(_ticket(id).copyWith(priority: priority));
+  }
+
+  /// Closes a job, puts the machine back and books the parts as an expense.
+  void finishJob(String id, {required String fix, int cost = 0}) {
+    need(Permission.manageTickets);
+    final t = _ticket(id);
+    final total = t.cost + cost;
+    _putTicket(
+      t.copyWith(
+        status: TicketStatus.done,
+        assigneeId: t.assigneeId ?? me.id,
+        started: t.started ?? now(),
+        closed: now(),
+        cost: total,
+        updates: [
+          ...t.updates,
+          TicketUpdate(
+            at: now(),
+            by: me.id,
+            text: fix.trim().isEmpty ? 'Fixed and tested.' : fix.trim(),
+          ),
+        ],
+      ),
+    );
+    final machine = state.machine(t.machineId);
+    final others = t.machineId == null
+        ? false
+        : state.ticketsOf(t.machineId!).any((x) => x.isOpen);
+    if (machine != null && !others) {
+      _putMachine(machine.copyWith(status: MachineStatus.ok));
+    }
+    if (total > 0) {
+      set(
+        state.copyWith(
+          expenses: [
+            Expense(
+              id: newId('x'),
+              label: 'Parts: ${t.title}',
+              kind: ExpenseKind.equipment,
+              amount: total,
+              on: now(),
+            ),
+            ...state.expenses,
+          ],
+        ),
+      );
+    }
+    tell(
+      t.reporterId,
+      'Fixed: ${t.title}',
+      body: 'Thanks for telling us.',
+      kind: NoticeKind.repair,
+    );
+    log(AuditKind.building, 'Fixed "${t.title}"');
+  }
+
+  /// Records a regular service.
+  void serviceMachine(String id) {
+    need(Permission.manageTickets);
+    final m = state.machine(id)!;
+    _putMachine(
+      m.copyWith(
+        lastService: now(),
+        status: m.status == MachineStatus.watch ? MachineStatus.ok : null,
+      ),
+    );
+    log(AuditKind.building, 'Serviced ${m.name}');
+  }
+
+  void setMachineStatus(String id, MachineStatus status) {
+    need(Permission.manageTickets);
+    final m = state.machine(id)!;
+    _putMachine(m.copyWith(status: status));
+    log(AuditKind.building, 'Set ${m.name} to ${status.label.toLowerCase()}');
+  }
+
+  /// Ticks or unticks a check on today's round.
+  void tickRound(String id) {
+    need(Permission.manageTickets);
+    final t = now();
+    set(
+      state.copyWith(
+        rounds: [
+          for (final r in state.rounds)
+            r.id != id
+                ? r
+                : RoundCheck(
+                    id: r.id,
+                    label: r.label,
+                    zone: r.zone,
+                    detail: r.detail,
+                    doneAt: r.doneOn(t) ? null : t,
+                    doneBy: r.doneOn(t) ? null : me.id,
+                  ),
+        ],
+      ),
+    );
+    if (state.rounds.every((r) => r.doneOn(t))) {
+      log(AuditKind.building, 'Finished the daily round');
+    }
+  }
+
+  /// Adds stock and books what it cost.
+  void restock(String productId, int qty, {int cost = 0}) {
+    need(Permission.manageStock);
+    final p = state.product(productId)!;
+    set(
+      state.copyWith(
+        products: [
+          for (final x in state.products)
+            x.id == productId ? x.copyWith(stock: x.stock + qty) : x,
+        ],
+        expenses: cost <= 0
+            ? null
+            : [
+                Expense(
+                  id: newId('x'),
+                  label: 'Stock: ${p.name}',
+                  kind: ExpenseKind.stock,
+                  amount: cost,
+                  on: now(),
+                ),
+                ...state.expenses,
+              ],
+      ),
+    );
+    log(AuditKind.building, 'Restocked ${Fmt.count(qty, 'unit')} of ${p.name}');
+  }
+}

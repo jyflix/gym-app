@@ -1,0 +1,136 @@
+import 'json.dart';
+import 'people.dart';
+
+enum LeadSource {
+  app('App'),
+  walkIn('Walk-in'),
+  referral('Referral'),
+  instagram('Instagram'),
+  phone('Phone');
+
+  const LeadSource(this.label);
+
+  final String label;
+}
+
+enum LeadStage {
+  fresh('New'),
+  contacted('Contacted'),
+  trial('Trial booked'),
+  visited('Visited'),
+  joined('Joined'),
+  lost('Not now');
+
+  const LeadStage(this.label);
+
+  final String label;
+
+  bool get isOpen => this != joined && this != lost;
+}
+
+/// Someone who might join.
+class const Lead({
+  required final String id,
+  required final String name,
+  required final String phone,
+  final String email = '',
+  required final LeadSource source,
+  final LeadStage stage = LeadStage.fresh,
+  final Goal goal = Goal.fitter,
+  required final DateTime created,
+  final String note = '',
+
+  /// Booked first visit.
+  final DateTime? trialAt,
+
+  /// Class they will try, if any.
+  final String? sessionId,
+
+  /// Their account, when they signed up in the app.
+  final String? personId,
+}) {
+  new fromJson(Json j)
+    : this(
+        id: j['id'] as String,
+        name: j['name'] as String,
+        phone: j['phone'] as String? ?? '',
+        email: j['email'] as String? ?? '',
+        source: enumIn(LeadSource.values, j['source'], LeadSource.walkIn),
+        stage: enumIn(LeadStage.values, j['stage'], LeadStage.fresh),
+        goal: enumIn(Goal.values, j['goal'], Goal.fitter),
+        created: dateIn(j['created']),
+        note: j['note'] as String? ?? '',
+        trialAt: dateInOrNull(j['trialAt']),
+        sessionId: j['sessionId'] as String?,
+        personId: j['personId'] as String?,
+      );
+
+  Json toJson() => {
+    'id': id,
+    'name': name,
+    'phone': phone,
+    'email': email,
+    'source': source.name,
+    'stage': stage.name,
+    'goal': goal.name,
+    'created': dateOut(created),
+    'note': note,
+    if (trialAt != null) 'trialAt': dateOut(trialAt!),
+    'sessionId': ?sessionId,
+    'personId': ?personId,
+  };
+
+  Lead copyWith({
+    String? name,
+    String? phone,
+    String? email,
+    LeadStage? stage,
+    Goal? goal,
+    String? note,
+    DateTime? trialAt,
+    String? sessionId,
+    String? personId,
+  }) => Lead(
+    id: id,
+    name: name ?? this.name,
+    phone: phone ?? this.phone,
+    email: email ?? this.email,
+    source: source,
+    stage: stage ?? this.stage,
+    goal: goal ?? this.goal,
+    created: created,
+    note: note ?? this.note,
+    trialAt: trialAt ?? this.trialAt,
+    sessionId: sessionId ?? this.sessionId,
+    personId: personId ?? this.personId,
+  );
+}
+
+/// A note from one shift at the front desk to the next.
+class const HandoverNote({
+  required final String id,
+  required final String by,
+  required final DateTime at,
+  required final String text,
+  final bool done = false,
+}) {
+  new fromJson(Json j)
+    : this(
+        id: j['id'] as String,
+        by: j['by'] as String,
+        at: dateIn(j['at']),
+        text: j['text'] as String,
+        done: j['done'] as bool? ?? false,
+      );
+
+  Json toJson() => {
+    'id': id,
+    'by': by,
+    'at': dateOut(at),
+    'text': text,
+    'done': done,
+  };
+
+  HandoverNote get toggled =>
+      HandoverNote(id: id, by: by, at: at, text: text, done: !done);
+}
