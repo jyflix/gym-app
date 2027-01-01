@@ -48,6 +48,9 @@ class const Lead({
 
   /// Their account, when they signed up in the app.
   final String? personId,
+
+  /// The member who brings them along with a guest pass.
+  final String? invitedBy,
 }) {
   new fromJson(Json j)
     : this(
@@ -63,7 +66,10 @@ class const Lead({
         trialAt: dateInOrNull(j['trialAt']),
         sessionId: j['sessionId'] as String?,
         personId: j['personId'] as String?,
+        invitedBy: j['invitedBy'] as String?,
       );
+
+  String get firstName => name.split(' ').first;
 
   Json toJson() => {
     'id': id,
@@ -78,6 +84,7 @@ class const Lead({
     if (trialAt != null) 'trialAt': dateOut(trialAt!),
     'sessionId': ?sessionId,
     'personId': ?personId,
+    'invitedBy': ?invitedBy,
   };
 
   Lead copyWith({
@@ -103,6 +110,7 @@ class const Lead({
     trialAt: trialAt ?? this.trialAt,
     sessionId: sessionId ?? this.sessionId,
     personId: personId ?? this.personId,
+    invitedBy: invitedBy,
   );
 
   /// The first visit is off. They are still interested.
@@ -117,6 +125,7 @@ class const Lead({
     created: created,
     note: note,
     personId: personId,
+    invitedBy: invitedBy,
   );
 }
 
@@ -126,7 +135,10 @@ class const HandoverNote({
   required final String by,
   required final DateTime at,
   required final String text,
-  final bool done = false,
+
+  /// Who took care of it, and when.
+  final String? doneBy,
+  final DateTime? doneAt,
 }) {
   new fromJson(Json j)
     : this(
@@ -134,17 +146,28 @@ class const HandoverNote({
         by: j['by'] as String,
         at: dateIn(j['at']),
         text: j['text'] as String,
-        done: j['done'] as bool? ?? false,
+        doneBy: j['doneBy'] as String?,
+        doneAt: dateInOrNull(j['doneAt']),
       );
+
+  bool get done => doneAt != null;
 
   Json toJson() => {
     'id': id,
     'by': by,
     'at': dateOut(at),
     'text': text,
-    'done': done,
+    'doneBy': ?doneBy,
+    if (doneAt != null) 'doneAt': dateOut(doneAt!),
   };
 
-  HandoverNote get toggled =>
-      HandoverNote(id: id, by: by, at: at, text: text, done: !done);
+  /// Ticked off by [who], or open again.
+  HandoverNote toggled(String who, DateTime t) => HandoverNote(
+    id: id,
+    by: by,
+    at: at,
+    text: text,
+    doneBy: done ? null : who,
+    doneAt: done ? null : t,
+  );
 }

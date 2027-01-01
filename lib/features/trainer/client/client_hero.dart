@@ -143,7 +143,7 @@ class _Notes extends ConsumerWidget {
           ),
           const H(11),
           Expanded(
-            child: AnimatedSize(
+            child: SmoothSize(
               duration: Motion.base,
               alignment: Alignment.topLeft,
               child: Text(

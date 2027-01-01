@@ -286,7 +286,7 @@ class _Meaning extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Text(text, style: KType.body.tint(k.ink)),
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.base,
           alignment: Alignment.topCenter,
           child: outside == 0

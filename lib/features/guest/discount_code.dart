@@ -57,9 +57,8 @@ class _DiscountCodeState extends State<DiscountCode> {
   Widget build(BuildContext context) {
     final k = context.k;
     final promo = widget.promo;
-    return AnimatedSize(
+    return SmoothSize(
       duration: Motion.base,
-      curve: Motion.move,
       alignment: Alignment.topCenter,
       // The shake needs room at the sides.
       clipBehavior: Clip.none,

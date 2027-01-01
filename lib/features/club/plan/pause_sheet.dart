@@ -85,9 +85,8 @@ class _PauseState extends ConsumerState<_Pause> {
             ),
           ],
         ),
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.base,
-          curve: Motion.move,
           alignment: Alignment.topLeft,
           child: missed == 0
               ? const SizedBox(width: double.infinity)

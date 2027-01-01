@@ -24,7 +24,6 @@ import 'package:knurl/features/desk/members/members_screen.dart';
 import 'package:knurl/features/desk/routes.dart';
 import 'package:knurl/features/desk/scan/scan_screen.dart';
 import 'package:knurl/features/desk/scan/verdict.dart';
-import 'package:knurl/features/desk/till/day_pass.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../support/stage.dart';
@@ -791,7 +790,7 @@ void main() {
           await t.tap(find.text('Pick a plan'));
           await t.beat();
           await tapOn(t, find.text('Day pass'));
-          await t.tap(find.text('Take ${Fmt.money(dayPassPrice)}'));
+          await t.tap(find.text('Take ${Fmt.money(stage.gym.info.dayPass)}'));
           await t.beat();
           await pay(t);
           await t.beat(2000);
@@ -800,7 +799,10 @@ void main() {
             (p) => p.name == 'Zebulon Pike',
           );
           expect(stage.gym.isInside(who.id), isTrue);
-          expect(stage.gym.paymentsOf(who.id).single.amount, dayPassPrice);
+          expect(
+            stage.gym.paymentsOf(who.id).single.amount,
+            stage.gym.info.dayPass,
+          );
         },
       );
     });

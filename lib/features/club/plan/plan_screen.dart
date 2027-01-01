@@ -6,6 +6,7 @@ import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../../shared/pay_sheet.dart';
 import 'cancel_sheet.dart';
+import 'guest_passes.dart';
 import 'pause_sheet.dart';
 import 'plan_hero.dart';
 import 'receipt_toast.dart';
@@ -46,6 +47,7 @@ class PlanScreen extends ConsumerWidget {
           _Bills(memberId: me.id),
         _Settings(membership: m, plan: plan),
         TrainingCard(memberId: me.id),
+        GuestPasses(membership: m),
         _Payments(memberId: me.id),
         if (running && !m.cancelled)
           Center(
@@ -224,9 +226,8 @@ class _PaymentsState extends ConsumerState<_Payments> {
     final shown = fold ? all.take(_few).toList() : all;
     return Section(
       title: 'Payments',
-      child: AnimatedSize(
+      child: SmoothSize(
         duration: Motion.slow,
-        curve: Motion.move,
         alignment: Alignment.topCenter,
         child: KGroup(
           indent: 70,

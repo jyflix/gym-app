@@ -8,25 +8,22 @@ import '../../../data/data.dart';
 import '../../shared/pay_sheet.dart';
 import 'sale.dart';
 
-/// Price of a pass for one day.
-const dayPassPrice = 399;
-
 /// Sells a pass for today to someone without a plan.
 class DayPassTile extends ConsumerWidget {
   const DayPassTile({super.key});
 
-  Future<void> _sell(BuildContext context, WidgetRef ref) async {
+  Future<void> _sell(BuildContext context, WidgetRef ref, int price) async {
     final guest = await showKSheet<_Guest>(
       context,
       title: 'Day pass',
       subtitle: 'They can go in as soon as it is paid.',
-      builder: (_) => const _GuestForm(),
+      builder: (_) => _GuestForm(price: price),
     );
     if (guest == null || !context.mounted) return;
     final name = Fmt.firstName(guest.name);
     final method = await payWith(
       context,
-      amount: dayPassPrice,
+      amount: price,
       title: 'Day pass for $name',
       atDesk: true,
     );
@@ -52,8 +49,9 @@ class DayPassTile extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final k = context.k;
+    final price = ref.watch(gymProvider.select((g) => g.info.dayPass));
     return KCard(
-      onTap: () => _sell(context, ref),
+      onTap: () => _sell(context, ref, price),
       color: k.accentSoft,
       padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
       child: Row(
@@ -74,7 +72,7 @@ class DayPassTile extends ConsumerWidget {
             ),
           ),
           const H(Gap.sm),
-          Text(Fmt.money(dayPassPrice), style: KType.heading.tint(k.accentInk)),
+          Text(Fmt.money(price), style: KType.heading.tint(k.accentInk)),
         ],
       ),
     );
@@ -84,7 +82,9 @@ class DayPassTile extends ConsumerWidget {
 typedef _Guest = ({String name, String phone});
 
 class _GuestForm extends StatefulWidget {
-  const _GuestForm();
+  const _GuestForm({required this.price});
+
+  final int price;
 
   @override
   State<_GuestForm> createState() => _GuestFormState();
@@ -129,7 +129,7 @@ class _GuestFormState extends State<_GuestForm> {
       ),
       const V(Gap.xl),
       KButton(
-        'Take ${Fmt.money(dayPassPrice)}',
+        'Take ${Fmt.money(widget.price)}',
         expand: true,
         onPressed: _name.text.trim().isEmpty ? null : _next,
       ),

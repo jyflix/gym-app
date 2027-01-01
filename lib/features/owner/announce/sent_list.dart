@@ -45,9 +45,8 @@ class SentList extends ConsumerWidget {
               'Nothing yet. What you send stays here until you take it down.',
               style: KType.body.tint(k.muted),
             )
-          : AnimatedSize(
+          : SmoothSize(
               duration: Motion.base,
-              curve: Motion.move,
               alignment: Alignment.topCenter,
               child: KGroup(
                 children: [

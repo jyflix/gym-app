@@ -5,7 +5,6 @@ import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../../shared/plan_picker.dart';
 import '../member/promo_chips.dart';
-import '../till/day_pass.dart';
 
 /// A plan, or a pass for today.
 class PlanStep extends ConsumerWidget {
@@ -62,15 +61,16 @@ class PlanStep extends ConsumerWidget {
   }
 }
 
-class _DayPass extends StatelessWidget {
+class _DayPass extends ConsumerWidget {
   const _DayPass({required this.selected, required this.onTap});
 
   final bool selected;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final k = context.k;
+    final price = ref.watch(gymProvider.select((g) => g.info.dayPass));
     return Pressable(
       onTap: onTap,
       selected: selected,
@@ -107,7 +107,7 @@ class _DayPass extends StatelessWidget {
             Column(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                Text(Fmt.money(dayPassPrice), style: KType.heading.tint(k.ink)),
+                Text(Fmt.money(price), style: KType.heading.tint(k.ink)),
                 Text('once', style: KType.caption.tint(k.muted)),
               ],
             ),

@@ -378,9 +378,8 @@ class _Answer extends ConsumerWidget {
     final say = sameDay(day, now())
         ? _today(gym, diet, eaten)
         : _before(diet.target, eaten);
-    return AnimatedSize(
+    return SmoothSize(
       duration: Motion.base,
-      curve: Motion.move,
       alignment: Alignment.topCenter,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,

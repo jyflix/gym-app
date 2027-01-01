@@ -63,9 +63,8 @@ class _ProductSheetState extends ConsumerState<_ProductSheet> {
           onChanged: (p) => setState(() => _pane = p),
         ),
         const V(Gap.xl),
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.base,
-          curve: Motion.move,
           alignment: Alignment.topCenter,
           child: switch (_pane) {
             _Pane.restock => _Restock(product: product),

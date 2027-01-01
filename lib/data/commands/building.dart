@@ -26,6 +26,7 @@ mixin BuildingCommands on GymCommands {
     required Zone zone,
     String detail = '',
     String? machineId,
+    int? lockerNumber,
     Priority priority = Priority.normal,
 
     /// Nobody should use it until it is fixed.
@@ -40,6 +41,7 @@ mixin BuildingCommands on GymCommands {
       detail: detail.trim(),
       zone: zone,
       machineId: machineId,
+      lockerNumber: lockerNumber,
       priority: priority,
       reporterId: who.id,
       opened: now(),
@@ -74,12 +76,17 @@ mixin BuildingCommands on GymCommands {
   }
 
   void _note(Ticket t, String text, {TicketStatus? status, int? cost}) {
+    // Writing something down is not the same as starting.
+    final starts = status != null;
     _putTicket(
       t.copyWith(
         status: status,
         cost: cost,
-        assigneeId: t.assigneeId ?? me.id,
-        started: t.started ?? now(),
+        assigneeId: starts ? t.assigneeId ?? me.id : null,
+        started: starts ? t.started ?? now() : null,
+        resumed: status == TicketStatus.doing && t.started != null
+            ? now()
+            : null,
         updates: [
           ...t.updates,
           TicketUpdate(at: now(), by: me.id, text: text.trim()),
@@ -127,6 +134,7 @@ mixin BuildingCommands on GymCommands {
   void finishJob(String id, {required String fix, int cost = 0}) {
     need(Permission.manageTickets);
     final t = _ticket(id);
+    if (!t.isOpen) throw const GymRule('That job is already closed.');
     final total = t.cost + cost;
     _putTicket(
       t.copyWith(
@@ -151,6 +159,16 @@ mixin BuildingCommands on GymCommands {
         : state.ticketsOf(t.machineId!).any((x) => x.isOpen);
     if (machine != null && !others) {
       _putMachine(machine.copyWith(status: MachineStatus.ok));
+    }
+    if (t.lockerNumber case final number?) {
+      set(
+        state.copyWith(
+          lockers: [
+            for (final l in state.lockers)
+              l.number == number && l.broken ? Locker(number: number) : l,
+          ],
+        ),
+      );
     }
     if (total > 0) {
       set(
@@ -177,10 +195,14 @@ mixin BuildingCommands on GymCommands {
     log(AuditKind.building, 'Fixed "${t.title}"');
   }
 
+  Machine _machine(String id) =>
+      state.machine(id) ??
+      (throw const GymRule('That machine is no longer here.'));
+
   /// Records a regular service.
   void serviceMachine(String id) {
     need(Permission.manageTickets);
-    final m = state.machine(id)!;
+    final m = _machine(id);
     _putMachine(
       m.copyWith(
         lastService: now(),
@@ -192,7 +214,7 @@ mixin BuildingCommands on GymCommands {
 
   void setMachineStatus(String id, MachineStatus status) {
     need(Permission.manageTickets);
-    final m = state.machine(id)!;
+    final m = _machine(id);
     _putMachine(m.copyWith(status: status));
     log(AuditKind.building, 'Set ${m.name} to ${status.label.toLowerCase()}');
   }
@@ -226,7 +248,10 @@ mixin BuildingCommands on GymCommands {
   /// Adds stock and books what it cost.
   void restock(String productId, int qty, {int cost = 0}) {
     need(Permission.manageStock);
-    final p = state.product(productId)!;
+    final p =
+        state.product(productId) ??
+        (throw const GymRule('That product is gone.'));
+    if (qty <= 0) throw const GymRule('How many came in?');
     set(
       state.copyWith(
         products: [

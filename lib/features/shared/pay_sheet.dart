@@ -76,9 +76,8 @@ class _PaySheetState extends State<_PaySheet> {
           ),
         ),
         const V(Gap.xl),
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.base,
-          curve: Motion.move,
           child: _stage == _Stage.choose
               ? KGroup(
                   indent: 70,

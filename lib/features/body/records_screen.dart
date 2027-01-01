@@ -91,6 +91,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
               for (final l in lifts)
                 Glide(
                   key: ValueKey(l.exercise.id),
+                  lifts: true,
                   child: LiftCard(
                     lift: l,
                     onTap: () => showLift(context, memberId: _me, lift: l),

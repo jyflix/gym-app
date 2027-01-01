@@ -529,6 +529,7 @@ class _Seeder {
         start: _day(-since),
         end: _day(length - since, 23, 59),
         freezeDaysLeft: plan.freezeDays,
+        guestPassesLeft: plan.guestPasses,
         autoRenew: i % 3 != 0 && !_ending.contains(id),
         frozenSince: _frozen.contains(id) ? _day(-4) : null,
         frozenUntil: _frozen.contains(id) ? _day(6) : null,
@@ -540,6 +541,7 @@ class _Seeder {
       start: _day(-127),
       end: _day(55, 23, 59),
       freezeDaysLeft: 15,
+      guestPassesLeft: 2,
     );
     return out;
   }
@@ -1694,7 +1696,8 @@ class _Seeder {
       by: Persona.reception,
       at: _day(-1, 13, 55),
       text: 'Cash counted and matched.',
-      done: true,
+      doneBy: 'r_nisha',
+      doneAt: _day(-1, 14, 20),
     ),
   ];
 
@@ -1764,6 +1767,7 @@ class _Seeder {
       id: _id('k'),
       title: 'Locker 17 will not open',
       zone: Zone.lockers,
+      lockerNumber: 17,
       reporterId: 'r_nisha',
       assigneeId: Persona.technician,
       opened: _day(-1, 21, 45),

@@ -7,8 +7,7 @@ import 'reveal.dart';
 import 'springs.dart';
 
 /// Keeps something in sight when its list changes order: instead of jumping to
-/// its new place it slides there, and one that passes others is lifted off the
-/// page.
+/// its new place it slides there.
 ///
 /// Give every one a key. Use it as a child of a [Column], or as the item of a
 /// sliver list that adds no repaint boundaries of its own.
@@ -18,6 +17,7 @@ class Glide extends StatefulWidget {
     required this.child,
     this.mass = Mass.kg15,
     this.late = false,
+    this.lifts = false,
   });
 
   final Widget child;
@@ -26,6 +26,9 @@ class Glide extends StatefulWidget {
   /// Joined a list that was already on screen. It waits for the others to make
   /// room, then fades in.
   final bool late;
+
+  /// Casts a shadow while it passes others. For things with a background.
+  final bool lifts;
 
   @override
   State<Glide> createState() => _GlideState();
@@ -57,6 +60,7 @@ class _GlideState extends State<Glide> with SingleTickerProviderStateMixin {
   Widget build(BuildContext context) => _GlideBox(
     lag: _lag,
     onJump: _jumped,
+    lifts: widget.lifts,
     child: RepaintBoundary(
       child: _late
           ? Reveal(
@@ -70,23 +74,30 @@ class _GlideState extends State<Glide> with SingleTickerProviderStateMixin {
 }
 
 class _GlideBox extends SingleChildRenderObjectWidget {
-  const _GlideBox({required this.lag, required this.onJump, super.child});
+  const _GlideBox({
+    required this.lag,
+    required this.onJump,
+    required this.lifts,
+    super.child,
+  });
 
   final Animation<double> lag;
   final ValueChanged<double> onJump;
+  final bool lifts;
 
   @override
   RenderObject createRenderObject(BuildContext context) =>
-      _RenderGlide(lag, onJump);
+      _RenderGlide(lag, onJump, lifts: lifts);
 }
 
 /// Notices while painting that its list has put it somewhere else, so it can
 /// still start from the old place.
 class _RenderGlide extends RenderProxyBox {
-  _RenderGlide(this.lag, this.onJump);
+  _RenderGlide(this.lag, this.onJump, {required this.lifts});
 
   final Animation<double> lag;
   final ValueChanged<double> onJump;
+  final bool lifts;
   double? _place;
 
   /// A jump the animation has not taken over yet.
@@ -138,7 +149,7 @@ class _RenderGlide extends RenderProxyBox {
     final at = offset + Offset(0, away);
     // On its way up past the others.
     final height = away - size.height * .6;
-    if (height > 0) {
+    if (lifts && height > 0) {
       context.canvas.drawShadow(
         Path()..addRect(at & size),
         Colors.black.withValues(alpha: .55),

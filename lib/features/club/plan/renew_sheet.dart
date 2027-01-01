@@ -180,9 +180,8 @@ class _PlansState extends State<_Plans> {
                 ),
               ),
             ),
-            AnimatedSize(
+            SmoothSize(
               duration: Motion.base,
-              curve: Motion.move,
               alignment: Alignment.topLeft,
               child: choice.problem == null
                   ? const SizedBox(width: double.infinity)

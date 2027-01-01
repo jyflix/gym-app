@@ -271,7 +271,7 @@ class NoteCard extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: AnimatedSize(
+            child: SmoothSize(
               duration: Motion.base,
               alignment: Alignment.topLeft,
               child: Text(

@@ -320,9 +320,8 @@ class _RatingFormState extends ConsumerState<RatingForm> {
             letterDelay: const Duration(milliseconds: 10),
           ),
         ),
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.slow,
-          curve: Motion.move,
           alignment: Alignment.topCenter,
           child: !_open
               ? const SizedBox(width: double.infinity)

@@ -180,9 +180,8 @@ class _Repairs extends ConsumerWidget {
       },
       action: zone == null ? null : 'Show all',
       onAction: onShowAll,
-      child: AnimatedSize(
+      child: SmoothSize(
         duration: Motion.base,
-        curve: Motion.move,
         alignment: Alignment.topCenter,
         child: jobs.isEmpty
             ? SizedBox(

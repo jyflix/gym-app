@@ -78,6 +78,7 @@ class _CodeSheetState extends ConsumerState<_CodeSheet> {
               used: used,
               limit: _limit,
             ),
+            fresh: old == null,
           ),
       done: '$id works until ${Fmt.fullDate(_ends)}',
     );

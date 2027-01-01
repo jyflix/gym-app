@@ -104,6 +104,9 @@ class const Membership({
   final DateTime? frozenSince,
   final DateTime? frozenUntil,
   final int freezeDaysLeft = 15,
+
+  /// Friends who can still come along for free.
+  final int guestPassesLeft = 0,
   final bool autoRenew = true,
   final bool cancelled = false,
 }) {
@@ -116,6 +119,7 @@ class const Membership({
         frozenSince: dateInOrNull(j['frozenSince']),
         frozenUntil: dateInOrNull(j['frozenUntil']),
         freezeDaysLeft: j['freezeDaysLeft'] as int? ?? 0,
+        guestPassesLeft: j['guestPassesLeft'] as int? ?? 0,
         autoRenew: j['autoRenew'] as bool? ?? true,
         cancelled: j['cancelled'] as bool? ?? false,
       );
@@ -144,6 +148,7 @@ class const Membership({
     if (frozenSince != null) 'frozenSince': dateOut(frozenSince!),
     if (frozenUntil != null) 'frozenUntil': dateOut(frozenUntil!),
     'freezeDaysLeft': freezeDaysLeft,
+    'guestPassesLeft': guestPassesLeft,
     'autoRenew': autoRenew,
     'cancelled': cancelled,
   };
@@ -153,6 +158,7 @@ class const Membership({
     DateTime? start,
     DateTime? end,
     int? freezeDaysLeft,
+    int? guestPassesLeft,
     bool? autoRenew,
     bool? cancelled,
   }) => Membership(
@@ -163,6 +169,7 @@ class const Membership({
     frozenSince: frozenSince,
     frozenUntil: frozenUntil,
     freezeDaysLeft: freezeDaysLeft ?? this.freezeDaysLeft,
+    guestPassesLeft: guestPassesLeft ?? this.guestPassesLeft,
     autoRenew: autoRenew ?? this.autoRenew,
     cancelled: cancelled ?? this.cancelled,
   );
@@ -175,6 +182,7 @@ class const Membership({
     frozenSince: from,
     frozenUntil: until,
     freezeDaysLeft: freezeDaysLeft,
+    guestPassesLeft: guestPassesLeft,
     autoRenew: autoRenew,
     cancelled: cancelled,
   );
@@ -190,6 +198,7 @@ class const Membership({
       start: start,
       end: DateTime(end.year, end.month, end.day + days, 23, 59),
       freezeDaysLeft: (freezeDaysLeft - days).clamp(0, 365),
+      guestPassesLeft: guestPassesLeft,
       autoRenew: autoRenew,
       cancelled: cancelled,
     );

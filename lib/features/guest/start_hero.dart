@@ -64,9 +64,8 @@ class _StartHeroState extends State<StartHero> {
       children: [
         ClipRect(
           clipper: const _BehindThePage(),
-          child: AnimatedSize(
+          child: SmoothSize(
             duration: Motion.slow,
-            curve: Motion.move,
             alignment: Alignment.topCenter,
             clipBehavior: Clip.none,
             child: AnimatedSwitcher(

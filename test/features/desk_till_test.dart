@@ -12,7 +12,6 @@ import 'package:knurl/features/desk/lockers/locker_kind.dart';
 import 'package:knurl/features/desk/lockers/locker_wall.dart';
 import 'package:knurl/features/desk/lockers/lockers_screen.dart';
 import 'package:knurl/features/desk/receipt/receipt_screen.dart';
-import 'package:knurl/features/desk/till/day_pass.dart';
 import 'package:knurl/features/desk/till/till_screen.dart';
 import 'package:material_ui/material_ui.dart' show TextField;
 
@@ -302,9 +301,9 @@ void main() {
           await tapOn(t, find.text('Day pass'));
           await t.enterText(find.byType(TextField).first, 'Omar Field');
           await t.beat(300);
-          await t.tap(find.text('Take ${Fmt.money(dayPassPrice)}'));
+          await t.tap(find.text('Take ${Fmt.money(s.gym.info.dayPass)}'));
           await t.beat(1400);
-          await t.tap(find.text('Take ${Fmt.money(dayPassPrice)}').last);
+          await t.tap(find.text('Take ${Fmt.money(s.gym.info.dayPass)}').last);
           await t.beat(3600);
           expect(s.gym.payments.first.kind, PayKind.dayPass);
           expect(

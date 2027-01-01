@@ -93,6 +93,7 @@ mixin MoneyCommands on GymCommands {
             start: start,
             end: DateTime(ends.year, ends.month, ends.day, 23, 59),
             freezeDaysLeft: plan.freezeDays,
+            guestPassesLeft: (old?.guestPassesLeft ?? 0) + plan.guestPasses,
             autoRenew: old?.autoRenew ?? true,
           ),
         },
@@ -145,6 +146,17 @@ mixin MoneyCommands on GymCommands {
       ),
     );
     addXp(who.id, 100);
+    final friend = state.leadOf(who.id)?.invitedBy;
+    if (friend != null) {
+      addXp(friend, 200);
+      tell(
+        friend,
+        '${who.firstName} joined',
+        body: 'Thanks for bringing them along. Plus 200 points.',
+        kind: NoticeKind.win,
+        route: '/member/club',
+      );
+    }
     post(PostKind.joined, 'Joined KNURL. Say hello!', by: who.id);
     for (final role in [Role.reception, Role.owner]) {
       tellRole(
@@ -278,7 +290,6 @@ mixin MoneyCommands on GymCommands {
     required String name,
     required String phone,
     required PayMethod method,
-    int price = 399,
   }) {
     need(Permission.takePayments);
     if (name.trim().isEmpty) throw const GymRule('Who is it for?');
@@ -288,7 +299,7 @@ mixin MoneyCommands on GymCommands {
       who: person.name,
       kind: PayKind.dayPass,
       method: method,
-      lines: [SaleLine(name: 'Day pass', qty: 1, price: price)],
+      lines: [SaleLine(name: 'Day pass', qty: 1, price: state.info.dayPass)],
     );
     set(
       state.copyWith(
@@ -461,7 +472,9 @@ mixin MoneyCommands on GymCommands {
 
   void refund(String paymentId) {
     need(Permission.refund);
-    final p = state.payments.firstWhere((p) => p.id == paymentId);
+    final p =
+        state.payments.where((p) => p.id == paymentId).firstOrNull ??
+        (throw const GymRule('That payment is gone.'));
     if (p.refunded) throw const GymRule('This was already refunded.');
     set(
       state.copyWith(
@@ -491,6 +504,73 @@ mixin MoneyCommands on GymCommands {
       );
     }
     log(AuditKind.money, 'Refunded ${Fmt.money(p.amount)} to ${p.who}');
+  }
+
+  // Guest passes --------------------------------------------------------------
+
+  /// A member brings a friend along for free. The front desk expects them.
+  Lead inviteFriend({
+    required String name,
+    required DateTime at,
+    String phone = '',
+  }) {
+    final who = me;
+    final m = _membership(who.id);
+    if (!m.stateAt(now()).canEnter) {
+      throw const GymRule('Your plan has to be running to bring someone.');
+    }
+    if (m.guestPassesLeft <= 0) {
+      throw const GymRule('You have used all your guest passes.');
+    }
+    if (name.trim().isEmpty) throw const GymRule('Who are you bringing?');
+    if (at.isBefore(now())) throw const GymRule('Pick a time that is ahead.');
+    final lead = Lead(
+      id: newId('l'),
+      name: name.trim(),
+      phone: phone.trim(),
+      source: LeadSource.referral,
+      stage: LeadStage.trial,
+      trialAt: at,
+      created: now(),
+      note: 'Comes with ${who.name}, on a guest pass.',
+      invitedBy: who.id,
+    );
+    set(state.copyWith(leads: [lead, ...state.leads]));
+    _putMembership(m.copyWith(guestPassesLeft: m.guestPassesLeft - 1));
+    tellRole(
+      Role.reception,
+      '${who.firstName} brings ${lead.firstName}',
+      body: Fmt.dayTime(at),
+      kind: NoticeKind.booking,
+      route: '/desk/lead/${lead.id}',
+    );
+    return lead;
+  }
+
+  /// The friend can't make it. The pass comes back.
+  void cancelInvite(String leadId) {
+    final lead = state.lead(leadId);
+    if (lead == null || lead.invitedBy != me.id) return;
+    if (lead.stage != LeadStage.trial) {
+      throw GymRule('${lead.firstName} has already been here.');
+    }
+    set(
+      state.copyWith(
+        leads: [
+          for (final l in state.leads)
+            if (l.id != leadId) l,
+        ],
+      ),
+    );
+    final m = _membership(me.id);
+    _putMembership(m.copyWith(guestPassesLeft: m.guestPassesLeft + 1));
+    tellRole(
+      Role.reception,
+      '${lead.firstName} is not coming',
+      body: 'They were on a guest pass from ${me.name}.',
+      kind: NoticeKind.booking,
+      route: '/desk/leads',
+    );
   }
 
   // Membership changes -------------------------------------------------------

@@ -42,9 +42,8 @@ class _NotesCardState extends ConsumerState<NotesCard> {
               'None yet. ${who.firstName} gets your first one as a notice, and sees it next to the day\'s meals.',
               style: KType.body.tint(k.muted),
             )
-          : AnimatedSize(
+          : SmoothSize(
               duration: Motion.base,
-              curve: Motion.move,
               alignment: Alignment.topCenter,
               child: KGroup(
                 children: [

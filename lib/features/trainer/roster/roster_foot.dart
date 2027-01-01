@@ -83,9 +83,8 @@ class RosterFoot extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
-            child: AnimatedSize(
+            child: SmoothSize(
               duration: Motion.base,
-              curve: Motion.move,
               alignment: Alignment.centerLeft,
               child: AnimatedSwitcher(
                 duration: Motion.base,

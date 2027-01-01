@@ -177,9 +177,8 @@ class _CoachClassesState extends ConsumerState<CoachClasses> {
     final classes = widget.classes;
     return Section(
       title: 'Classes this week',
-      child: AnimatedSize(
+      child: SmoothSize(
         duration: Motion.slow,
-        curve: Motion.move,
         alignment: Alignment.topCenter,
         child: KGroup(
           indent: 74,

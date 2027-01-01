@@ -11,6 +11,8 @@ mixin ClubCommands on GymCommands {
       throw const GymRule('Give the plan a name.');
     }
     if (plan.price <= 0) throw const GymRule('Set a price above zero.');
+    // Nobody can pick what is not on sale.
+    if (!plan.active) plan = plan.copyWith(popular: false);
     final old = state.planById(plan.id);
     final saved = old == null
         ? Plan(
@@ -51,11 +53,28 @@ mixin ClubCommands on GymCommands {
     );
   }
 
-  void savePromo(Promo promo) {
+  /// What one day costs without a plan.
+  void setDayPass(int price) {
+    need(Permission.managePlans);
+    if (price <= 0) throw const GymRule('Set a price above zero.');
+    final old = state.info.dayPass;
+    set(state.copyWith(info: state.info.copyWith(dayPass: price)));
+    log(
+      AuditKind.money,
+      'Changed the day pass from ${Fmt.money(old)} to ${Fmt.money(price)}',
+    );
+  }
+
+  /// Adds a discount code when it is [fresh], or changes one.
+  void savePromo(Promo promo, {bool fresh = false}) {
     need(Permission.managePlans);
     final id = promo.id.trim().toUpperCase();
     if (id.length < 3) throw const GymRule('Use a code of 3 letters or more.');
+    if (promo.percent < 1 || promo.percent > 100) {
+      throw const GymRule('Take off between 1 and 100 percent.');
+    }
     final exists = state.promos.any((p) => p.id == id);
+    if (fresh && exists) throw GymRule('There is already a code $id.');
     final saved = Promo(
       id: id,
       percent: promo.percent,
@@ -242,24 +261,35 @@ mixin ClubCommands on GymCommands {
     );
   }
 
-  void addExpense(String label, ExpenseKind kind, int amount) {
+  Expense addExpense(String label, ExpenseKind kind, int amount) {
     need(Permission.viewMoney);
     if (amount <= 0) throw const GymRule('Enter an amount above zero.');
+    final entry = Expense(
+      id: newId('x'),
+      label: label.trim().isEmpty ? kind.label : label.trim(),
+      kind: kind,
+      amount: amount,
+      on: now(),
+    );
+    set(state.copyWith(expenses: [entry, ...state.expenses]));
+    log(AuditKind.money, 'Added an expense of ${Fmt.money(amount)}');
+    return entry;
+  }
+
+  /// Takes back an expense that was entered by mistake.
+  void removeExpense(String id) {
+    need(Permission.viewMoney);
+    final e = state.expenses.where((e) => e.id == id).firstOrNull;
+    if (e == null) return;
     set(
       state.copyWith(
         expenses: [
-          Expense(
-            id: newId('x'),
-            label: label.trim().isEmpty ? kind.label : label.trim(),
-            kind: kind,
-            amount: amount,
-            on: now(),
-          ),
-          ...state.expenses,
+          for (final x in state.expenses)
+            if (x.id != id) x,
         ],
       ),
     );
-    log(AuditKind.money, 'Added an expense of ${Fmt.money(amount)}');
+    log(AuditKind.money, 'Removed ${e.label}, ${Fmt.money(e.amount)}');
   }
 
   void saveProduct(Product product) {

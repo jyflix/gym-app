@@ -636,6 +636,43 @@ void main() {
     });
   });
 
+  testWidgets('a friend goes on the list, and off again', (tester) async {
+    await onStage(
+      tester,
+      const PlanScreen(),
+      as: _me,
+      size: const Size(360, 740),
+      body: (stage, app) async {
+        int left() => stage.gym.memberships[_me]!.guestPassesLeft;
+        await tester.pumpWidget(app);
+        await wait(tester, 1500);
+        await tester.scrollUntilVisible(
+          find.text('Put a friend on the list'),
+          200,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await tester.drag(find.byType(KScreen), const Offset(0, -160));
+        await wait(tester, 600);
+        await tapText(tester, 'Put a friend on the list');
+        await wait(tester, 1200);
+        await tester.enterText(find.byType(EditableText).first, 'Kunal Seth');
+        await wait(tester, 300);
+        await tapText(tester, 'Put them on the list');
+        await wait(tester, 1500);
+        expect(left(), 1);
+        final guest = stage.gym.guestsOf(_me).single;
+        expect(guest.trialAt!.isAfter(showTime), isTrue);
+        expect(find.text('Kunal Seth'), findsOneWidget);
+        await tester.tap(find.bySemanticsLabel('Take Kunal off the list'));
+        await wait(tester, 900);
+        await tapText(tester, 'Take Kunal off');
+        await wait(tester, 1500);
+        expect(left(), 2);
+        expect(find.text('Kunal Seth'), findsNothing);
+      },
+    );
+  });
+
   group('ranking', () {
     testWidgets('your own line stays in view and says what is next', (
       tester,

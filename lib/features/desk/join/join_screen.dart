@@ -7,7 +7,6 @@ import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../../shared/pay_sheet.dart';
 import '../member/renew_sheet.dart';
-import '../till/day_pass.dart';
 import 'counter_plate.dart';
 import 'join_welcome.dart';
 import 'plan_step.dart';
@@ -84,7 +83,7 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
 
   int get _price => switch (_plan) {
     final plan? => priceOf(ref, plan, _code),
-    _ => dayPassPrice,
+    _ => ref.read(gymProvider).info.dayPass,
   };
 
   Future<void> _take() async {
@@ -104,7 +103,6 @@ class _JoinScreenState extends ConsumerState<JoinScreen> {
           name: _name.text,
           phone: _phone.text,
           method: method,
-          price: dayPassPrice,
         );
         joined = (personId: payment.personId ?? '', payment: payment);
         return;

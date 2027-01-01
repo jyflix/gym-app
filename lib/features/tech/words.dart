@@ -49,16 +49,8 @@ extension JobWords on Ticket {
   };
 
   /// When somebody last picked this job up. Null while nobody did.
-  ///
-  /// [started] keeps the very first time, also after days of waiting for a
-  /// part, so the clock looks for the note that `startJob` leaves.
-  DateTime? get workingSince {
-    if (status != TicketStatus.doing) return null;
-    for (final u in updates.reversed) {
-      if (u.text.startsWith('Started working')) return u.at;
-    }
-    return started ?? opened;
-  }
+  DateTime? get workingSince =>
+      status == TicketStatus.doing ? resumed ?? started ?? opened : null;
 
   /// When it began to wait for parts.
   DateTime get waitingSince => updates.lastOrNull?.at ?? started ?? opened;

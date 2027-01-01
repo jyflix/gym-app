@@ -139,6 +139,7 @@ class _Conversations extends ConsumerWidget {
             for (final (i, row) in rows.indexed.toList().reversed)
               Glide(
                 key: ValueKey(row.person.id),
+                lifts: true,
                 child: InboxRow(
                   entry: row,
                   me: me,

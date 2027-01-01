@@ -83,9 +83,8 @@ class _LinesState extends ConsumerState<_Lines> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            AnimatedSize(
+            SmoothSize(
               duration: Motion.base,
-              curve: Motion.move,
               alignment: Alignment.topCenter,
               child: KGroup(
                 indent: 76,

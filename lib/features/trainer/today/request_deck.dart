@@ -73,9 +73,8 @@ class RequestDeck extends ConsumerWidget {
     final waiting = requestsFor(ref.read(gymProvider), trainerId);
     final top = waiting.firstOrNull;
     final behind = math.min(2, math.max(0, waiting.length - 1));
-    return AnimatedSize(
+    return SmoothSize(
       duration: Motion.slow,
-      curve: Motion.move,
       alignment: Alignment.topCenter,
       clipBehavior: Clip.none,
       child: top == null

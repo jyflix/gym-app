@@ -94,9 +94,8 @@ class _BodyLogScreenState extends ConsumerState<BodyLogScreen> {
             child: _Change(kg: _kg, last: last, goal: goal),
           ),
           const V(Gap.lg),
-          AnimatedSize(
+          SmoothSize(
             duration: Motion.slow,
-            curve: Motion.move,
             alignment: Alignment.topCenter,
             child: AnimatedSwitcher(
               duration: Motion.slow,
@@ -266,9 +265,8 @@ class _MeasureRow extends StatelessWidget {
     final k = context.k;
     final v = value;
     final before = last;
-    return AnimatedSize(
+    return SmoothSize(
       duration: Motion.base,
-      curve: Motion.move,
       alignment: Alignment.topCenter,
       child: Padding(
         padding: const EdgeInsets.fromLTRB(Gap.lg, 8, 10, 8),

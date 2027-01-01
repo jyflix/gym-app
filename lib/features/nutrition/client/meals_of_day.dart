@@ -43,9 +43,8 @@ class _MealsOfDayState extends ConsumerState<MealsOfDay> {
     );
     return Section(
       title: 'What ${log.who.firstName} ate',
-      child: AnimatedSize(
+      child: SmoothSize(
         duration: Motion.base,
-        curve: Motion.move,
         alignment: Alignment.topCenter,
         child: Reveal(
           key: ValueKey(widget.daysAgo),

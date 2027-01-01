@@ -192,5 +192,9 @@ void _report(WidgetRef ref, int number) {
   if (lockerJob(ref.read(gymProvider), number)?.isOpen ?? false) return;
   ref
       .read(gymProvider.notifier)
-      .reportIssue(title: 'Locker $number is broken', zone: Zone.lockers);
+      .reportIssue(
+        title: 'Locker $number is broken',
+        zone: Zone.lockers,
+        lockerNumber: number,
+      );
 }

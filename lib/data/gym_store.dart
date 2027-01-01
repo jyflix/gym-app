@@ -189,6 +189,46 @@ class GymStore extends GymCommands
       );
     }
 
+    // Months that are over, added up from what was paid and spent.
+    final open = monthOf(t);
+    while (g.months.isNotEmpty && g.months.last.month.isBefore(_before(open))) {
+      final last = g.months.last;
+      final from = DateTime(last.month.year, last.month.month + 1);
+      final to = DateTime(from.year, from.month + 1);
+      final came = g.members
+          .where((p) => !p.joined.isBefore(from) && p.joined.isBefore(to))
+          .length;
+      final left = g.memberships.values
+          .where((m) => !m.end.isBefore(from) && m.end.isBefore(to))
+          .length;
+      g = g.copyWith(
+        months: [
+          // Eleven closed ones and the running one make a year.
+          ...g.months.skip(g.months.length >= 11 ? 1 : 0),
+          MonthFigures(
+            month: from,
+            revenue: g.revenueByKind(from, to),
+            expenses: g.spent(from, to),
+            members: last.members + came - left,
+            joined: came,
+            left: left,
+          ),
+        ],
+      );
+    }
+
+    // Notes that were taken care of a week ago.
+    bool stale(HandoverNote h) =>
+        h.doneAt != null && t.difference(h.doneAt!).inDays >= 7;
+    if (g.handover.any(stale)) {
+      g = g.copyWith(
+        handover: [
+          for (final h in g.handover)
+            if (!stale(h)) h,
+        ],
+      );
+    }
+
     // Traffic history up to yesterday.
     final counted = g.traffic.isEmpty
         ? DateTime(today.year, today.month, today.day - 1)
@@ -222,6 +262,9 @@ class GymStore extends GymCommands
     return g;
   }
 }
+
+/// The month before [month].
+DateTime _before(DateTime month) => DateTime(month.year, month.month - 1);
 
 extension on List<DayTraffic> {
   List<DayTraffic> takeLast(int n) => length <= n ? this : sublist(length - n);

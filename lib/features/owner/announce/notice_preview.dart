@@ -82,9 +82,8 @@ class NoticePreview extends StatelessWidget {
                           ],
                         ),
                         const V(2),
-                        AnimatedSize(
+                        SmoothSize(
                           duration: Motion.base,
-                          curve: Motion.move,
                           alignment: Alignment.topLeft,
                           child: SizedBox(
                             width: double.infinity,

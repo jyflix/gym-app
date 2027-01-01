@@ -24,9 +24,8 @@ class _FinishedLeadsState extends ConsumerState<FinishedLeads> {
     final joined = gym.leadsIn(LeadStage.joined);
     final lost = gym.leadsIn(LeadStage.lost);
     if (joined.isEmpty && lost.isEmpty) return const SizedBox.shrink();
-    return AnimatedSize(
+    return SmoothSize(
       duration: Motion.slow,
-      curve: Motion.move,
       alignment: Alignment.topCenter,
       child: KGroup(
         indent: 70,

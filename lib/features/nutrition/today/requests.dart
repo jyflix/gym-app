@@ -67,9 +67,8 @@ class _RequestsState extends ConsumerState<Requests> {
         leaving.request,
       ...waiting,
     ]..sort((a, b) => a.start.compareTo(b.start));
-    return AnimatedSize(
+    return SmoothSize(
       duration: Motion.slow,
-      curve: Motion.move,
       alignment: Alignment.topCenter,
       clipBehavior: Clip.none,
       child: shown.isEmpty

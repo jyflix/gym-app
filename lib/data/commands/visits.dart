@@ -127,8 +127,10 @@ mixin VisitCommands on GymCommands {
 
   void assignLocker(int number, String memberId) {
     need(Permission.manageLockers);
-    final locker = state.lockers.firstWhere((l) => l.number == number);
-    if (!locker.isFree) throw GymRule('Locker $number is not free.');
+    final locker = state.lockers.where((l) => l.number == number).firstOrNull;
+    if (!(locker?.isFree ?? false)) {
+      throw GymRule('Locker $number is not free.');
+    }
     final old = state.lockerOf(memberId);
     set(
       state.copyWith(
@@ -156,7 +158,18 @@ mixin VisitCommands on GymCommands {
 
   void releaseLocker(int number) {
     need(Permission.manageLockers);
+    final who = state.lockers
+        .where((l) => l.number == number)
+        .firstOrNull
+        ?.memberId;
     _setLocker(Locker(number: number));
+    if (who != null) {
+      tell(
+        who,
+        'Locker $number is free again',
+        body: 'Ask at the front desk if something is still in it.',
+      );
+    }
     log(AuditKind.desk, 'Released locker $number');
   }
 

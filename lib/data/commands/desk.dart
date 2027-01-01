@@ -162,7 +162,10 @@ mixin DeskCommands on GymCommands, ScheduleCommands {
     need(Permission.checkIn);
     set(
       state.copyWith(
-        handover: [for (final h in state.handover) h.id == id ? h.toggled : h],
+        handover: [
+          for (final h in state.handover)
+            h.id == id ? h.toggled(me.id, now()) : h,
+        ],
       ),
     );
   }

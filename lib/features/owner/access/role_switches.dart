@@ -147,7 +147,7 @@ class _SwitchState extends State<_Switch> {
                     widget.permission.words,
                     style: KType.caption.tint(k.muted),
                   ),
-                  AnimatedSize(
+                  SmoothSize(
                     duration: Motion.base,
                     alignment: Alignment.topLeft,
                     child: trouble == null

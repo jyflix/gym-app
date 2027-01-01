@@ -729,6 +729,19 @@ extension DeskQueries on GymState {
 
   Lead? leadOf(String personId) => _find(leads, (l) => l.personId == personId);
 
+  /// Friends [memberId] brings along on a guest pass, soonest first. Yesterday's
+  /// are left out.
+  List<Lead> guestsOf(String memberId) {
+    final today = dayOf(now());
+    return [
+      for (final l in leads)
+        if (l.invitedBy == memberId &&
+            l.stage == LeadStage.trial &&
+            !(l.trialAt?.isBefore(today) ?? true))
+          l,
+    ]..sort((a, b) => a.trialAt!.compareTo(b.trialAt!));
+  }
+
   List<Lead> leadsIn(LeadStage stage) => [
     for (final l in leads)
       if (l.stage == stage) l,

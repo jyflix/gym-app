@@ -155,9 +155,8 @@ class _VisitFormState extends State<_VisitForm> {
             ),
           ),
           const V(Gap.md),
-          AnimatedSize(
+          SmoothSize(
             duration: Motion.base,
-            curve: Motion.move,
             alignment: Alignment.topCenter,
             child: switch (d.kind) {
               _Kind.tour => _Hours(d, day),

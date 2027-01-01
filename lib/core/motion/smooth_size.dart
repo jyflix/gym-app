@@ -10,6 +10,7 @@ class SmoothSize extends StatelessWidget {
     required this.child,
     this.duration = Motion.slow,
     this.alignment = Alignment.topCenter,
+    this.clipBehavior = Clip.hardEdge,
   });
 
   final Widget child;
@@ -17,6 +18,9 @@ class SmoothSize extends StatelessWidget {
 
   /// The edge that stays where it is.
   final Alignment alignment;
+
+  /// What happens to the part that does not fit yet.
+  final Clip clipBehavior;
 
   @override
   Widget build(BuildContext context) => Motion.reduced(context)
@@ -26,6 +30,7 @@ class SmoothSize extends StatelessWidget {
           duration: duration,
           curve: Motion.move,
           alignment: alignment,
+          clipBehavior: clipBehavior,
           child: child,
         );
 }

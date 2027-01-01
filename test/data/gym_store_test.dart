@@ -233,6 +233,35 @@ void main() {
     );
   });
 
+  test('closes months that are over', () async {
+    late GymState before;
+    await club(null, (c, _) async => before = c.read(gymProvider));
+    await withClock(Clock.fixed(DateTime(2027, 5, 2, 9)), () async {
+      final c = ProviderContainer(
+        overrides: [
+          bootProvider.overrideWithValue(
+            Boot(gym: before, session: const Session(), vault: MemoryVault()),
+          ),
+        ],
+      );
+      addTearDown(c.dispose);
+      final g = c.read(gymProvider);
+      expect(
+        [for (final m in g.months.reversed.take(3)) m.month],
+        [DateTime(2027, 4), DateTime(2027, 3), DateTime(2027, 2)],
+      );
+      final march = g.months[g.months.length - 2];
+      expect(
+        march.revenue.values.fold(0, (a, b) => a + b),
+        g.revenue(DateTime(2027, 3), DateTime(2027, 4)),
+      );
+      expect(g.allMonths.last.month, DateTime(2027, 5));
+      expect(g.allMonths, hasLength(12));
+      // The notes of March were taken care of long ago.
+      expect(g.handover.where((h) => h.done), isEmpty);
+    });
+  });
+
   group('roles', () {
     test('a member can\'t take payments, and the owner can allow it', () async {
       await club(Persona.trainer, (c, store) async {
@@ -359,6 +388,58 @@ void main() {
         expect(
           () => store.quote('monthly', code: 'NEWYEAR'),
           throwsRule('run out'),
+        );
+      }),
+    );
+  });
+
+  group('bringing a friend', () {
+    test(
+      'uses a pass, tells the desk, and pays off when they join',
+      () => club(Persona.member, (c, store) async {
+        GymState g() => c.read(gymProvider);
+        int left() => g().memberships[Persona.member]!.guestPassesLeft;
+        final friday = DateTime(2027, 3, 12, 18);
+        final lead = store.inviteFriend(name: ' Kunal Seth ', at: friday);
+        expect(left(), 1);
+        expect(g().guestsOf(Persona.member).single.name, 'Kunal Seth');
+        expect(
+          g().noticesFor(Persona.reception).first.title,
+          'Aarav brings Kunal',
+        );
+
+        // The next one can't make it, so the pass comes back.
+        final other = store.inviteFriend(name: 'Lea', at: friday);
+        expect(left(), 0);
+        expect(
+          () => store.inviteFriend(name: 'Max', at: friday),
+          throwsRule('used all'),
+        );
+        store.cancelInvite(other.id);
+        expect(left(), 1);
+
+        final xp = g().profileOf(Persona.member).xp;
+        c.read(sessionProvider.notifier).enter(Persona.reception);
+        store.registerMember(
+          name: lead.name,
+          phone: '',
+          planId: 'monthly',
+          method: PayMethod.card,
+          leadId: lead.id,
+        );
+        expect(g().profileOf(Persona.member).xp, xp + 200);
+        expect(g().noticesFor(Persona.member).first.title, 'Kunal joined');
+        expect(g().guestsOf(Persona.member), isEmpty);
+      }),
+    );
+
+    test(
+      'passes add up when a plan is renewed',
+      () => club(Persona.member, (c, store) async {
+        store.buyPlan('yearly', PayMethod.upi);
+        expect(
+          c.read(gymProvider).memberships[Persona.member]!.guestPassesLeft,
+          2 + 6,
         );
       }),
     );
@@ -816,6 +897,93 @@ void main() {
         'Fixed: Leg press squeaks',
       );
       expect(g.expenses.first.amount, 200);
+    }),
+  );
+
+  test(
+    'a locker works again when its job is done',
+    () => club(Persona.reception, (c, store) async {
+      Locker locker(int n) =>
+          c.read(gymProvider).lockers.firstWhere((l) => l.number == n);
+      final free = c.read(gymProvider).lockers.firstWhere((l) => l.isFree);
+      store.setLockerBroken(free.number, broken: true);
+      final job = store.reportIssue(
+        title: 'Locker ${free.number} is broken',
+        zone: Zone.lockers,
+        lockerNumber: free.number,
+      );
+      c.read(sessionProvider.notifier).enter(Persona.technician);
+      store.addJobNote(job.id, 'Looks like the hinge.');
+      // A note alone does not start the clock.
+      expect(c.read(gymProvider).ticket(job.id)!.started, isNull);
+      store
+        ..startJob(job.id)
+        ..finishJob(job.id, fix: 'New hinge', cost: 120);
+      expect(locker(free.number).isFree, isTrue);
+      expect(() => store.finishJob(job.id, fix: ''), throwsRule('closed'));
+    }),
+  );
+
+  test(
+    'work goes on after a wait for parts',
+    () => club(Persona.technician, (c, store) async {
+      final job = c
+          .read(gymProvider)
+          .tickets
+          .firstWhere((t) => t.status == TicketStatus.waiting);
+      store.startJob(job.id);
+      final t = c.read(gymProvider).ticket(job.id)!;
+      expect(t.started, job.started);
+      expect(t.resumed, evening);
+    }),
+  );
+
+  test(
+    'things that are gone explain themselves',
+    () => club(Persona.owner, (c, store) async {
+      expect(() => store.refund('p_none'), throwsRule('gone'));
+      expect(() => store.assignLocker(999, 'm_priya'), throwsRule());
+      expect(() => store.serviceMachine('none'), throwsRule('no longer'));
+      expect(() => store.restock('none', 3), throwsRule('gone'));
+    }),
+  );
+
+  test(
+    'an expense can be taken back',
+    () => club(Persona.owner, (c, store) async {
+      final n = c.read(gymProvider).expenses.length;
+      final e = store.addExpense('Towels', ExpenseKind.other, 2400);
+      expect(c.read(gymProvider).expenses, hasLength(n + 1));
+      store.removeExpense(e.id);
+      expect(c.read(gymProvider).expenses, hasLength(n));
+    }),
+  );
+
+  test(
+    'codes and plans stay sensible',
+    () => club(Persona.owner, (c, store) async {
+      Promo code(int percent) => Promo(
+        id: 'GETAGRIP',
+        percent: percent,
+        ends: evening.add(const Duration(days: 9)),
+        limit: 5,
+      );
+      expect(
+        () => store.savePromo(code(10), fresh: true),
+        throwsRule('already'),
+      );
+      expect(() => store.savePromo(code(0)), throwsRule('between'));
+      final top = c.read(gymProvider).plans.firstWhere((p) => p.popular);
+      store.savePlan(top.copyWith(active: false));
+      expect(c.read(gymProvider).planById(top.id)!.popular, isFalse);
+      store.setDayPass(450);
+      c.read(sessionProvider.notifier).enter(Persona.reception);
+      final p = store.sellDayPass(
+        name: 'Ada',
+        phone: '',
+        method: PayMethod.cash,
+      );
+      expect(p.amount, 450);
     }),
   );
 

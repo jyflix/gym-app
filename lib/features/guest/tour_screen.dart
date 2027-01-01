@@ -142,9 +142,8 @@ class _TourScreenState extends ConsumerState<TourScreen> {
             : () => context.push('/start/visit'),
       ),
       children: [
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.base,
-          curve: Motion.move,
           alignment: Alignment.topCenter,
           child: KCard(
             padding: const EdgeInsets.only(left: 18, right: 10),

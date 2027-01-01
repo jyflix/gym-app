@@ -182,10 +182,9 @@ class _PassScreenState extends ConsumerState<PassScreen> {
                           ),
                         ),
                       ),
-                      AnimatedSize(
+                      SmoothSize(
                         key: _foot,
                         duration: Motion.base,
-                        curve: Motion.move,
                         alignment: Alignment.bottomCenter,
                         child: _Foot(
                           door: shown,

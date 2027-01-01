@@ -15,6 +15,9 @@ class const GymInfo({
   /// How many people fit comfortably.
   final int capacity = 90,
 
+  /// What one day costs without a plan.
+  final int dayPass = 399,
+
   /// Staffed hours in minutes after midnight. Members can enter at any time.
   final int staffedFrom = 360,
   final int staffedTo = 1320,
@@ -29,6 +32,7 @@ class const GymInfo({
         currency: j['currency'] as String? ?? '₹',
         locale: j['locale'] as String? ?? 'en_IN',
         capacity: j['capacity'] as int? ?? 90,
+        dayPass: j['dayPass'] as int? ?? 399,
         staffedFrom: j['staffedFrom'] as int? ?? 360,
         staffedTo: j['staffedTo'] as int? ?? 1320,
       );
@@ -47,6 +51,7 @@ class const GymInfo({
     'currency': currency,
     'locale': locale,
     'capacity': capacity,
+    'dayPass': dayPass,
     'staffedFrom': staffedFrom,
     'staffedTo': staffedTo,
   };
@@ -60,6 +65,7 @@ class const GymInfo({
     String? currency,
     String? locale,
     int? capacity,
+    int? dayPass,
     int? staffedFrom,
     int? staffedTo,
   }) => GymInfo(
@@ -71,6 +77,7 @@ class const GymInfo({
     currency: currency ?? this.currency,
     locale: locale ?? this.locale,
     capacity: capacity ?? this.capacity,
+    dayPass: dayPass ?? this.dayPass,
     staffedFrom: staffedFrom ?? this.staffedFrom,
     staffedTo: staffedTo ?? this.staffedTo,
   );

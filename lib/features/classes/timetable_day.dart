@@ -176,9 +176,8 @@ class _Earlier extends StatelessWidget {
             ),
           ),
         ),
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.base,
-          curve: Motion.move,
           alignment: Alignment.topCenter,
           child: open
               ? Padding(

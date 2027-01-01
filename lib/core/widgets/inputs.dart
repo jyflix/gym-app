@@ -107,6 +107,8 @@ class KField extends StatelessWidget {
                   : Icon(prefixIcon, size: 20, color: k.muted),
               prefixText: prefixText,
               prefixStyle: KType.body.size(16).tint(k.muted),
+              // Shows the prefix before anything is typed as well.
+              floatingLabelBehavior: FloatingLabelBehavior.always,
               suffixIcon: suffix,
             ),
           ),
@@ -342,11 +344,17 @@ class _RulerPickerState extends State<RulerPicker>
     vsync: this,
     value: _ticksOf(widget.value),
   )..addListener(_report);
-  late double _last = widget.value;
+  late double _last;
   bool _dragging = false;
 
   double _ticksOf(double v) => (v - widget.min) / widget.step;
   double get _maxTicks => _ticksOf(widget.max);
+
+  @override
+  void initState() {
+    super.initState();
+    _last = widget.value;
+  }
 
   @override
   void didUpdateWidget(RulerPicker old) {

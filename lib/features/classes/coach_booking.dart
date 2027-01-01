@@ -176,9 +176,8 @@ class _BookSessionState extends ConsumerState<_BookSession>
           ),
         ),
         const V(Gap.lg),
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.base,
-          curve: Motion.move,
           alignment: Alignment.topCenter,
           child: times.isEmpty
               ? Padding(

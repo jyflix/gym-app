@@ -7,6 +7,7 @@ import '../../../data/data.dart';
 import '../control/parts.dart';
 import 'code_list.dart';
 import 'code_sheet.dart';
+import 'day_pass_row.dart';
 import 'plan_plate.dart';
 import 'plan_words.dart';
 
@@ -37,6 +38,7 @@ class PlansScreen extends ConsumerWidget {
             )
           else
             _Plans(plans: plans),
+          const DayPassRow(),
           Section(
             title: 'Codes',
             action: anyCode ? 'New code' : null,

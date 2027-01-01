@@ -64,9 +64,8 @@ class _SessionHeroState extends State<SessionHero> {
   @override
   Widget build(BuildContext context) => Padding(
     padding: KScreen.pagePadding(context).copyWith(top: 16, bottom: 4),
-    child: AnimatedSize(
+    child: SmoothSize(
       duration: Motion.slow,
-      curve: Motion.move,
       alignment: Alignment.topCenter,
       clipBehavior: Clip.none,
       child: AnimatedSwitcher(
