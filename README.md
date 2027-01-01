@@ -15,6 +15,8 @@ flutter pub get
 flutter run
 ```
 
+No phone or emulator at hand? `flutter run -d chrome` shows the app in a browser, inside a phone frame. That is for looking around: the app is made for Android and iOS.
+
 On the first screen choose **Explore with a demo account** and roll a plate to pick a role. You can switch any time from your portrait in the top left corner.
 
 Everything runs on the phone. There is no server, no sign-up and no real payment. The club keeps what you do between starts; **Settings → Demo club → Hold to start over** brings back day one and logs you out.
