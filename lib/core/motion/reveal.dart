@@ -111,8 +111,9 @@ class _RevealState extends State<Reveal> with SingleTickerProviderStateMixin {
     child: AnimatedBuilder(
       animation: _c,
       builder: (context, child) {
+        // Always a Transform, also at rest: changing the structure here would
+        // throw away the child's state.
         final v = _c.value;
-        if (v == 1) return child!;
         final s = widget.scale + (1 - widget.scale) * v;
         return Transform(
           transform: Matrix4.identity()

@@ -1,4 +1,4 @@
-package club.knurl.knurl
+package club.knurl.app
 
 import io.flutter.embedding.android.FlutterActivity
 

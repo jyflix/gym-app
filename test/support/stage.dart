@@ -188,3 +188,14 @@ Future<void> expectFits(
     );
   }
 }
+
+extension Beat on WidgetTester {
+  /// Lets [ms] milliseconds pass in real frames, so springs, timers and
+  /// entrances play out. Use it in place of pumpAndSettle, which never returns
+  /// while a figure is moving.
+  Future<void> beat([int ms = 1200]) async {
+    for (var t = 0; t < ms; t += 40) {
+      await pump(const Duration(milliseconds: 40));
+    }
+  }
+}

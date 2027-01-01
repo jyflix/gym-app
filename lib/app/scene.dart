@@ -29,29 +29,35 @@ class _Lift extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (Motion.reduced(context)) {
-      return FadeTransition(opacity: animation, child: child);
-    }
+    final reduced = Motion.reduced(context);
     final height = MediaQuery.sizeOf(context).height;
+    // The structure never changes, so the scene keeps its state when the
+    // transition ends.
     return AnimatedBuilder(
       animation: animation,
       builder: (context, child) {
-        final v = animation.status == AnimationStatus.reverse
-            ? Curves.easeInCubic.transform(animation.value)
-            : const Cubic(.16, 1, .3, 1).transform(animation.value);
-        if (v == 1) return child!;
+        final t = animation.value;
+        final v = reduced
+            ? 1.0
+            : animation.status == AnimationStatus.reverse
+            ? Curves.easeInCubic.transform(t)
+            : const Cubic(.16, 1, .3, 1).transform(t);
         return Stack(
           fit: StackFit.expand,
           children: [
             ColoredBox(color: Colors.black.withValues(alpha: .45 * v)),
-            Transform.translate(
-              offset: Offset(0, height * (1 - v)),
-              child: Transform.scale(
-                scale: .9 + .1 * v,
-                alignment: Alignment.topCenter,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(44 * (1 - v)),
-                  child: child,
+            Opacity(
+              opacity: reduced ? t : 1,
+              child: Transform.translate(
+                offset: Offset(0, height * (1 - v)),
+                child: Transform.scale(
+                  scale: .9 + .1 * v,
+                  alignment: Alignment.topCenter,
+                  child: ClipRRect(
+                    borderRadius: BorderRadius.circular(44 * (1 - v)),
+                    clipBehavior: v == 1 ? Clip.none : Clip.antiAlias,
+                    child: child,
+                  ),
                 ),
               ),
             ),

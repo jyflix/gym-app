@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The rubber gym floor. -->
+    <color name="floor">#1A1D21</color>
+</resources>

@@ -1,0 +1,172 @@
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:knurl/core/core.dart';
+import 'package:knurl/data/data.dart';
+import 'package:knurl/features/intro/login_screen.dart';
+import 'package:knurl/features/intro/rack_screen.dart';
+import 'package:knurl/features/intro/signup_screen.dart';
+import 'package:knurl/features/intro/welcome_screen.dart';
+import 'package:material_ui/material_ui.dart' show TextField;
+
+import '../support/stage.dart';
+
+/// Waits for the demo text message and lets it fill in the code.
+Future<void> fillCode(WidgetTester tester) async {
+  await tester.beat(1200);
+  await tester.beat(600);
+  await tester.tap(find.text('Fill in'));
+  await tester.beat(1400);
+}
+
+void main() {
+  for (final (name, screen) in [
+    ('welcome', const WelcomeScreen() as Widget),
+    ('rack', const RackScreen()),
+    ('login', const LoginScreen()),
+    ('sign-up', const SignupScreen()),
+  ]) {
+    testWidgets('$name fits every phone', (tester) async {
+      await expectFits(tester, screen, as: Persona.guest);
+    });
+  }
+
+  testWidgets('welcome leads to sign-up and loads the bar', (tester) async {
+    await onStage(
+      tester,
+      const WelcomeScreen(),
+      as: Persona.guest,
+      body: (stage, app) async {
+        await tester.pumpWidget(app);
+        for (var i = 1; i <= 3; i++) {
+          await tester.beat(1200);
+          await tester.tap(find.text('Next'));
+          await tester.beat();
+          expect(
+            tester.widget<Barbell>(find.byType(Barbell)).perSide.length,
+            i,
+          );
+        }
+        await tester.tap(find.text('Join the club'));
+        await tester.beat(1200);
+        expect(stage.visited, contains('/signup'));
+      },
+    );
+  });
+
+  testWidgets('signing up creates an account and tells the front desk', (
+    tester,
+  ) async {
+    await onStage(
+      tester,
+      const SignupScreen(),
+      as: Persona.member,
+      body: (stage, app) async {
+        await tester.pumpWidget(app);
+        await tester.beat(1200);
+
+        await tester.tap(find.text('Continue'));
+        await tester.beat(1200);
+        expect(find.text('What should we call you?'), findsOneWidget);
+
+        await tester.enterText(find.byType(TextField).first, 'Noor Ali');
+        await tester.enterText(find.byType(TextField).last, '98765 43210');
+        await tester.tap(find.text('Continue'));
+        await tester.pump();
+        await fillCode(tester);
+
+        expect(find.text('This is you, Noor'), findsWidgets);
+        await tester.beat(1200);
+        await tester.tap(find.text('Looks good'));
+        await tester.beat(900);
+        await tester.beat(1200);
+
+        final me = stage.container.read(meProvider)!;
+        expect(me.name, 'Noor Ali');
+        expect(me.role, Role.guest);
+        expect(stage.gym.leads.first.name, 'Noor Ali');
+        expect(stage.visited, contains('/start/home'));
+      },
+    );
+  });
+
+  testWidgets('logging in works with a number without country code', (
+    tester,
+  ) async {
+    await onStage(
+      tester,
+      const LoginScreen(),
+      as: Persona.guest,
+      body: (stage, app) async {
+        await tester.pumpWidget(app);
+        await tester.beat(1200);
+
+        await tester.enterText(find.byType(TextField), 'nobody@mail.example');
+        await tester.tap(find.text('Send me a code'));
+        await tester.beat(1200);
+        expect(find.textContaining('We don\'t know this one'), findsOneWidget);
+
+        final phone = stage.gym.person(Persona.trainer).phone;
+        await tester.enterText(
+          find.byType(TextField),
+          phone.replaceFirst('+91 ', ''),
+        );
+        await tester.pump();
+        await tester.tap(find.text('Send me a code'));
+        await tester.pump();
+        await fillCode(tester);
+        await tester.beat(1200);
+        expect(stage.container.read(meProvider)!.id, Persona.trainer);
+        expect(stage.visited, contains('/trainer/today'));
+      },
+    );
+  });
+
+  testWidgets('a wrong code is refused', (tester) async {
+    await onStage(
+      tester,
+      const LoginScreen(),
+      as: Persona.guest,
+      body: (stage, app) async {
+        await tester.pumpWidget(app);
+        await tester.beat(1200);
+        await tester.enterText(find.byType(TextField), 'meera@knurl.example');
+        await tester.pump();
+        await tester.tap(find.text('Send me a code'));
+        await tester.beat(2200);
+        final toast = tester
+            .widget<Text>(find.textContaining('your KNURL code is'))
+            .data!;
+        final code = toast.substring(toast.length - 4);
+        final wrong = code == '0000' ? '1111' : '0000';
+        await tester.enterText(find.byType(TextField), wrong);
+        await tester.beat(1200);
+        expect(find.textContaining('That is not the code'), findsOneWidget);
+        expect(stage.container.read(meProvider)!.id, Persona.guest);
+      },
+    );
+  });
+
+  testWidgets('the rack steps into the role in front', (tester) async {
+    await onStage(
+      tester,
+      const RackScreen(),
+      as: Persona.member,
+      body: (stage, app) async {
+        await tester.pumpWidget(app);
+        await tester.beat(1200);
+        expect(find.text('Step in as Aarav'), findsOneWidget);
+        for (var i = 0; i < 2; i++) {
+          await tester.fling(find.byType(PageView), const Offset(-200, 0), 900);
+          await tester.beat();
+        }
+        expect(find.text('Step in as Meera'), findsOneWidget);
+        await tester.tap(find.text('Step in as Meera'));
+        await tester.pump();
+        await tester.beat(800);
+        await tester.beat(1200);
+        expect(stage.container.read(roleProvider), Role.trainer);
+        expect(stage.visited, contains('/trainer/today'));
+      },
+    );
+  });
+}
