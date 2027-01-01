@@ -26,8 +26,18 @@ class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
   @override
   ActiveWorkout? build() {
     final me = ref.watch(sessionProvider.select((s) => s.personId));
+    ref.listen(demoRoundProvider, (_, _) => _forgetAll());
     if (!_loaded) _ready = _load();
     return _kept[me];
+  }
+
+  void _forgetAll() {
+    final vault = ref.read(bootProvider).vault;
+    for (final id in _kept.keys) {
+      vault.write('$_key$id', '');
+    }
+    _kept.clear();
+    state = null;
   }
 
   /// Done once workouts from before the last start have been read.

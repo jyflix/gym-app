@@ -13,13 +13,16 @@ class KnurlApp extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final plate = ref.watch(roleProvider).plate;
+    // The new user's app is black and white, until they join.
+    final colourless =
+        ref.watch(meProvider.select((p) => p?.role)) == Role.guest;
     final appearance = ref.watch(prefsProvider.select((p) => p.appearance));
     return MaterialApp.router(
       title: 'KNURL',
       debugShowCheckedModeBanner: false,
       routerConfig: ref.watch(routerProvider),
-      theme: buildKTheme(plate, Brightness.light),
-      darkTheme: buildKTheme(plate, Brightness.dark),
+      theme: buildKTheme(plate, Brightness.light, colourless: colourless),
+      darkTheme: buildKTheme(plate, Brightness.dark, colourless: colourless),
       themeMode: switch (appearance) {
         Appearance.system => ThemeMode.system,
         Appearance.light => ThemeMode.light,

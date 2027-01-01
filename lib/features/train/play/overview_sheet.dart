@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/core.dart';
 import '../active_workout.dart';
 import '../exercise_picker.dart';
-import 'smooth_size.dart';
 
 /// What someone chose at the end of the overview.
 enum OverviewChoice { finish, throwAway }

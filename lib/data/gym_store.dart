@@ -17,6 +17,7 @@ import 'commands/training.dart';
 import 'commands/visits.dart';
 import 'gym_queries.dart';
 import 'gym_state.dart';
+import 'prefs.dart';
 import 'seed/seed.dart';
 import 'session.dart';
 
@@ -52,6 +53,10 @@ class GymStore extends GymCommands
   /// Starts over with a fresh demo club. Signs out.
   void resetDemo() {
     ref.read(sessionProvider.notifier).leave();
+    ref.read(demoRoundProvider.notifier).next();
+    ref
+        .read(prefsProvider.notifier)
+        .change((p) => p.copyWith(toured: const []));
     state = seedGym(now());
     Fmt.currency = state.info.currency;
     Fmt.locale = state.info.locale;
@@ -168,13 +173,7 @@ class GymStore extends GymCommands
         );
         next = next.copyWith(
           start: next.end,
-          end: DateTime(
-            next.end.year,
-            next.end.month + plan.months,
-            next.end.day,
-            23,
-            59,
-          ),
+          end: addMonths(next.end, plan.months),
         );
       }
       changed |= !identical(next, m);

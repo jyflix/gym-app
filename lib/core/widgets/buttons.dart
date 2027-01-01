@@ -305,7 +305,17 @@ class KIconButton extends StatelessWidget {
                 ),
               ),
               if (badge > 0)
-                Positioned(top: -2, right: -2, child: CountBadge(badge)),
+                Positioned(
+                  top: -2,
+                  right: -2,
+                  child: k.colourless
+                      ? CountBadge(
+                          badge,
+                          color: color ?? k.ink,
+                          onColor: background ?? k.bg,
+                        )
+                      : CountBadge(badge),
+                ),
             ],
           ),
         ),
@@ -365,7 +375,10 @@ class PlateMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final p = plate ?? context.k.plate;
+    final k = context.k;
+    final own = plate ?? k.plate;
+    // White is hard to see on a light card, so it is made of steel there.
+    final p = own == Plate.white && !k.isDark ? Plate.steel : own;
     return PlateDisc(
       plate: p,
       size: size,

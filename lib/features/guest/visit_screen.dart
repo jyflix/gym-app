@@ -103,7 +103,8 @@ class _VisitScreenState extends ConsumerState<VisitScreen> {
   });
 
   void _book() {
-    if (!attempt(context, () => planVisit(ref, _at(_day, _hour)))) return;
+    final store = ref.read(gymProvider.notifier);
+    if (!attempt(context, () => store.requestVisit(_at(_day, _hour)))) return;
     Haptics.fire(Haptic.heavy);
     context.go('/start/home');
   }
@@ -117,7 +118,11 @@ class _VisitScreenState extends ConsumerState<VisitScreen> {
       cancel: 'Keep my visit',
     );
     if (!yes || !mounted) return;
-    if (attempt(context, () => dropVisit(ref), done: 'Your visit is off')) {
+    if (attempt(
+      context,
+      () => ref.read(gymProvider.notifier).cancelVisit(),
+      done: 'Your visit is off',
+    )) {
       context.go('/start/home');
     }
   }

@@ -115,7 +115,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
       );
       return KScreen(
         title: 'Plans',
-        leading: const Mono(child: MeButton()),
+        leading: const MeButton(),
         actions: [bell(context, ref)],
         children: [
           EmptyState(
@@ -132,7 +132,7 @@ class _PlansScreenState extends ConsumerState<PlansScreen> {
     void choose() => context.push('/start/checkout/${plan.id}');
     return KScreen(
       title: 'Plans',
-      leading: const Mono(child: MeButton()),
+      leading: const MeButton(),
       actions: [bell(context, ref)],
       hero: Night(
         child: Column(

@@ -96,7 +96,11 @@ Future<void> onStage(
         child: Consumer(
           builder: (context, ref, _) => MaterialApp.router(
             debugShowCheckedModeBanner: false,
-            theme: buildKTheme(ref.watch(roleProvider).plate, brightness),
+            theme: buildKTheme(
+              ref.watch(roleProvider).plate,
+              brightness,
+              colourless: ref.watch(meProvider)?.role == Role.guest,
+            ),
             routerConfig: router,
             builder: (context, child) => MediaQuery(
               data: MediaQuery.of(context)

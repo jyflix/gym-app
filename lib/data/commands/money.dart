@@ -155,12 +155,12 @@ mixin MoneyCommands on GymCommands {
         route: role == Role.owner ? '/owner/people' : '/desk/members',
       );
     }
-    final coach = state.withRole(Role.trainer).firstOrNull;
+    final p = state.profileOf(who.id);
+    final coach = p.trainerId ?? state.withRole(Role.trainer).firstOrNull?.id;
     if (coach != null && plan.ptSessions > 0) {
-      final p = state.profileOf(who.id);
-      if (p.trainerId == null) setProfile(p.copyWith(trainerId: coach.id));
+      if (p.trainerId == null) setProfile(p.copyWith(trainerId: coach));
       tell(
-        coach.id,
+        coach,
         'New client: ${who.name}',
         body:
             '${plan.ptSessions} sessions included. Goal: ${p.goal.label.toLowerCase()}.',

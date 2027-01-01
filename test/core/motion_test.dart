@@ -5,6 +5,7 @@ import 'package:knurl/app/scene.dart';
 import 'package:knurl/core/core.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../support/film.dart';
 import '../support/stage.dart';
 
 /// Counts how often its state is created.
@@ -158,5 +159,110 @@ void main() {
       hasLength(1),
     );
     expect(text.size.width, lessThanOrEqualTo(200));
+  });
+
+  testWidgets('numbers grow and shrink around their decimal point', (
+    tester,
+  ) async {
+    Widget number(num v) => _app(
+      RollingNumber(
+        v,
+        style: KType.figure,
+        format: (v) => '${Fmt.plain(v)} kg',
+      ),
+    );
+    double width() => tester.getSize(find.byType(RollingNumber)).width;
+    await tester.pumpWidget(number(9.5));
+    await tester.beat(1500);
+    final short = width();
+    await tester.pumpWidget(number(72.5));
+    await tester.pump(const Duration(milliseconds: 60));
+    // It opens up instead of jumping.
+    expect(width(), lessThan(short + 6));
+    await tester.beat(1500);
+    final long = width();
+    expect(long, greaterThan(short + 8));
+    await tester.pumpWidget(number(1200));
+    await tester.beat(300);
+    await tester.pumpWidget(number(75));
+    await tester.beat(1500);
+    final now = width();
+    await tester.pumpWidget(const SizedBox());
+    await tester.pumpWidget(number(75));
+    await tester.beat(1500);
+    expect(now, moreOrLessEquals(width(), epsilon: .5));
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a button low in a scrolled hero still answers', (tester) async {
+    var taps = 0;
+    await useScreen(tester, const Size(360, 640));
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: buildKTheme(Plate.green, Brightness.light),
+        home: KScreen(
+          title: 'Hello',
+          hero: Column(
+            children: [
+              const SizedBox(height: 560),
+              KButton('Go', onPressed: () => taps++),
+            ],
+          ),
+          children: const [SizedBox(height: 900)],
+        ),
+      ),
+    );
+    await tester.beat(900);
+    for (final by in [-150.0, -60.0]) {
+      await tester.drag(find.byType(CustomScrollView), Offset(0, by));
+      await tester.beat(600);
+      await tester.tap(find.text('Go'));
+      await tester.beat(300);
+    }
+    expect(taps, 2);
+  });
+
+  testWidgets('a chip bar brings its choice into view', (tester) async {
+    await useScreen(tester, const Size(320, 640));
+    Widget bar(int v) => _app(
+      ChipBar<int>(
+        options: [for (var i = 0; i < 12; i++) i],
+        value: v,
+        labelOf: (i) => 'Choice $i',
+        onChanged: (_) {},
+      ),
+    );
+    await tester.pumpWidget(bar(0));
+    await tester.beat(400);
+    await tester.pumpWidget(bar(9));
+    await tester.beat(900);
+    final chip = tester.getRect(find.text('Choice 9'));
+    expect(chip.left, greaterThan(0));
+    expect(chip.right, lessThan(320));
+  });
+
+  testWidgets('pages slide over without changing their state', (tester) async {
+    final born = <int>[];
+    final nav = GlobalKey<NavigatorState>();
+    await tester.pumpWidget(
+      MaterialApp(
+        navigatorKey: nav,
+        theme: buildKTheme(Plate.green, Brightness.light),
+        home: _Once(born),
+      ),
+    );
+    nav.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => _Once(born)),
+    );
+    await tester.beat(200);
+    // Turning around halfway is fine.
+    nav.currentState!.pop();
+    await tester.beat(100);
+    nav.currentState!.push(
+      MaterialPageRoute<void>(builder: (_) => _Once(born)),
+    );
+    await tester.beat(900);
+    expect(born, hasLength(3));
+    expect(tester.takeException(), isNull);
   });
 }

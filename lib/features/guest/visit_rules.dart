@@ -1,5 +1,4 @@
 import 'package:flutter/services.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -13,65 +12,6 @@ ClassSession? trialClass(GymState gym, Lead? lead) {
   final session = gym.session(lead?.sessionId);
   // A tour planned later replaces the class.
   return session?.start == lead?.trialAt ? session : null;
-}
-
-/// Plans the first visit for [at]. There is only one, so it replaces whatever
-/// was planned before.
-void planVisit(WidgetRef ref, DateTime at) {
-  _clear(ref);
-  ref.read(gymProvider.notifier).requestVisit(at);
-}
-
-/// Calls the first visit off and tells the front desk.
-void dropVisit(WidgetRef ref) {
-  final store = ref.read(gymProvider.notifier);
-  final lead = ref.read(gymProvider).leadOf(store.me.id);
-  final at = lead?.trialAt;
-  if (lead == null || at == null) return;
-  _clear(ref);
-  store.tellRole(
-    Role.reception,
-    '${lead.name} called their visit off',
-    body: 'It was planned for ${Fmt.dayTime(at)}.',
-    kind: NoticeKind.booking,
-    route: '/desk/leads',
-  );
-}
-
-/// Takes the planned visit off someone's card and gives a booked class back.
-void _clear(WidgetRef ref) {
-  final store = ref.read(gymProvider.notifier);
-  final me = store.me.id;
-  final session = ref
-      .read(gymProvider)
-      .session(ref.read(gymProvider).leadOf(me)?.sessionId);
-  if (session != null && session.isOpenAt(now())) {
-    store.cancelBooking(session.id);
-  }
-  final gym = ref.read(gymProvider);
-  final lead = gym.leadOf(me);
-  if (lead?.trialAt == null) return;
-  store.set(
-    gym.copyWith(
-      leads: [
-        for (final l in gym.leads)
-          l.id == lead?.id
-              ? Lead(
-                  id: l.id,
-                  name: l.name,
-                  phone: l.phone,
-                  email: l.email,
-                  source: l.source,
-                  stage: LeadStage.contacted,
-                  goal: l.goal,
-                  created: l.created,
-                  note: l.note,
-                  personId: l.personId,
-                )
-              : l,
-      ],
-    ),
-  );
 }
 
 /// How long it takes, what to bring and where to go, for the stub of a ticket.

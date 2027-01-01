@@ -18,6 +18,7 @@ import '../theme/plates.dart';
 import '../theme/tokens.dart';
 import '../theme/type.dart';
 import 'buttons.dart';
+import 'mono.dart';
 import 'screen.dart';
 
 /// A drawn portrait of one person, so lists feel like people without photos.
@@ -55,20 +56,23 @@ class PersonAvatar extends StatelessWidget {
     return Semantics(
       label: words.isEmpty ? null : words,
       image: words.isEmpty ? null : true,
-      child: SpringBuilder(
-        to: present ? 1 : 0,
-        mass: Mass.kg1,
-        builder: (context, dot, _) => CustomPaint(
-          size: Size.square(size),
-          painter: _DiscPainter(
-            look: look,
-            size: size,
-            night: k.isDark,
-            pixelRatio: MediaQuery.devicePixelRatioOf(context),
-            ring: ring,
-            dot: dot,
-            // Bright enough for the dark floor and for light cards.
-            dotColor: const Color(0xFF2FB573),
+      child: Mono.unlessColour(
+        k,
+        SpringBuilder(
+          to: present ? 1 : 0,
+          mass: Mass.kg1,
+          builder: (context, dot, _) => CustomPaint(
+            size: Size.square(size),
+            painter: _DiscPainter(
+              look: look,
+              size: size,
+              night: k.isDark,
+              pixelRatio: MediaQuery.devicePixelRatioOf(context),
+              ring: ring,
+              dot: dot,
+              // Bright enough for the dark floor and for light cards.
+              dotColor: const Color(0xFF2FB573),
+            ),
           ),
         ),
       ),
@@ -112,16 +116,19 @@ class AvatarStack extends StatelessWidget {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          SpringBuilder(
-            to: shown.length.toDouble(),
-            builder: (context, count, _) => CustomPaint(
-              size: Size(math.max(0, count * size * _step + tail), size),
-              painter: _StackPainter(
-                looks: shown,
-                count: count,
-                night: k.isDark,
-                pixelRatio: MediaQuery.devicePixelRatioOf(context),
-                cutLast: more > 0,
+          Mono.unlessColour(
+            k,
+            SpringBuilder(
+              to: shown.length.toDouble(),
+              builder: (context, count, _) => CustomPaint(
+                size: Size(math.max(0, count * size * _step + tail), size),
+                painter: _StackPainter(
+                  looks: shown,
+                  count: count,
+                  night: k.isDark,
+                  pixelRatio: MediaQuery.devicePixelRatioOf(context),
+                  cutLast: more > 0,
+                ),
               ),
             ),
           ),
@@ -164,10 +171,14 @@ class LivingAvatar extends StatefulWidget {
     this.size = 120,
     this.label,
     this.onTap,
+    this.inColour = false,
   });
 
   final AvatarLook look;
   final double size;
+
+  /// Keeps its colours in the new user's app too, for choosing them.
+  final bool inColour;
 
   /// Who this is, for screen readers.
   final String? label;
@@ -233,18 +244,24 @@ class _LivingAvatarState extends State<LivingAvatar>
     child: GestureDetector(
       onTap: _tap,
       child: RepaintBoundary(
-        child: CustomPaint(
-          size: Size.square(widget.size),
-          painter: _LivingPainter(
-            life: _life,
-            look: widget.look,
-            was: _was,
-            night: context.k.isDark,
+        child: _tinted(
+          context.k,
+          CustomPaint(
+            size: Size.square(widget.size),
+            painter: _LivingPainter(
+              life: _life,
+              look: widget.look,
+              was: _was,
+              night: context.k.isDark,
+            ),
           ),
         ),
       ),
     ),
   );
+
+  Widget _tinted(KPalette k, Widget child) =>
+      widget.inColour ? child : Mono.unlessColour(k, child);
 }
 
 /// Lets a person draw themselves: the portrait on top, a row of choices for
@@ -383,6 +400,7 @@ class _AvatarEditorState extends State<AvatarEditor>
                         key: _portrait,
                         look: widget.value,
                         size: _portraitSize,
+                        inColour: true,
                         label: 'Your portrait',
                       )
                     : CustomPaint(

@@ -1,6 +1,7 @@
 import 'package:flutter/widgets.dart';
 
 import '../../../core/core.dart';
+import '../../../core/figure/clips.dart';
 import '../../../core/figure/rig.dart';
 import '../../../data/data.dart';
 import 'step_moments.dart';
@@ -16,7 +17,7 @@ class RepPlayer {
       moments = StepMoments.of(exercise),
       _clock = AnimationController.unbounded(
         vsync: vsync,
-        value: tellingMoment(exercise),
+        value: tellingMoment(exercise.motion),
       ) {
     _look();
     _clock.addListener(_look);

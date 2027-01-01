@@ -98,6 +98,10 @@ class _KScreenState extends State<KScreen> {
   final _offset = ValueNotifier<double>(0);
   ScrollController? _own;
   double _foldAt = 44;
+
+  /// Height of everything above the page, and of the screen.
+  double _heroHeight = 0;
+  double _viewHeight = 0;
   double _bottomHeight = 0;
 
   ValueNotifier<int>? _ping;
@@ -140,6 +144,7 @@ class _KScreenState extends State<KScreen> {
   Widget build(BuildContext context) {
     final k = context.k;
     final media = MediaQuery.of(context);
+    _viewHeight = media.size.height;
     final top = media.padding.top;
     final gutter = KScreen.pagePadding(context);
     final hero = widget.hero != null;
@@ -192,6 +197,7 @@ class _KScreenState extends State<KScreen> {
         SliverToBoxAdapter(
           child: MeasureSize(
             onChange: (s) {
+              _heroHeight = s.height;
               final fold = math.max(8.0, s.height - _barHeight - top - 26);
               if ((fold - _foldAt).abs() > 1) setState(() => _foldAt = fold);
             },
@@ -323,11 +329,17 @@ class _KScreenState extends State<KScreen> {
         AnimatedBuilder(
           animation: _offset,
           builder: (context, child) {
-            final o = math.max(0.0, _offset.value);
-            return Opacity(
-              opacity: (1 - o / math.max(1, _foldAt) * .9).clamp(0, 1),
-              child: Transform.translate(
-                offset: Offset(0, o * .28),
+            // It lags behind the page, but only once its end is in view, so
+            // the page never slides over a button you still have to reach.
+            final below = math.max(0.0, _heroHeight - _viewHeight);
+            final o = math.max(0.0, _offset.value - below);
+            return Transform.translate(
+              offset: Offset(0, o * .28),
+              child: Opacity(
+                opacity: (1 - o / math.max(1, _foldAt - below) * .9).clamp(
+                  0,
+                  1,
+                ),
                 child: child,
               ),
             );
@@ -352,16 +364,18 @@ class _KScreenState extends State<KScreen> {
       style: TextStyle(color: k.onFloor),
       child: IconTheme.merge(
         data: IconThemeData(color: k.onFloor),
-        child: Stack(
-          children: [
-            // Ends a pixel early, so it never shows under the page when the
-            // height falls between two physical pixels.
-            Positioned.fill(
-              bottom: 1,
-              child: RubberFloor(seed: widget.floorSeed),
-            ),
-            content,
-          ],
+        child: ClipRect(
+          child: Stack(
+            children: [
+              // Ends a pixel early, so it never shows under the page when the
+              // height falls between two physical pixels.
+              Positioned.fill(
+                bottom: 1,
+                child: RubberFloor(seed: widget.floorSeed),
+              ),
+              content,
+            ],
+          ),
         ),
       ),
     );

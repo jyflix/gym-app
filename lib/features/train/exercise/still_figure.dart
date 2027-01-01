@@ -10,25 +10,6 @@ import '../../../data/data.dart';
 MotionClip clipOf(Exercise exercise) =>
     motionClips[exercise.motion] ?? motionClips['idle']!;
 
-/// The moment that tells most about a movement, 0 to 1 through its loop: where
-/// the target muscles work hardest, unless another one reads better.
-double tellingMoment(Exercise exercise) =>
-    _moments.putIfAbsent(exercise.motion, () {
-      final clip = clipOf(exercise);
-      final hardest = clip.keys.reduce((a, b) => b.effort > a.effort ? b : a);
-      return hardest.at / (clip.stride ? 2 : 1);
-    });
-
-final _moments = <String, double>{
-  'deadlift': .05,
-  'kettlebell_swing': .5,
-  'dumbbell_curl': .25,
-  'burpee': .74,
-  'box_jump': .3,
-  'jab_cross': .5,
-  'triceps_pushdown': .3,
-};
-
 /// The shortest way from one moment of a loop to another, between -.5 and .5.
 double loopDistance(double from, double to) {
   final d = (to - from) % 1;
@@ -63,7 +44,9 @@ class RepStageState extends State<RepStage>
 
   void _start(Exercise e) {
     if (Motion.reduced(context)) return;
-    _clock.value = _moving.value == e.id ? _phase.value : tellingMoment(e);
+    _clock.value = _moving.value == e.id
+        ? _phase.value
+        : tellingMoment(e.motion);
     _moving.value = e.id;
     _clock.repeat(
       min: 0,
@@ -79,7 +62,7 @@ class RepStageState extends State<RepStage>
     _clock
       ..value = at
       ..animateTo(
-        at + loopDistance(at, tellingMoment(e)),
+        at + loopDistance(at, tellingMoment(e.motion)),
         duration: Motion.slow,
         curve: Motion.enter,
       ).whenComplete(() {
@@ -168,7 +151,7 @@ class StillFigure extends StatefulWidget {
 class _StillFigureState extends State<StillFigure> {
   RepStageState? _stage;
   late Animation<double> _still = AlwaysStoppedAnimation(
-    tellingMoment(widget.exercise),
+    tellingMoment(widget.exercise.motion),
   );
   bool _moves = false;
 
@@ -185,7 +168,7 @@ class _StillFigureState extends State<StillFigure> {
   void didUpdateWidget(StillFigure old) {
     super.didUpdateWidget(old);
     if (old.exercise.id == widget.exercise.id) return;
-    _still = AlwaysStoppedAnimation(tellingMoment(widget.exercise));
+    _still = AlwaysStoppedAnimation(tellingMoment(widget.exercise.motion));
     _moves = _stage?._moving.value == widget.exercise.id;
   }
 
@@ -249,7 +232,7 @@ class FigureHero extends StatelessWidget {
     BuildContext to,
   ) {
     final start = from.findAncestorWidgetOfExactType<FigureHero>()?.phase;
-    final home = tellingMoment(exercise);
+    final home = tellingMoment(exercise.motion);
     return ExcludeSemantics(
       child: LayoutBuilder(
         builder: (context, box) => AnimatedBuilder(

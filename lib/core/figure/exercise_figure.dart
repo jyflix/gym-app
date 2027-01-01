@@ -31,7 +31,7 @@ class ExerciseFigure extends StatefulWidget {
   final String motion;
   final double height;
 
-  /// A figure that never played rests on the hardest moment of its movement. One
+  /// A figure that never played rests on the [tellingMoment] of its movement. One
   /// that is paused stays where it is.
   final bool playing;
   final double speed;
@@ -83,10 +83,7 @@ class _ExerciseFigureState extends State<ExerciseFigure>
     );
     final still = Motion.reduced(context);
     if ((still || !widget.playing) && !_held && _c.value == 0) {
-      // Rest on the hardest moment: the most telling picture of the movement.
-      final keys = _clip.keys;
-      final hardest = keys.reduce((a, b) => b.effort > a.effort ? b : a);
-      _c.value = hardest.at / (_clip.stride ? 2 : 1);
+      _c.value = tellingMoment(widget.motion);
     }
     if (widget.playing && !_held && !still && widget.phase == null) {
       if (!_c.isAnimating) _c.repeat();

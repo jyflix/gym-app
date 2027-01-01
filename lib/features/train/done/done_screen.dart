@@ -11,7 +11,6 @@ import '../../../data/data.dart';
 import '../active_workout.dart';
 import '../plates/program_bar.dart';
 import '../play/night.dart';
-import '../play/smooth_size.dart';
 import 'award_plates.dart';
 import 'comparison.dart';
 import 'feel_picker.dart';

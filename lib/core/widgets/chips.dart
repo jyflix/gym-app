@@ -82,7 +82,7 @@ class KChip extends StatelessWidget {
 
 /// A row of [KChip]s where one is picked. Scrolls sideways and bleeds to the
 /// edges of the screen.
-class ChipBar<T> extends StatelessWidget {
+class ChipBar<T> extends StatefulWidget {
   const ChipBar({
     super.key,
     required this.options,
@@ -103,20 +103,58 @@ class ChipBar<T> extends StatelessWidget {
   final EdgeInsetsGeometry padding;
 
   @override
+  State<ChipBar<T>> createState() => _ChipBarState<T>();
+}
+
+class _ChipBarState<T> extends State<ChipBar<T>> {
+  final _chips = <T, GlobalKey>{};
+
+  @override
+  void initState() {
+    super.initState();
+    _follow(Duration.zero);
+  }
+
+  @override
+  void didUpdateWidget(ChipBar<T> old) {
+    super.didUpdateWidget(old);
+    if (old.value != widget.value) _follow(Motion.slow);
+  }
+
+  /// Brings the chosen chip into view, with its neighbours peeking in.
+  void _follow(Duration duration) =>
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        final chip = _chips[widget.value]?.currentContext;
+        if (!mounted || chip == null) return;
+        final bar = Scrollable.maybeOf(chip, axis: Axis.horizontal)?.position;
+        final box = chip.findRenderObject();
+        if (bar == null || box == null || bar.maxScrollExtent <= 0) return;
+        bar.ensureVisible(
+          box,
+          alignment: .5,
+          duration: Motion.reduced(context) ? Duration.zero : duration,
+          curve: Motion.move,
+        );
+      });
+
+  @override
   Widget build(BuildContext context) => SingleChildScrollView(
     scrollDirection: Axis.horizontal,
     clipBehavior: Clip.none,
-    padding: padding,
+    padding: widget.padding,
     child: Row(
       spacing: Gap.sm,
       children: [
-        for (final o in options)
-          KChip(
-            labelOf(o),
-            selected: o == value,
-            icon: iconOf?.call(o),
-            count: countOf?.call(o),
-            onTap: () => onChanged(o),
+        for (final o in widget.options)
+          KeyedSubtree(
+            key: _chips[o] ??= GlobalKey(),
+            child: KChip(
+              widget.labelOf(o),
+              selected: o == widget.value,
+              icon: widget.iconOf?.call(o),
+              count: widget.countOf?.call(o),
+              onTap: () => widget.onChanged(o),
+            ),
           ),
       ],
     ),

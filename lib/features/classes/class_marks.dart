@@ -3,7 +3,6 @@ import 'dart:math' as math;
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
-import '../../core/figure/clips.dart';
 import '../../core/figure/exercise_figure.dart';
 import '../../data/data.dart';
 import 'class_words.dart';
@@ -141,24 +140,13 @@ class _BarPainter extends CustomPainter {
       old.value != value || old.fill != fill || old.track != track;
 }
 
-/// The athlete holding the hardest moment of a movement, as a small picture.
+/// The athlete holding the most telling moment of a movement, as a small
+/// picture.
 class StillAthlete extends StatelessWidget {
   const StillAthlete(this.motion, {super.key, required this.height});
 
   final String motion;
   final double height;
-
-  static final _peaks = <String, Animation<double>>{};
-
-  /// Where in its loop a movement asks the most of you: its most telling
-  /// picture.
-  static Animation<double> _peakOf(String motion) =>
-      _peaks.putIfAbsent(motion, () {
-        final clip = motionClips[motion];
-        if (clip == null) return kAlwaysDismissedAnimation;
-        final key = clip.keys.reduce((a, b) => b.effort > a.effort ? b : a);
-        return AlwaysStoppedAnimation(key.at / (clip.stride ? 2 : 1));
-      });
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
@@ -167,7 +155,6 @@ class StillAthlete extends StatelessWidget {
       height: height,
       onFloor: false,
       playing: false,
-      phase: _peakOf(motion),
     ),
   );
 }

@@ -164,7 +164,13 @@ class RollingNavBar extends StatelessWidget {
                           Positioned(
                             top: 4,
                             left: slot / 2 + 6,
-                            child: CountBadge(item.badge),
+                            child: k.colourless
+                                ? CountBadge(
+                                    item.badge,
+                                    color: k.onFloor,
+                                    onColor: k.floor,
+                                  )
+                                : CountBadge(item.badge),
                           ),
                       ],
                     ),

@@ -2,27 +2,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 
-/// Takes the colour out of [child].
-///
-/// The new user's app is black and white until they join. The palette takes care
-/// of most things; portraits and the floor map go through this.
-class Mono extends StatelessWidget {
-  const Mono({super.key, required this.child});
-
-  final Widget child;
-
-  static const _grey = ColorFilter.matrix([
-    .2126, .7152, .0722, 0, 0, //
-    .2126, .7152, .0722, 0, 0,
-    .2126, .7152, .0722, 0, 0,
-    0, 0, 0, 1, 0,
-  ]);
-
-  @override
-  Widget build(BuildContext context) =>
-      ColorFiltered(colorFilter: _grey, child: child);
-}
-
 /// Gives [child] the dark palette, whatever the phone is set to. For scenes that
 /// play on the gym floor from edge to edge.
 class Night extends StatelessWidget {
@@ -30,7 +9,11 @@ class Night extends StatelessWidget {
 
   final Widget child;
 
-  static final _theme = buildKTheme(Plate.white, Brightness.dark);
+  static final _theme = buildKTheme(
+    Plate.white,
+    Brightness.dark,
+    colourless: true,
+  );
 
   @override
   Widget build(BuildContext context) => Theme(data: _theme, child: child);
@@ -43,7 +26,11 @@ class Paper extends StatelessWidget {
 
   final Widget child;
 
-  static final _theme = buildKTheme(Plate.white, Brightness.light);
+  static final _theme = buildKTheme(
+    Plate.white,
+    Brightness.light,
+    colourless: true,
+  );
 
   @override
   Widget build(BuildContext context) => Theme(data: _theme, child: child);

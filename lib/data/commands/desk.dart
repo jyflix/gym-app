@@ -2,9 +2,10 @@ import '../../core/format.dart';
 import '../../domain/domain.dart';
 import '../gym_queries.dart';
 import 'base.dart';
+import 'schedule.dart';
 
 /// People who might join, and notes between shifts.
-mixin DeskCommands on GymCommands {
+mixin DeskCommands on GymCommands, ScheduleCommands {
   void _putLead(Lead lead) => set(
     state.copyWith(
       leads: [for (final l in state.leads) l.id == lead.id ? lead : l],
@@ -80,7 +81,8 @@ mixin DeskCommands on GymCommands {
     if (lead == null) {
       throw const GymRule('You are already a member. Just come in!');
     }
-    _putLead(lead.copyWith(stage: LeadStage.trial, trialAt: at));
+    _dropVisit(lead);
+    _putLead(lead.withoutVisit().copyWith(stage: LeadStage.trial, trialAt: at));
     tellRole(
       Role.reception,
       'Tour booked: ${who.name}',
@@ -88,6 +90,33 @@ mixin DeskCommands on GymCommands {
       kind: NoticeKind.booking,
       route: '/desk/leads',
     );
+  }
+
+  /// A new user can't make it after all.
+  void cancelVisit() {
+    final lead = state.leadOf(me.id);
+    final at = lead?.trialAt;
+    if (lead == null || at == null || !lead.stage.isOpen) return;
+    _dropVisit(lead);
+    _putLead(lead.withoutVisit());
+    tellRole(
+      Role.reception,
+      '${lead.name} called their visit off',
+      body: 'It was planned for ${Fmt.dayTime(at)}.',
+      kind: NoticeKind.booking,
+      route: '/desk/leads',
+    );
+  }
+
+  /// There is only one first visit, so a class that was booked for it is given
+  /// back.
+  void _dropVisit(Lead lead) {
+    final session = state.session(lead.sessionId);
+    if (session != null &&
+        session.isOpenAt(now()) &&
+        session.booked.contains(lead.personId)) {
+      cancelBooking(session.id, memberId: lead.personId);
+    }
   }
 
   /// Saves the answers a new user gave, so staff know them before they arrive.

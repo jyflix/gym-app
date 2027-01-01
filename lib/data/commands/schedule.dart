@@ -160,21 +160,7 @@ mixin ScheduleCommands on GymCommands {
       set(
         state.copyWith(
           leads: [
-            for (final l in state.leads)
-              l.id == lead.id
-                  ? Lead(
-                      id: l.id,
-                      name: l.name,
-                      phone: l.phone,
-                      email: l.email,
-                      source: l.source,
-                      stage: LeadStage.contacted,
-                      goal: l.goal,
-                      created: l.created,
-                      note: l.note,
-                      personId: l.personId,
-                    )
-                  : l,
+            for (final l in state.leads) l.id == lead.id ? l.withoutVisit() : l,
           ],
         ),
       );
@@ -388,6 +374,8 @@ mixin ScheduleCommands on GymCommands {
     if (!byStaff && member != me.id) {
       throw const GymRule('You can only book for yourself.');
     }
+    // The front desk plans for everyone, the others for themselves.
+    if (byStaff && staffId != me.id) need(Permission.checkIn);
     final free = state.freeTimes(staffId, start, minutes: minutes);
     if (!free.any((f) => f.isAtSameMomentAs(start))) {
       throw GymRule(
@@ -552,13 +540,28 @@ mixin ScheduleCommands on GymCommands {
   void finishAppointment(String id, {String note = '', bool missed = false}) {
     final a = _appointment(id);
     if (a.staffId != me.id) need(Permission.manageSchedule);
+    if (a.status == AppointmentStatus.cancelled) {
+      throw const GymRule('That session was cancelled.');
+    }
     _putAppointment(
       a.copyWith(
         status: missed ? AppointmentStatus.missed : AppointmentStatus.done,
         note: note.trim(),
       ),
     );
-    if (missed) return;
+    // Writing a better note later is fine, but it only counts once.
+    if (!a.isOpen) return;
+    if (missed) {
+      tell(
+        a.memberId,
+        'We missed you',
+        body:
+            '${a.kind.label} with ${state.person(a.staffId).firstName}, ${Fmt.dayTime(a.start)}. Pick another time when it suits you.',
+        kind: NoticeKind.booking,
+        route: '/member/bookings',
+      );
+      return;
+    }
     addXp(a.memberId, 40);
     tell(
       a.memberId,

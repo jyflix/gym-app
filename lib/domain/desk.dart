@@ -104,6 +104,20 @@ class const Lead({
     sessionId: sessionId ?? this.sessionId,
     personId: personId ?? this.personId,
   );
+
+  /// The first visit is off. They are still interested.
+  Lead withoutVisit() => Lead(
+    id: id,
+    name: name,
+    phone: phone,
+    email: email,
+    source: source,
+    stage: LeadStage.contacted,
+    goal: goal,
+    created: created,
+    note: note,
+    personId: personId,
+  );
 }
 
 /// A note from one shift at the front desk to the next.

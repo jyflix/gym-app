@@ -7,7 +7,6 @@ import '../../core/core.dart';
 import '../../data/data.dart';
 import 'journey.dart';
 import 'late.dart';
-import 'mono.dart';
 import 'start_hero.dart';
 import 'start_made_for_you.dart';
 import 'start_steps.dart';
@@ -67,7 +66,7 @@ class _Start extends ConsumerWidget {
         2 => 'Two plates on, two to go.',
         _ => 'One plate to go, and it is a green one.',
       },
-      leading: const Mono(child: MeButton()),
+      leading: const MeButton(),
       actions: [bell(context, ref), ?_chat(context, ref, me.id)],
       hero: Padding(
         padding: KScreen.pagePadding(context),

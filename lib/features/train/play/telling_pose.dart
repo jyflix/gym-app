@@ -4,16 +4,6 @@ import '../../../core/core.dart';
 import '../../../core/figure/clips.dart';
 import '../../../core/figure/exercise_figure.dart';
 
-/// Moment of the loop that says most about a movement: where it is hardest.
-double tellingMoment(String motion) {
-  final clip = motionClips[motion] ?? motionClips['idle']!;
-  var best = clip.keys.first;
-  for (final key in clip.keys) {
-    if (key.effort > best.effort) best = key;
-  }
-  return best.at / (clip.stride ? 2 : 1);
-}
-
 /// The athlete holding the most telling pose of a movement, as a small square
 /// picture.
 ///

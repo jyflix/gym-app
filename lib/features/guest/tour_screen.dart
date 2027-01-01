@@ -10,7 +10,6 @@ import '../../core/core.dart';
 import '../../core/figure/floor_map.dart';
 import '../../data/data.dart';
 import 'journey.dart';
-import 'mono.dart';
 import 'tour_card.dart';
 import 'turn.dart';
 
@@ -98,7 +97,7 @@ class _TourScreenState extends ConsumerState<TourScreen> {
     final size = MediaQuery.sizeOf(context);
     return KScreen(
       title: 'Look around',
-      leading: const Mono(child: MeButton()),
+      leading: const MeButton(),
       actions: [bell(context, ref)],
       controller: _scroll,
       hero: Column(

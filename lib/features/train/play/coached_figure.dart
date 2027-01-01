@@ -7,7 +7,6 @@ import '../../../core/figure/clips.dart';
 import '../../../core/figure/exercise_figure.dart';
 import '../../../core/figure/rig.dart';
 import '../../../data/data.dart';
-import 'telling_pose.dart';
 
 /// The athlete doing an exercise, as big as there is room for, with the coach's
 /// cue for each part of the movement above.

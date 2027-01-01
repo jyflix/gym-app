@@ -34,9 +34,14 @@ class KPalette extends ThemeExtension<KPalette> {
     required this.bad,
     required this.badSoft,
     required this.series,
+    this.colourless = false,
   });
 
-  factory KPalette.of(Plate plate, Brightness brightness) {
+  factory KPalette.of(
+    Plate plate,
+    Brightness brightness, {
+    bool colourless = false,
+  }) {
     final light = brightness == Brightness.light;
     final mono = plate == Plate.white;
     const inkL = Color(0xFF14171B);
@@ -47,6 +52,7 @@ class KPalette extends ThemeExtension<KPalette> {
     return KPalette(
       brightness: brightness,
       plate: plate,
+      colourless: colourless,
       bg: light ? const Color(0xFFECEEF0) : const Color(0xFF0E1012),
       surface: surface,
       raised: light ? const Color(0xFFFFFFFF) : const Color(0xFF24282E),
@@ -95,6 +101,9 @@ class KPalette extends ThemeExtension<KPalette> {
 
   final Brightness brightness;
   final Plate plate;
+
+  /// Nothing has a colour, not even people: the new user's app until they join.
+  final bool colourless;
 
   /// Page background: chalk in light mode, rubber in dark mode.
   final Color bg;
@@ -156,6 +165,7 @@ class KPalette extends ThemeExtension<KPalette> {
     return KPalette(
       brightness: t < .5 ? brightness : other.brightness,
       plate: t < .5 ? plate : other.plate,
+      colourless: t < .5 ? colourless : other.colourless,
       bg: c(bg, other.bg),
       surface: c(surface, other.surface),
       raised: c(raised, other.raised),

@@ -513,7 +513,11 @@ class FigureStyle {
   factory FigureStyle.onFloor(KPalette k) => FigureStyle(
     near: const Color(0xFFF1F4F6),
     far: const Color(0xFF858E99),
-    glow: k.plate == Plate.white ? const Color(0xFFFFB02E) : k.accent,
+    glow: k.colourless
+        ? const Color(0xFF97A1AC)
+        : k.plate == Plate.white
+        ? const Color(0xFFFFB02E)
+        : k.accent,
     band: k.plate == Plate.white ? const Color(0xFF69727D) : k.accent,
     steel: const Color(0xFFB9C1CA),
     steelDark: const Color(0xFF6C7580),
@@ -531,7 +535,11 @@ class FigureStyle {
       : FigureStyle(
           near: const Color(0xFF262B32),
           far: const Color(0xFF9AA3AE),
-          glow: k.plate == Plate.white ? const Color(0xFFF0980C) : k.accent,
+          glow: k.colourless
+              ? const Color(0xFF7E8894)
+              : k.plate == Plate.white
+              ? const Color(0xFFF0980C)
+              : k.accent,
           band: k.plate == Plate.white ? const Color(0xFFC3CAD2) : k.accent,
           steel: const Color(0xFF8A939E),
           steelDark: const Color(0xFF5B646F),

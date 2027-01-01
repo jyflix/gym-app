@@ -9,7 +9,6 @@ import '../plates/loaded_bar.dart';
 import 'countdown.dart';
 import 'dial.dart';
 import 'floor_button.dart';
-import 'smooth_size.dart';
 
 /// The numbers of the set that is up: kilos, reps, and the bar they belong to.
 /// When an exercise is over it lists what was done instead.

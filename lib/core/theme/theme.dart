@@ -3,14 +3,19 @@ import 'package:cupertino_ui/cupertino_ui.dart'
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../motion/page_slab.dart';
 import 'palette.dart';
 import 'plates.dart';
 import 'tokens.dart';
 import 'type.dart';
 
 /// Builds the Material theme for one role plate and one brightness.
-ThemeData buildKTheme(Plate plate, Brightness brightness) {
-  final k = KPalette.of(plate, brightness);
+ThemeData buildKTheme(
+  Plate plate,
+  Brightness brightness, {
+  bool colourless = false,
+}) {
+  final k = KPalette.of(plate, brightness, colourless: colourless);
   final scheme = ColorScheme(
     brightness: brightness,
     primary: k.accent,
@@ -82,11 +87,12 @@ ThemeData buildKTheme(Plate plate, Brightness brightness) {
     iconTheme: IconThemeData(color: k.ink, size: 22),
     pageTransitionsTheme: const PageTransitionsTheme(
       builders: {
-        // Live pages, not snapshots: our screens animate in while they arrive.
-        TargetPlatform.android: PredictiveBackPageTransitionsBuilder(
-          allowSnapshotting: false,
-        ),
+        TargetPlatform.android: SlabPageTransitionsBuilder(),
         TargetPlatform.iOS: CupertinoPageTransitionsBuilder(),
+        // For the web preview on a computer.
+        TargetPlatform.linux: SlabPageTransitionsBuilder(),
+        TargetPlatform.macOS: SlabPageTransitionsBuilder(),
+        TargetPlatform.windows: SlabPageTransitionsBuilder(),
       },
     ),
     appBarTheme: AppBarTheme(

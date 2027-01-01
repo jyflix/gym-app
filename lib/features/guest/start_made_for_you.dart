@@ -6,7 +6,6 @@ import '../../core/core.dart';
 import '../../core/figure/exercise_figure.dart';
 import '../../core/widgets/avatar.dart';
 import '../../data/data.dart';
-import 'mono.dart';
 import 'suggestion.dart';
 
 /// The programme, the coach and the plan that fit someone's answers.
@@ -45,7 +44,7 @@ class MadeForYou extends ConsumerWidget {
             KRow(
               title: coach.name,
               subtitle: gym.staff[coach.id]?.title,
-              leading: Mono(child: PersonAvatar(look: coach.look, size: 42)),
+              leading: PersonAvatar(look: coach.look, size: 42),
               onTap: () => showCoach(context, coach, gym.staff[coach.id]),
             ),
           if (plan != null)

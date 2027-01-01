@@ -306,6 +306,50 @@ void main() {
     );
 
     test(
+      'a first visit can move, and be called off',
+      () => club(Persona.guest, (c, store) async {
+        Lead lead() => c.read(gymProvider).leadOf(Persona.guest)!;
+        final klass = c
+            .read(gymProvider)
+            .sessions
+            .firstWhere((s) => s.isOpenAt(evening) && !s.isFull);
+        store.bookClass(klass.id);
+        expect(lead().sessionId, klass.id);
+
+        // A tour instead: the spot in the class is free again.
+        final day = evening.add(const Duration(days: 2));
+        store.requestVisit(day);
+        expect(lead().trialAt, day);
+        expect(lead().sessionId, isNull);
+        expect(
+          c.read(gymProvider).session(klass.id)!.booked,
+          isNot(contains(Persona.guest)),
+        );
+
+        store.cancelVisit();
+        expect(lead().trialAt, isNull);
+        expect(lead().stage, LeadStage.contacted);
+        expect(
+          c.read(gymProvider).noticesFor(Persona.reception).first.title,
+          'Zoya Kapoor called their visit off',
+        );
+      }),
+    );
+
+    test(
+      'a coach who was picked before joining hears about it',
+      () => club(Persona.guest, (c, store) async {
+        final p = c.read(gymProvider).profileOf(Persona.guest);
+        store
+          ..saveProfile(p.copyWith(trainerId: 't_kabir'))
+          ..buyPlan('coached', PayMethod.card);
+        final g = c.read(gymProvider);
+        expect(g.profileOf(Persona.guest).trainerId, 't_kabir');
+        expect(g.noticesFor('t_kabir').first.title, 'New client: Zoya Kapoor');
+      }),
+    );
+
+    test(
       'bad codes explain themselves',
       () => club(Persona.guest, (c, store) async {
         expect(
@@ -576,6 +620,68 @@ void main() {
       c.read(sessionProvider.notifier).enter(Persona.member);
       store.cancelAppointment(a.id);
       expect(c.read(gymProvider).profileOf(Persona.member).ptCredits, credits);
+    }),
+  );
+
+  test(
+    'a session counts once, and a missed one is told',
+    () => club(Persona.trainer, (c, store) async {
+      final g = c.read(gymProvider);
+      final open = [
+        for (final a in g.appointmentsOf(Persona.trainer))
+          if (a.status == AppointmentStatus.confirmed) a,
+      ];
+      final who = open[0].memberId;
+      final xp = g.profileOf(who).xp;
+      store
+        ..finishAppointment(open[0].id, note: 'Good.')
+        ..finishAppointment(open[0].id, note: 'Good. Add 2.5 kg.');
+      expect(c.read(gymProvider).profileOf(who).xp, xp + 40);
+      expect(
+        c.read(gymProvider).appointment(open[0].id)!.note,
+        'Good. Add 2.5 kg.',
+      );
+      store.finishAppointment(open[1].id, missed: true);
+      expect(
+        c.read(gymProvider).noticesFor(open[1].memberId).first.title,
+        'We missed you',
+      );
+    }),
+  );
+
+  test(
+    'only the front desk plans for other people',
+    () => club(Persona.technician, (c, store) async {
+      final day = evening.add(const Duration(days: 1));
+      final at = c.read(gymProvider).freeTimes(Persona.trainer, day).first;
+      expect(
+        () => store.planAppointment(
+          staffId: Persona.trainer,
+          memberId: 'm_grace',
+          start: at,
+        ),
+        throwsRule('can\'t do this'),
+      );
+      c.read(sessionProvider.notifier).enter(Persona.reception);
+      store.planAppointment(
+        staffId: Persona.trainer,
+        memberId: 'm_grace',
+        start: at,
+      );
+    }),
+  );
+
+  test(
+    'starting over forgets what this device kept',
+    () => club(Persona.guest, (c, store) async {
+      c
+          .read(prefsProvider.notifier)
+          .change((p) => p.copyWith(toured: ['studio'], haptics: false));
+      store.resetDemo();
+      expect(c.read(prefsProvider).toured, isEmpty);
+      expect(c.read(prefsProvider).haptics, isFalse);
+      expect(c.read(sessionProvider).personId, isNull);
+      expect(c.read(demoRoundProvider), 1);
     }),
   );
 

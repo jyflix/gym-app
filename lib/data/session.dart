@@ -33,6 +33,17 @@ final sessionProvider = NotifierProvider<SessionStore, Session>(
   SessionStore.new,
 );
 
+/// Goes up when the demo starts over. Whoever keeps something per person outside
+/// the club, such as a running workout, lets go of it then.
+class DemoRound extends Notifier<int> {
+  @override
+  int build() => 0;
+
+  void next() => state++;
+}
+
+final demoRoundProvider = NotifierProvider<DemoRound, int>(DemoRound.new);
+
 /// The signed-in person, kept up to date. Null when signed out.
 final meProvider = Provider<Person?>((ref) {
   final id = ref.watch(sessionProvider.select((s) => s.personId));

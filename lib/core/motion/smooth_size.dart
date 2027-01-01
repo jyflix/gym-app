@@ -1,6 +1,6 @@
-import 'package:material_ui/material_ui.dart';
+import 'package:flutter/widgets.dart';
 
-import '../../../core/core.dart';
+import 'springs.dart';
 
 /// Grows and shrinks along with its child. Jumps for people who asked for less
 /// motion.

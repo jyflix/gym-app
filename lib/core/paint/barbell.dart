@@ -307,6 +307,15 @@ class BarbellPainter extends CustomPainter {
           const [0, .16, .72, 1],
         ),
     );
+    // White plates get an edge, or they vanish on a light card.
+    if (plate.fill.computeLuminance() > .7) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(r.deflate(.5), radius),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..color = const Color(0xFF7D8792).withValues(alpha: alpha * .8),
+      );
+    }
     // Groove where the lip meets the face.
     final groove = Paint()
       ..color = dark.withValues(alpha: alpha * .75)

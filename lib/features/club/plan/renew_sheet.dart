@@ -138,11 +138,7 @@ class _PlansState extends State<_Plans> {
       builder: (context, _) {
         final choice = widget.choice;
         final plan = choice.plan;
-        final until = DateTime(
-          widget.base.year,
-          widget.base.month + plan.months,
-          widget.base.day,
-        );
+        final until = addMonths(widget.base, plan.months);
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
+import '../../../core/figure/clips.dart';
 import '../../../core/figure/exercise_figure.dart';
 import '../../../data/data.dart';
 import '../exercise/still_figure.dart';
@@ -205,7 +206,7 @@ class _Caption extends StatelessWidget {
 /// moment of the movement: whole reps, from the most telling pose and back.
 class _Scene extends Animatable<double> {
   _Scene(this.day, this.exercise)
-    : _from = tellingMoment(exercise),
+    : _from = tellingMoment(exercise.motion),
       reps = math.max(1, (2.4 / clipOf(exercise).seconds).round());
 
   /// The first lifts of every day, or only the first one when there are many.

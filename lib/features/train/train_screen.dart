@@ -12,7 +12,6 @@ import 'active_workout.dart';
 import 'plates/program_bar.dart';
 import 'play/floor_button.dart';
 import 'play/running_bar.dart';
-import 'play/smooth_size.dart';
 import 'play/telling_pose.dart';
 
 /// What my training is like: the programme and how far along it is, which

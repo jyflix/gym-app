@@ -6,7 +6,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../core/core.dart';
 import '../../core/widgets/avatar.dart';
 import '../../data/data.dart';
-import 'mono.dart';
 import 'suggestion.dart';
 
 /// The end of the questions. Three plates roll in while the plan is put
@@ -87,7 +86,7 @@ class _QuizResultState extends ConsumerState<QuizResult>
         ),
       if (coach != null)
         (
-          mark: Mono(child: PersonAvatar(look: coach.look, size: 58)),
+          mark: PersonAvatar(look: coach.look, size: 58),
           label: 'Your coach',
           title: coach.name,
           why:
