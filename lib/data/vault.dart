@@ -8,8 +8,12 @@ import 'package:shared_preferences/shared_preferences.dart';
 abstract interface class Vault {
   /// Everything that was saved under keys that start with [prefix].
   Future<Map<String, String>> readAll([String prefix = '']);
-  Future<void> write(String key, String value);
-  Future<void> clear();
+
+  /// Says whether it worked. What didn't has to be written again later.
+  Future<bool> write(String key, String value);
+
+  /// Forgets everything except what is kept under [keep].
+  Future<void> clear({Set<String> keep = const {}});
 }
 
 /// Keeps data on the device.
@@ -17,6 +21,10 @@ class DeviceVault implements Vault {
   static const _prefix = 'knurl.';
 
   final _prefs = SharedPreferencesAsync();
+
+  /// Reading failed at the start. What is there may be fine the next time, so
+  /// nothing may be written over it.
+  bool _unread = false;
 
   Future<Set<String>> _keys([String prefix = '']) async => {
     for (final k in await _prefs.getKeys())
@@ -35,23 +43,32 @@ class DeviceVault implements Vault {
     } catch (e) {
       // Storage can be blocked, for example in a private browser window.
       debugPrint('KNURL could not read saved data: $e');
+      if (prefix.isEmpty) _unread = true;
       return const {};
     }
   }
 
   @override
-  Future<void> write(String key, String value) async {
+  Future<bool> write(String key, String value) async {
+    if (_unread) return false;
     try {
       await _prefs.setString('$_prefix$key', value);
+      return true;
     } catch (e) {
       debugPrint('KNURL could not save $key: $e');
+      return false;
     }
   }
 
   @override
-  Future<void> clear() async {
+  Future<void> clear({Set<String> keep = const {}}) async {
+    if (_unread) return;
     try {
-      await _prefs.clear(allowList: await _keys());
+      await _prefs.clear(
+        allowList: (await _keys()).difference({
+          for (final key in keep) '$_prefix$key',
+        }),
+      );
     } catch (e) {
       debugPrint('KNURL could not clear saved data: $e');
     }
@@ -71,8 +88,12 @@ class MemoryVault implements Vault {
   };
 
   @override
-  Future<void> write(String key, String value) async => data[key] = value;
+  Future<bool> write(String key, String value) async {
+    data[key] = value;
+    return true;
+  }
 
   @override
-  Future<void> clear() async => data.clear();
+  Future<void> clear({Set<String> keep = const {}}) async =>
+      data.removeWhere((key, _) => !keep.contains(key));
 }

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/physics.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
@@ -42,7 +43,7 @@ Future<void> showAward(
 }
 
 /// The plate in front of you, over a darkened wall.
-class CoinStage extends StatefulWidget {
+class CoinStage extends ConsumerStatefulWidget {
   const CoinStage({
     super.key,
     required this.award,
@@ -59,10 +60,10 @@ class CoinStage extends StatefulWidget {
   final Animation<double> flight;
 
   @override
-  State<CoinStage> createState() => _CoinStageState();
+  ConsumerState<CoinStage> createState() => _CoinStageState();
 }
 
-class _CoinStageState extends State<CoinStage>
+class _CoinStageState extends ConsumerState<CoinStage>
     with SingleTickerProviderStateMixin {
   /// Turned by hand, in radians, on top of the flight.
   late final _hand = AnimationController.unbounded(vsync: this, value: 0);
@@ -204,6 +205,9 @@ class _CoinStageState extends State<CoinStage>
                               plate: missing ? Plate.steel : widget.award.plate,
                               icon: widget.award.icon,
                               name: widget.award.label,
+                              club: ref.watch(
+                                gymProvider.select((g) => g.info.name),
+                              ),
                               kilos: widget.award.plate.kg,
                               rule: widget.award.rule,
                               angle: _angle,
@@ -275,6 +279,7 @@ class CoinPainter extends CustomPainter {
     required this.plate,
     required this.icon,
     required this.name,
+    required this.club,
     required this.kilos,
     required this.rule,
     required this.angle,
@@ -283,6 +288,7 @@ class CoinPainter extends CustomPainter {
   final Plate plate;
   final IconData icon;
   final String name;
+  final String club;
   final int kilos;
   final String rule;
 
@@ -334,7 +340,7 @@ class CoinPainter extends CustomPainter {
       canvas.translate(-r, -r);
       PlatePainter(
         plate: plate,
-        top: front ? name.toUpperCase() : 'KNURL',
+        top: (front ? name : club).toUpperCase(),
         bottom: '$kilos KG',
         hub: false,
       ).paint(canvas, Size.square(r * 2));

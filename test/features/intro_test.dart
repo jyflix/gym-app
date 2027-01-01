@@ -71,7 +71,7 @@ void main() {
         expect(find.text('What should we call you?'), findsOneWidget);
 
         await tester.enterText(find.byType(TextField).first, 'Noor Ali');
-        await tester.enterText(find.byType(TextField).last, '98765 43210');
+        await tester.enterText(find.byType(TextField).last, '55500 43210');
         await tester.tap(find.text('Continue'));
         await tester.pump();
         await fillCode(tester);
@@ -155,7 +155,7 @@ void main() {
         await tester.pumpWidget(app);
         await tester.beat(1200);
         await tester.enterText(find.byType(TextField).first, 'Noor Ali');
-        await tester.enterText(find.byType(TextField).last, '98765 43210');
+        await tester.enterText(find.byType(TextField).last, '55500 43210');
         for (final looks in [false, true]) {
           await tester.tap(find.text('Continue'));
           await tester.pump();
@@ -168,7 +168,7 @@ void main() {
           await tester.binding.handlePopRoute();
           await tester.beat(800);
           expect(find.text('Noor Ali'), findsOneWidget);
-          expect(find.text('98765 43210'), findsOneWidget);
+          expect(find.text('55500 43210'), findsOneWidget);
         }
       },
     );

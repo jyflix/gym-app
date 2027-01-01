@@ -44,11 +44,11 @@ They all work on the same data, so things you do in one role show up in the othe
 - A member reports a broken treadmill. The technician gets a job, the floor map shows a marker, and the member hears when it is fixed.
 - Someone cancels a class. The first person on the waiting list gets the spot and a notice.
 - A trainer assigns a programme. It is on the member's Today screen, and when they finish a workout the trainer sees the new record.
-- The owner takes "Take payments" away from the front desk. The till locks at once.
+- The owner takes "Take payments and sell" away from the front desk. The till locks at once.
 
 ## What makes it move
 
-- **Everything has mass.** Every animation uses one of four springs, named after plates from 1 to 25 kg.
+- **Everything has mass.** What has weight moves on one of four springs, named after plates from 1 to 25 kg.
 - **The tab bar is a bar.** The selected tab is a plate that rolls along it, turning exactly as far as it travels.
 - **Changing role** rolls that role's plate over the screen, then flies you through the hole in its middle.
 - **An animated athlete** demonstrates more than 40 movements. It is drawn in code from joint angles, its working muscles light up, and the bar leaves its path behind.
@@ -59,8 +59,9 @@ Nothing is a video or a Lottie file. It is all Flutter, so it stays sharp, small
 
 ## Make it yours
 
-- Name, address, hours, capacity and currency: sign in as the owner, then **Control → Club details**.
-- First-day content (plans, classes, timetable, staff, members): `lib/data/seed/`.
+- Name, address, phone, hours, capacity and currency: sign in as the owner, then **Control → Club details**. The name of the app itself is in `android/app/src/main/AndroidManifest.xml`, `ios/Runner/Info.plist` and `lib/app/app.dart`, and it is painted on the floor of the miniature club in `lib/core/figure/floor_map_scene.dart`.
+- The words and prices of the demo: `lib/data/seed/catalog.dart`.
+- A club of your own: let `seedGym` in `lib/data/seed/seed.dart` return `GymState.empty.copyWith(people: …, staff: …, plans: …)`. The rest of that folder tells one long story about the same people, so it can't take others. A phone that already has a club shows the new one after **Hold to start over**.
 - Exercises and foods: `lib/data/exercises.dart`, `lib/data/foods.dart`.
 - Colours, type and springs: `lib/core/theme/`, `lib/core/motion/springs.dart`.
 
@@ -77,8 +78,9 @@ The app is complete on one phone. To run a real gym with it you need a server. F
    - The demo accounts: the `/rack` route in `lib/features/intro/routes.dart` and `lib/app/router.dart`, and the links to it in `welcome_screen.dart` and `login_screen.dart` next to it.
    - "Step into another role" on the profile: `lib/features/common/role_rail.dart`.
    - "Hold to start over": `lib/features/common/settings_screen.dart` and `lib/features/owner/club/club_screen.dart`.
-   - The made-up visits and replies: `liveClubProvider` in `lib/main.dart`, and its switch in the same settings screen. `_catchUp` in `lib/data/gym_store.dart` also fills in visitor numbers for past days: count real visits instead.
-   - The first-day club in `lib/data/seed/`: start from your own people and prices.
+   - The made-up visits and replies: `liveClubProvider` in `lib/main.dart`, and its switch in the same settings screen. When the app opens after a while, `_catchUp` in `lib/data/gym_store.dart` also makes up visitor numbers for the days in between, lets a crowd in (`arrivals`) and books it into new classes (`extendTimetable`): count real visits and bookings instead.
+   - "Try it with" in `lib/features/desk/scan/scan_foot.dart`, for scanning without a camera.
+   - The first-day club in `lib/data/seed/`: start from your own people, as above.
 
 Permissions are checked on the phone today. A server must check them again.
 
@@ -93,7 +95,7 @@ flutter test
 
 More than 900 tests cover the club's rules, every route guard, the main flows of each role, and whether every screen fits phones from 320 px to a tablet with larger text. One of them plays random commands of all roles against the rules; give it more with `--dart-define=STEPS=2500 --dart-define=CLUBS=16`.
 
-With a phone connected or an emulator running, this walks through the finished app by what a screen reader says, and leaves pictures in `build/phone`:
+With a phone connected or an emulator running, this walks through the finished app by what a screen reader says, and leaves pictures in `build/phone`. It starts from a fresh app, so it removes the club that was on that phone:
 
 ```bash
 flutter build apk --release
@@ -105,7 +107,7 @@ python3 tool/try_on_android.py build/app/outputs/flutter-apk/app-release.apk
 
 CI does that on an Android emulator and takes a similar walk on an iPhone simulator (`flutter test integration_test`). It also builds the APK, which you can download from the run's summary, and the iOS app.
 
-Each CI run signs the APK with a new key, so Android won't install it over an earlier one: uninstall that first, which also clears the club on that phone. To update in place, save a debug keystore as the repository secret `DEBUG_KEYSTORE` (`base64 ~/.android/debug.keystore`).
+Each CI run signs the APK with a new key, so Android won't install it over an earlier one: uninstall that first, which also clears the club on that phone. To update in place, save a debug keystore as the repository secret `DEBUG_KEYSTORE` (`base64 -i ~/.android/debug.keystore`).
 
 ## Credits
 

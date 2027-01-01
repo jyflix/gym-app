@@ -24,6 +24,7 @@ bool programIsOver(GymState g, String memberId) {
 class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
   /// Workouts by person, for when someone switches accounts half way.
   final Map<String, ActiveWorkout> _kept = {};
+  int _round = 0;
   bool _loaded = false;
   Future<void> _ready = Future.value();
 
@@ -37,18 +38,15 @@ class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
   @override
   ActiveWorkout? build() {
     final me = ref.watch(sessionProvider.select((s) => s.personId));
-    ref.listen(demoRoundProvider, (_, _) => _forgetAll());
+    final round = ref.watch(demoRoundProvider);
+    if (round != _round) {
+      // The club started over, and with it everything on the device.
+      _round = round;
+      _loaded = true;
+      _kept.clear();
+    }
     if (!_loaded) _ready = _load();
     return _kept[me];
-  }
-
-  void _forgetAll() {
-    final vault = ref.read(bootProvider).vault;
-    for (final id in _kept.keys) {
-      vault.write('$_key$id', '');
-    }
-    _kept.clear();
-    state = null;
   }
 
   /// Done once workouts from before the last start have been read.
@@ -56,14 +54,18 @@ class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
 
   Future<void> _load() async {
     final saved = await ref.read(bootProvider).vault.readAll(_key);
+    // The club started over in the meantime.
+    if (_loaded) return;
     _loaded = true;
+    final gym = ref.read(gymProvider);
     for (final MapEntry(:key, :value) in saved.entries) {
       if (value.isEmpty) continue;
+      final id = key.substring(_key.length);
       try {
-        _kept.putIfAbsent(
-          key.substring(_key.length),
-          () => ActiveWorkout.fromJson((jsonDecode(value) as Map).cast()),
-        );
+        final w = ActiveWorkout.fromJson((jsonDecode(value) as Map).cast());
+        // The club got it, and then the phone died.
+        final done = gym.workoutsOf(id).any((log) => log.start == w.start);
+        if (!done) _kept.putIfAbsent(id, () => w);
       } catch (_) {
         // Written by another version. Nothing else depends on it.
       }
@@ -143,8 +145,20 @@ class ActiveWorkoutStore extends Notifier<ActiveWorkout?> {
     );
   });
 
-  /// Forgets the workout, after it was saved or to throw it away.
+  /// Throws the workout away.
   void drop() => _put(null);
+
+  /// Lets go of the workout after the club has got it. The copy on the device
+  /// goes last: if the phone dies in between, the workout is there.
+  Future<void> handedOver() async {
+    final me = _me;
+    if (me == null) return;
+    _kept.remove(me);
+    state = null;
+    final vault = ref.read(bootProvider).vault;
+    await ref.read(gymSaverProvider).flush();
+    if (!_kept.containsKey(me)) await vault.write('$_key$me', '');
+  }
 
   // The set in front of you ---------------------------------------------------
 

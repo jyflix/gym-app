@@ -384,7 +384,7 @@ void main() {
           await tester.tap(find.text('Details'));
           await pass(tester);
           await tester.enterText(field('Name'), 'Aarav M. Mehta');
-          await tester.enterText(field('Emergency contact'), 'Kiran, 98450');
+          await tester.enterText(field('Emergency contact'), 'Kiran, 55500');
           await pass(tester);
 
           await tester.tap(find.text('Training'));
@@ -399,7 +399,7 @@ void main() {
           final profile = stage.gym.profileOf(Persona.member);
           expect(me.name, 'Aarav M. Mehta');
           expect(me.role, Role.member);
-          expect(profile.emergency, 'Kiran, 98450');
+          expect(profile.emergency, 'Kiran, 55500');
           expect(profile.weeklyGoal, 5);
           expect(profile.eating, Eating.vegan);
           // What others keep about them is untouched.

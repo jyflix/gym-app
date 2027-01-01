@@ -354,4 +354,51 @@ void main() {
       },
     );
   });
+
+  testWidgets('a new name for the club reaches everyone', (tester) async {
+    await onApp(
+      tester,
+      as: Persona.owner,
+      body: (c, app) async {
+        await tester.pumpWidget(app);
+        final club = Club(tester, c);
+        club.store.saveInfo(
+          club.gym.info.copyWith(
+            name: 'Iron House',
+            phone: '+91 55500 77777',
+            email: 'hi@ironhouse.example',
+          ),
+        );
+        club.be(Persona.reception);
+        final noor = club.store.registerMember(
+          name: 'Noor Ali',
+          phone: '+91 55500 00001',
+          planId: 'halfyear',
+          method: PayMethod.card,
+        );
+        expect([
+          for (final n in club.gym.notices)
+            if (n.to == noor.id) n.title,
+        ], contains('Welcome to Iron House'));
+        expect(club.gym.feed.first.text, 'Joined Iron House. Say hello!');
+
+        await club.open(
+          Persona.reception,
+          '/desk/receipt/${club.gym.payments.first.id}',
+        );
+        expect(find.text('Iron House'), findsOneWidget);
+        expect(find.textContaining('hi@ironhouse.example'), findsOneWidget);
+
+        final plates = find.byWidgetPredicate(
+          (w) => w is PlateDisc && w.top == 'IRON HOUSE',
+        );
+        await club.open(Persona.guest, '/start/plans');
+        expect(plates, findsWidgets);
+        c.read(sessionProvider.notifier).leave();
+        c.read(routerProvider).go('/welcome');
+        await tester.beat(1500);
+        expect(find.text('Iron House'), findsOneWidget);
+      },
+    );
+  });
 }

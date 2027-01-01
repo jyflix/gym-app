@@ -206,7 +206,7 @@ class _DayState extends State<_Day> with SingleTickerProviderStateMixin {
                           scale: .94,
                           radius: 10,
                           child: Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+                            padding: const EdgeInsets.fromLTRB(12, 14, 0, 14),
                             child: Text(
                               'Mark all as read',
                               style: KType.label.tint(k.accentInk),

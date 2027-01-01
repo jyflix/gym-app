@@ -115,7 +115,7 @@ class _Programme extends ConsumerWidget {
                   scale: .94,
                   radius: 12,
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+                    padding: const EdgeInsets.fromLTRB(12, 14, 0, 14),
                     child: Row(
                       children: [
                         Text(

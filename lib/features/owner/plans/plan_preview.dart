@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../../shared/club_plate.dart';
 import '../control/parts.dart';
 import 'plan_plate.dart';
 
@@ -51,10 +52,8 @@ class PlanPreview extends StatelessWidget {
                 builder: (context, share, _) => AnimatedOpacity(
                   duration: Motion.slow,
                   opacity: plan.active ? 1 : .35,
-                  child: PlateDisc(
-                    plate: Plate.white,
+                  child: ClubPlate(
                     size: _plate * share,
-                    top: 'KNURL',
                     bottom: Fmt.count(months, 'MONTH', 'MONTHS'),
                     turn: (share - 1) * .6,
                   ),

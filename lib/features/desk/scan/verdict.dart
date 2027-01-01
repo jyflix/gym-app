@@ -121,7 +121,10 @@ class const Verdict(
 Verdict judgeCode(GymState gym, String code, DateTime at) {
   final pass = readPass(code);
   if (pass == null) {
-    return const Verdict(Ruling.notAPass, reason: 'That is not a KNURL pass.');
+    return const Verdict(
+      Ruling.notAPass,
+      reason: 'That is not one of our passes.',
+    );
   }
   final who = gym.personOrNull(pass.personId);
   if (who == null) {

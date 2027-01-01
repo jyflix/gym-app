@@ -77,7 +77,7 @@ class TodayHero extends ConsumerWidget {
         radius: 12,
         scale: .94,
         child: Padding(
-          padding: const EdgeInsets.fromLTRB(12, 12, 0, 12),
+          padding: const EdgeInsets.fromLTRB(12, 14, 0, 14),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

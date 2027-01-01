@@ -37,7 +37,7 @@ import 'package:material_ui/material_ui.dart'; // Material. Never flutter/materi
 
 `bg` page · `surface` cards · `raised` above cards · `sunken` wells and tracks · `ink` / `muted` / `faint` text (faint is for hints only) · `line` hairlines · `accent` + `onAccent` role fill · `accentInk` role colour as text · `accentSoft` quiet tint · `floor`, `floorRaised`, `onFloor`, `onFloorMuted`, `floorAccent` for the dark rubber floor · `good/warn/bad` + `…Soft` · `series` chart colours in fixed order.
 
-Never write a hex colour in a feature. Check both themes.
+Don't write hex colours in a feature, unless it is a thing that looks the same in any light, such as paper or steel. Check both themes.
 
 ### Type: `KType`
 
@@ -93,7 +93,7 @@ Pick the weight a thing would have, and use that spring everywhere it moves.
 
 - `SpringBuilder(to: x, builder: (context, v, child) => ...)` animates any number with a spring and keeps its speed when `to` changes. This is the workhorse. Prefer it to curves.
 - `Reveal(index: i, child:)` entrance stagger. `KScreen` children already have it.
-- `Pressable(onTap:, child:)` for every custom tap target. Never `InkWell` or a bare `GestureDetector`.
+- `Pressable(onTap:, child:)` for every custom tap target. Never `InkWell`. A bare `GestureDetector` is for things that are dragged or that move by themselves, and then needs its own `Semantics`.
 - `CrossFade` to swap one text or picture for the next. Never `AnimatedSwitcher`: it breaks when someone goes back before the fade is through.
 - `FlexText` for a headline that stretches in, `RollingNumber` for any number that changes, `controller.springTo(target, mass:)` on an unbounded `AnimationController` for gestures.
 - `Glide(key:, child:)` lets a row slide to its new place when a list changes order. `SmoothSize` grows and shrinks along with its child. `FoldAway(amount:)` folds something to nothing and back. Use it instead of an `Align` with a `heightFactor`: what has no size must leave the semantics tree, or Flutter throws when a page opens on top.
@@ -128,5 +128,5 @@ Line and bar charts keep room for the value bubble at the top, so leave little s
 
 - Dart 3.14. Small widgets, `const` where possible, no `!` on things that can be null at runtime.
 - `now()` from core instead of `DateTime.now()`. `Fmt` for every number, date and amount.
-- Read the gym with `ref.watch(gymProvider.select(...))`, change it with commands on `ref.read(gymProvider.notifier)`. Widgets never build domain objects themselves.
+- Read the gym with `ref.watch(gymProvider.select(...))`, change it with commands on `ref.read(gymProvider.notifier)`. A form hands a draft to its save command. Visits, payments, notices and ids are only made by commands.
 - Touch targets are at least 44 px. Icon-only buttons have a label. Text must survive a 320 px wide phone and 130% text size without overflowing.

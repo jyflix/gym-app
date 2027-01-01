@@ -740,7 +740,7 @@ void main() {
           expect(find.text('Hold a pass in the frame'), findsOneWidget);
           camera.show('https://example.com');
           await t.beat(200);
-          expect(find.text('That is not a KNURL pass.'), findsOneWidget);
+          expect(find.text('That is not one of our passes.'), findsOneWidget);
           camera.show(codeFor(who.id, showTime));
           await t.beat(900);
           expect(stage.gym.isInside(who.id), isTrue);
@@ -1430,7 +1430,7 @@ void main() {
           await t.beat(400);
           expect(find.text('Write their name first.'), findsOneWidget);
           await t.enterText(find.byType(EditableText).first, 'Zebulon Pike');
-          await t.enterText(find.byType(EditableText).last, '+91 90000 00001');
+          await t.enterText(find.byType(EditableText).last, '+91 55500 00001');
           await t.tap(find.text('Pick a plan'));
           await t.beat();
           await t.tap(find.textContaining(RegExp('^Take ')));
@@ -1490,7 +1490,7 @@ void main() {
     ) async {
       await onStage(
         t,
-        const JoinScreen(name: 'Zebulon Pike', phone: '+91 90000 00001'),
+        const JoinScreen(name: 'Zebulon Pike', phone: '+91 55500 00001'),
         as: desk,
         body: (stage, app) async {
           await start(t, app);
@@ -1540,7 +1540,7 @@ void main() {
           await start(t, app);
           expect(lead.email, isNot('zoe.new@example.com'));
           await t.enterText(find.byType(EditableText).first, 'Zoe Kapoor');
-          await t.enterText(find.byType(EditableText).last, '+91 90000 00002');
+          await t.enterText(find.byType(EditableText).last, '+91 55500 00002');
           await t.tap(find.text('Pick a plan'));
           await t.beat();
           await t.tap(find.textContaining(RegExp('^Take ')));
@@ -1550,7 +1550,7 @@ void main() {
           final who = stage.gym.person(Persona.guest);
           expect(who.role, Role.member);
           expect(who.name, 'Zoe Kapoor');
-          expect(who.phone, '+91 90000 00002');
+          expect(who.phone, '+91 55500 00002');
           expect(who.email, 'zoe.new@example.com');
           expect(find.text('Welcome, Zoe'), findsOneWidget);
         },
@@ -1596,7 +1596,7 @@ void main() {
     testWidgets('sells a day pass', (t) async {
       await onStage(
         t,
-        const JoinScreen(name: 'Zebulon Pike', phone: '+91 90000 00001'),
+        const JoinScreen(name: 'Zebulon Pike', phone: '+91 55500 00001'),
         as: desk,
         body: (stage, app) async {
           await start(t, app);

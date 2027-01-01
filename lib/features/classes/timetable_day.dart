@@ -158,7 +158,7 @@ class _Earlier extends StatelessWidget {
           scale: .98,
           radius: 12,
           child: Padding(
-            padding: const EdgeInsets.symmetric(vertical: 10),
+            padding: const EdgeInsets.symmetric(vertical: 14),
             child: Row(
               children: [
                 Expanded(

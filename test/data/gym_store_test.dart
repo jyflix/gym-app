@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:clock/clock.dart' show Clock, withClock;
@@ -13,23 +14,48 @@ import 'package:knurl/data/vault.dart';
 
 import 'club.dart';
 
-/// Remembers what was written.
+/// Remembers what was written, and can run out of room.
 class SpyVault extends MemoryVault {
+  SpyVault([super.data]);
+
   final written = <String>[];
+  bool full = false;
 
   @override
-  Future<void> write(String key, String value) {
+  Future<bool> write(String key, String value) async {
+    if (full) return false;
     written.add(key);
     return super.write(key, value);
+  }
+}
+
+/// Only fires when it is told to.
+class _HeldTimer implements Timer {
+  _HeldTimer(this._run);
+
+  final void Function() _run;
+
+  @override
+  bool isActive = true;
+
+  @override
+  int get tick => 0;
+
+  @override
+  void cancel() => isActive = false;
+
+  void fire() {
+    isActive = false;
+    _run();
   }
 }
 
 /// Storage that takes its time.
 class SlowVault extends MemoryVault {
   @override
-  Future<void> write(String key, String value) async {
+  Future<bool> write(String key, String value) async {
     await Future<void>.delayed(const Duration(milliseconds: 1));
-    await super.write(key, value);
+    return super.write(key, value);
   }
 }
 
@@ -244,26 +270,27 @@ void main() {
     }),
   );
 
+  /// Opens the app on what [vault] holds.
+  Future<(ProviderContainer, GymSaver)> start(Vault vault) async {
+    final c = ProviderContainer(
+      overrides: [bootProvider.overrideWithValue(await Boot.load(vault))],
+    );
+    addTearDown(c.dispose);
+    c.read(gymProvider.notifier).catchUp();
+    return (c, c.read(gymSaverProvider));
+  }
+
   test(
     'only what changed is saved, also after a restart',
     () => withClock(Clock.fixed(evening), () async {
       final vault = SpyVault();
-      Future<(ProviderContainer, GymSaver)> start() async {
-        final c = ProviderContainer(
-          overrides: [bootProvider.overrideWithValue(await Boot.load(vault))],
-        );
-        addTearDown(c.dispose);
-        c.read(gymProvider.notifier).catchUp();
-        return (c, c.read(gymSaverProvider));
-      }
-
-      var (c, saver) = await start();
+      var (c, saver) = await start(vault);
       await saver.flush();
       expect(vault.written, hasLength(gymShelves.length + 1));
 
       final before = c.read(gymProvider);
       vault.written.clear();
-      (c, saver) = await start();
+      (c, saver) = await start(vault);
       await saver.flush();
       expect(vault.written, isEmpty);
       for (final s in gymShelves) {
@@ -279,6 +306,94 @@ void main() {
       vault.written.clear();
       await saver.flush();
       expect(vault.written, ['gym.water']);
+    }),
+  );
+
+  test(
+    'what a full phone refuses is written later',
+    () => withClock(Clock.fixed(evening), () async {
+      final vault = SpyVault();
+      var (c, saver) = await start(vault);
+      await saver.flush();
+      final store = c.read(gymProvider.notifier);
+      vault.full = true;
+      final person = store.register(name: 'Noor Ali', phone: '');
+      await saver.flush();
+      vault.full = false;
+      // Something else, which doesn't touch the people.
+      c.read(sessionProvider.notifier).enter(Persona.member);
+      store.addWater(250);
+      await saver.flush();
+      (c, saver) = await start(vault);
+      expect(c.read(gymProvider).personOrNull(person.id)?.name, 'Noor Ali');
+    }),
+  );
+
+  test(
+    'starting over keeps the settings and nothing else, even when cut short',
+    () => withClock(Clock.fixed(evening), () async {
+      final vault = SpyVault({'prefs': '{"theme":"dark"}', 'workout.m': '{}'});
+      var (c, saver) = await start(vault);
+      final store = c.read(gymProvider.notifier);
+      final person = store.register(name: 'Noor Ali', phone: '');
+      await saver.flush();
+      expect(vault.data, contains('schema'));
+
+      store.resetDemo();
+      // The app is closed before the new club is written.
+      await pumpEventQueue();
+      expect(vault.data.keys.toSet(), {'prefs', 'session'});
+      final half = (await Boot.load(MemoryVault(vault.data))).gym;
+      expect(half.personOrNull(person.id), isNull);
+      expect(half.members, hasLength(200));
+
+      // And when it stays open, the new club is there the next time.
+      store.register(name: 'Ola Nowak', phone: '');
+      await saver.flush();
+      (c, saver) = await start(vault);
+      final names = c.read(gymProvider).people.map((p) => p.name);
+      expect(names, contains('Ola Nowak'));
+      expect(names, isNot(contains('Noor Ali')));
+    }),
+  );
+
+  test(
+    'a browser tab that closes in the middle of a save loses nothing',
+    () => withClock(Clock.fixed(evening), () async {
+      final timers = <_HeldTimer>[];
+      Future<void> settle() async {
+        for (var i = 0; i < 2000; i++) {
+          await Future<void>.value();
+        }
+      }
+
+      await runZoned(
+        () async {
+          final vault = SpyVault();
+          final (c, saver) = await start(vault);
+          c.read(sessionProvider.notifier).enter(Persona.member);
+          c.read(gymProvider.notifier).addWater(250);
+          // The save starts, and soon makes room for the picture.
+          timers.lastWhere((t) => t.isActive).fire();
+          await settle();
+          expect(timers.where((t) => t.isActive), isNotEmpty);
+          expect(vault.written, isNot(contains('schema')));
+          // The tab closes: no timer fires any more.
+          unawaited(saver.flush());
+          await settle();
+          expect(
+            vault.written,
+            containsAll(['gym.water', 'gym.visits', 'schema']),
+          );
+        },
+        zoneSpecification: ZoneSpecification(
+          createTimer: (_, _, zone, _, run) {
+            final timer = _HeldTimer(() => zone.run(run));
+            timers.add(timer);
+            return timer;
+          },
+        ),
+      );
     }),
   );
 

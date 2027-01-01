@@ -127,7 +127,7 @@ class _DoneScreenState extends ConsumerState<DoneScreen> {
     );
     if (ok) {
       _saved = true;
-      ref.read(activeWorkoutProvider.notifier).drop();
+      ref.read(activeWorkoutProvider.notifier).handedOver();
     }
     return ok;
   }

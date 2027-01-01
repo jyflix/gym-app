@@ -183,7 +183,7 @@ mixin MoneyCommands on GymCommands, ScheduleCommands {
         route: '/member/club',
       );
     }
-    post(PostKind.joined, 'Joined KNURL. Say hello!', by: who.id);
+    post(PostKind.joined, 'Joined ${state.info.name}. Say hello!', by: who.id);
     for (final role in [Role.reception, Role.owner]) {
       tellRole(
         role,
@@ -208,7 +208,7 @@ mixin MoneyCommands on GymCommands, ScheduleCommands {
     }
     tell(
       who.id,
-      'Welcome to KNURL',
+      'Welcome to ${state.info.name}',
       body: 'Your pass is ready. Scan it at the gate.',
       route: '/pass',
     );

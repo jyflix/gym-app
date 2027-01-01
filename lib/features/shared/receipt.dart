@@ -157,11 +157,19 @@ class _Paper extends StatelessWidget {
               style: KType.title.flex(weight: 880, width: 125).tint(_ink),
             ),
             const V(3),
-            Text(
+            for (final line in [
               club.address,
-              textAlign: TextAlign.center,
-              style: KType.micro.weight(460).tint(_soft),
-            ),
+              [
+                club.phone,
+                club.email,
+              ].where((way) => way.isNotEmpty).join(', '),
+            ])
+              if (line.isNotEmpty)
+                Text(
+                  line,
+                  textAlign: TextAlign.center,
+                  style: KType.micro.weight(460).tint(_soft),
+                ),
             const V(14),
             row(
               '${Fmt.fullDate(p.at)}, ${Fmt.time(p.at)}',

@@ -10,6 +10,7 @@ import 'package:knurl/data/vault.dart';
 import 'package:knurl/features/train/active_workout.dart';
 import 'package:knurl/features/train/done/comparison.dart';
 import 'package:knurl/features/train/done/done_screen.dart';
+import 'package:knurl/features/train/done/save_workout.dart';
 import 'package:knurl/features/train/plates/plates_screen.dart';
 import 'package:knurl/features/train/play/dial.dart';
 import 'package:knurl/features/train/play/night.dart';
@@ -863,6 +864,76 @@ void main() {
       await body(stage);
     }),
   );
+
+  testWidgets('a finished workout is never nowhere', (tester) async {
+    await onStage(
+      tester,
+      const DoneScreen(),
+      as: Persona.member,
+      body: (stage, app) async {
+        final c = stage.container;
+        final vault = c.read(bootProvider).vault as MemoryVault;
+        c.read(gymSaverProvider);
+        final store = _workoutOf(stage);
+        await store.ready;
+        await tester.pump(const Duration(seconds: 2));
+        store
+          ..beginNext()
+          ..complete();
+        final start = _running(stage)!.start;
+        store.finish();
+
+        /// How often the workout is there when the app dies now.
+        Future<int> copies() async {
+          final boot = await Boot.load(MemoryVault({...vault.data}));
+          final again = ProviderContainer(
+            overrides: [bootProvider.overrideWithValue(boot)],
+          );
+          again.read(sessionProvider.notifier).enter(Persona.member);
+          final running = again.read(activeWorkoutProvider.notifier);
+          await running.ready;
+          final logs = again.read(gymProvider).workoutsOf(Persona.member);
+          final there =
+              (again.read(activeWorkoutProvider) == null ? 0 : 1) +
+              logs.where((l) => l.start == start).length;
+          again.dispose();
+          return there;
+        }
+
+        saveWorkout(stage.store, _running(stage)!);
+        final over = store.handedOver();
+        expect(_running(stage), isNull);
+        for (var i = 0; i < 20; i++) {
+          expect(await copies(), 1, reason: 'after $i steps');
+          await tester.pump(const Duration(milliseconds: 20));
+        }
+        await over;
+        expect(vault.data['workout.${Persona.member}'], isEmpty);
+        expect(await copies(), 1);
+      },
+    );
+  });
+
+  testWidgets('starting over forgets a workout that is still running', (
+    tester,
+  ) async {
+    await onStage(
+      tester,
+      const WorkoutPlayer(),
+      as: Persona.member,
+      body: (stage, app) async {
+        final store = _workoutOf(stage);
+        await store.ready;
+        store.beginNext();
+        expect(_running(stage), isNotNull);
+        stage.store.resetDemo();
+        await tester.pump(const Duration(milliseconds: 50));
+        stage.container.read(sessionProvider.notifier).enter(Persona.member);
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(_running(stage), isNull);
+      },
+    );
+  });
 
   testWidgets('a running clock counts for no other set', (tester) async {
     await onPlank(tester, (stage) async {

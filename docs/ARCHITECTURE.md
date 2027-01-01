@@ -7,7 +7,7 @@ lib/
   core/              design system: theme, motion, widgets, charts, figure
   domain/            what a gym is made of: plain immutable classes
   data/              the club's state, questions, commands, seed data, storage
-  features/<name>/   screens, one folder per area, each with a routes.dart
+  features/<name>/   screens, one folder per area, most with a routes.dart
 ```
 
 Features may use `core`, `domain`, `data`, `app` and `features/shared`. They don't reach into each other, except for the few screens named below that are made to be shared.
@@ -34,7 +34,7 @@ attempt(context, () => ref.read(gymProvider.notifier).bookClass(id), done: 'You 
 - **Questions** are extensions in `data/gym_queries.dart` (`weekStreak`, `freeTimes`, `muscleHeat`, `standings`…). Add one there when two screens need it.
 - **Commands** live in `data/commands/`. They check permissions (`need(Permission.x)`) and rules, update everything that is affected, tell the people concerned and write the owner's activity log. When something is not possible they throw a `GymRule` whose message can be shown as it is. `attempt()` in `app/actions.dart` does that, and its `done`, `action` and `onAction` show what happened with a way back ("Undo").
 - **Who is signed in**: `meProvider` (the person), `roleProvider`, `canProvider(Permission.x)`. Wrap staff tools in `Needs(Permission.x, child: ...)`.
-- **Saving**: `GymSaver` writes only the collections that changed, a moment after they did. To go online, replace `Vault` and the command bodies. Screens don't change.
+- **Saving**: `GymSaver` writes only the collections that changed, a moment after they did. What the live demo makes up waits for the next real change, or until the app is put away (`GymSaver.quietly`). A finished workout leaves the device only after the club has it. To go online, replace `Vault` and the command bodies. Screens don't change.
 
 ## Routes
 
@@ -43,7 +43,7 @@ Tabs are defined per role in `app/role_style.dart`. Everything else opens on top
 | Who | Tabs | Pushed screens |
 |---|---|---|
 | Nobody yet | | `/welcome` `/rack` `/signup` `/login` |
-| New user | `/start/home` `/start/tour` `/start/classes` `/start/plans` | `/start/quiz` `/start/visit` `/start/checkout/:planId` `/start/tools` |
+| New user | `/start/home` `/start/tour` `/start/classes` `/start/plans` | `/pass` `/start/quiz` `/start/visit` `/start/checkout/:planId` `/start/tools` |
 | Member | `/member/today` `/member/train` `/member/classes` `/member/fuel` `/member/you` | `/pass` `/member/workout` `/member/play` `/member/done` `/member/programs` `/member/program/:id` `/member/library` `/member/plates` `/member/bookings` `/member/trainers` `/member/trainer/:id` `/member/food` `/member/progress` `/member/records` `/member/awards` `/member/body-log` `/member/history` `/member/history/:id` `/member/plan` `/member/club` `/member/challenges` `/member/challenge/:id` `/member/ranking` |
 | Front desk | `/desk/gate` `/desk/members` `/desk/leads` `/desk/till` `/desk/lockers` | `/desk/scan` `/desk/member/:id` `/desk/join` `/desk/lead/:id` `/desk/receipt/:id` `/desk/classes` `/desk/handover` |
 | Trainer | `/trainer/today` `/trainer/clients` `/trainer/programs` `/trainer/classes` `/trainer/inbox` | `/trainer/client/:id` `/trainer/program/:id` (`new` for an empty one) `/trainer/class/:id` `/trainer/session/:id` `/trainer/timer` `/trainer/earnings` `/trainer/hours` |
@@ -96,4 +96,4 @@ A few tests look at the app from further away:
 - `test/data/fuzz_test.dart` plays random commands of all roles against the store, moves the clock, saves and loads, and checks what must always hold: nobody in two places at once, no class over its limit, no negative stock, books that add up.
 - `test/app/rebuild_test.dart` keeps screens quiet while the club lives on around them, and a page quiet while another one opens on top.
 - `test/app/memory_test.dart` goes through every page as every role and checks that nothing is left behind.
-- `integration_test/walk_test.dart` and `tool/try_on_android.py` run on a real phone, an emulator or a simulator. CI does both.
+- `integration_test/walk_test.dart` and `tool/try_on_android.py` run on a real phone, an emulator or a simulator. Both start from a fresh app and remove the club that was there. CI does both.

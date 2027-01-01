@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
@@ -28,7 +30,10 @@ class ClassBlock extends StatelessWidget {
     final from = c.slot.minute;
     return LayoutBuilder(
       builder: (context, box) {
-        final low = box.maxHeight < 52;
+        // No room for a second line.
+        final low =
+            box.maxHeight <
+            math.max(52, MediaQuery.textScalerOf(context).scale(38) + 4);
         final narrow = box.maxWidth < 190;
         final full = fill == null ? 'new' : Fmt.percent(fill);
         final name = Text(

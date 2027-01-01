@@ -494,7 +494,7 @@ void main() {
         await t.tap(find.text('Add Priyanka to the team'));
         await t.beat(600);
         expect(stage.gym.team.any((p) => p.firstName == 'Priyanka'), isFalse);
-        await t.enterText(find.byType(EditableText).at(2), '98450 12345');
+        await t.enterText(find.byType(EditableText).at(2), '55500 12345');
         await t.beat(200);
         await t.tap(find.text('Add Priyanka to the team'));
         await t.beat(2600);

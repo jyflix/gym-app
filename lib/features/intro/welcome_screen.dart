@@ -60,7 +60,7 @@ class _WelcomeScreenState extends ConsumerState<WelcomeScreen> {
                     children: [
                       Expanded(
                         child: Text(
-                          'KNURL',
+                          ref.watch(gymProvider.select((g) => g.info.name)),
                           style: KType.heading
                               .flex(weight: 880, width: 125)
                               .tint(k.onFloor),

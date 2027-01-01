@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../data/data.dart';
+import '../shared/club_plate.dart';
 
 /// Hero tag of the plate that travels from the plans to the checkout.
 const planPlateTag = 'plan-plate';
@@ -29,10 +30,9 @@ class PlanPlate extends StatelessWidget {
       .56 + .44 * math.sqrt(((plan.months - 1) / 11).clamp(0, 1));
 
   @override
-  Widget build(BuildContext context) => PlateDisc(
+  Widget build(BuildContext context) => ClubPlate(
     plate: plate,
     size: size,
-    top: 'KNURL',
     bottom: Fmt.count(plan.months, 'MONTH', 'MONTHS'),
     turn: turn,
   );

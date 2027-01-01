@@ -398,6 +398,7 @@ class GymSaver {
           jsonEncode({'personId': s.personId, 'welcomed': s.welcomed}),
         ),
       ),
+      _ref.listen<int>(demoRoundProvider, (_, _) => _queue(_startOver)),
     ];
     _ref.onDispose(() {
       _timer?.cancel();
@@ -417,6 +418,7 @@ class GymSaver {
   Future<void> _writing = Future.value();
   bool _quiet = false;
   bool _hurry = false;
+  Completer<void>? _pause;
 
   /// Lets [change] happen without saving it. It goes along with the next thing
   /// someone does, or when the app is put away. Made for the club's own life:
@@ -439,14 +441,26 @@ class GymSaver {
   /// Writes what is pending now. Call it when the app goes to the background.
   Future<void> flush() {
     _hurry = true;
+    _goOn();
     return _save().whenComplete(() => _hurry = false);
   }
 
-  /// A second save waits for the first, so an older one never lands on top of a
-  /// newer one.
   Future<void> _save() {
     _timer?.cancel();
-    return _writing = _writing.then((_) => _write(), onError: (_) => _write());
+    return _queue(_write);
+  }
+
+  /// One after the other, so an older save never lands on top of a newer one.
+  Future<void> _queue(Future<void> Function() work) =>
+      _writing = _writing.then((_) => work(), onError: (_) => work());
+
+  /// Everything but the settings goes. If the app is closed before the new club
+  /// is all there, the next start opens a fresh one and not half of each.
+  Future<void> _startOver() async {
+    if (!_ref.mounted) return;
+    _saved.clear();
+    _marked = false;
+    await _ref.read(bootProvider).vault.clear(keep: const {'prefs', 'session'});
   }
 
   /// Puts a long shelf into words a few at a time, so that the animation on
@@ -455,9 +469,17 @@ class GymSaver {
     final watch = Stopwatch()..start();
     for (final _ in shelf.rows?.call(s) ?? const <String>[]) {
       if (_hurry || watch.elapsedMilliseconds < 2) continue;
-      await Future<void>.delayed(Duration.zero);
+      _pause = Completer();
+      Timer.run(_goOn);
+      await _pause!.future;
       watch.reset();
     }
+  }
+
+  /// Ends a pause. [flush] can't wait for a timer: a browser tab that is being
+  /// closed has none left.
+  void _goOn() {
+    if (_pause?.isCompleted == false) _pause!.complete();
   }
 
   Future<void> _write() async {
@@ -468,12 +490,13 @@ class GymSaver {
       final value = shelf.pick(now);
       if (identical(_saved[shelf.key], value)) continue;
       await _prepare(shelf, now);
-      await vault.write('gym.${shelf.key}', shelf.encode(now));
-      _saved[shelf.key] = value;
+      // What could not be written, on a full phone, is tried again next time.
+      if (await vault.write('gym.${shelf.key}', shelf.encode(now))) {
+        _saved[shelf.key] = value;
+      }
     }
-    if (_marked) return;
-    await vault.write('schema', '${Boot.schema}');
-    _marked = true;
+    if (_marked || _saved.length < gymShelves.length) return;
+    _marked = await vault.write('schema', '${Boot.schema}');
   }
 }
 

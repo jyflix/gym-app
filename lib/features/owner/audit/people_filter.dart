@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
@@ -30,7 +32,7 @@ class PeopleFilter extends StatelessWidget {
       clipBehavior: Clip.none,
       // The first portrait lines up with everything else on the page.
       padding: gutter.copyWith(
-        left: gutter.left - (cell - _portrait) / 2,
+        left: math.max(0, gutter.left - (cell - _portrait) / 2),
         right: Gap.page,
       ),
       child: Row(

@@ -151,7 +151,7 @@ void main() {
           await t.tap(find.bySemanticsLabel('Add someone'));
           await t.beat();
           await t.enterText(find.byType(TextField).first, 'Tara Quill');
-          await t.enterText(find.byType(TextField).at(1), '98450 11223');
+          await t.enterText(find.byType(TextField).at(1), '55500 11223');
           await t.beat(200);
           await tapOn(t, find.text('Add to the board'));
           final lead = s.gym.leads.first;

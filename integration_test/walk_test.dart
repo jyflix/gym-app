@@ -28,6 +28,8 @@ void main() {
       await t.pump(const Duration(milliseconds: 900));
     }
 
+    // Nobody is signed in, and nothing was done before.
+    await DeviceVault().clear();
     await app.main();
     await see(find.text('Get a grip.'));
     await tap(find.text('Explore with a demo account'));

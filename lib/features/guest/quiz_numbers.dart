@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../core/figure/exercise_figure.dart';
+import '../shared/club_plate.dart';
 import 'fit_line.dart';
 import 'quiz_choice.dart';
 
@@ -349,10 +350,8 @@ class _WeightQuestionState extends State<WeightQuestion> {
                 child: SpringBuilder(
                   to: widget.value,
                   mass: Mass.kg5,
-                  builder: (context, kg, child) => PlateDisc(
-                    plate: Plate.white,
+                  builder: (context, kg, child) => ClubPlate(
                     size: size,
-                    top: 'KNURL',
                     bottom: 'KG',
                     // It turns exactly as far as the ruler travels.
                     turn: (_start - kg) * _spacing / (math.pi * size),
