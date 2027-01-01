@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/new_day.dart';
 import '../../app/role_style.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
@@ -22,7 +23,7 @@ class MeScreen extends ConsumerStatefulWidget {
   ConsumerState<MeScreen> createState() => _MeScreenState();
 }
 
-class _MeScreenState extends ConsumerState<MeScreen> {
+class _MeScreenState extends ConsumerState<MeScreen> with NewDay {
   /// Stays on screen while logging out.
   Person? _me;
 

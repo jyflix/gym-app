@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/actions.dart';
+import '../../../app/new_day.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../standings.dart';
@@ -24,7 +25,7 @@ class ChallengeScreen extends ConsumerStatefulWidget {
 }
 
 class _ChallengeScreenState extends ConsumerState<ChallengeScreen>
-    with RowInView {
+    with RowInView, NewDay {
   Race? _race;
 
   /// The day that is shown. The last one is today.
@@ -130,6 +131,8 @@ class _ChallengeScreenState extends ConsumerState<ChallengeScreen>
         ],
       );
     }
+    // At midnight the race gets another day.
+    if (_race!.days.length != Race.daysOf(c)) _refresh();
     final joined = c.joined.contains(me.id);
     final score = ref.watch(
       gymProvider.select((g) => g.challengeProgress(c, me.id)),

@@ -51,6 +51,10 @@ class const Lead({
 
   /// The member who brings them along with a guest pass.
   final String? invitedBy,
+
+  /// That guest pass is spent on them. The member gets it back when they can't
+  /// make it.
+  final bool onPass = false,
 }) {
   new fromJson(Json j)
     : this(
@@ -67,6 +71,9 @@ class const Lead({
         sessionId: j['sessionId'] as String?,
         personId: j['personId'] as String?,
         invitedBy: j['invitedBy'] as String?,
+        onPass:
+            j['onPass'] as bool? ??
+            (j['invitedBy'] != null && j['stage'] == LeadStage.trial.name),
       );
 
   String get firstName => name.split(' ').first;
@@ -85,6 +92,7 @@ class const Lead({
     'sessionId': ?sessionId,
     'personId': ?personId,
     'invitedBy': ?invitedBy,
+    'onPass': onPass,
   };
 
   Lead copyWith({
@@ -97,6 +105,7 @@ class const Lead({
     DateTime? trialAt,
     String? sessionId,
     String? personId,
+    bool? onPass,
   }) => Lead(
     id: id,
     name: name ?? this.name,
@@ -111,6 +120,7 @@ class const Lead({
     sessionId: sessionId ?? this.sessionId,
     personId: personId ?? this.personId,
     invitedBy: invitedBy,
+    onPass: onPass ?? this.onPass,
   );
 
   /// The first visit is off. They are still interested.
@@ -126,6 +136,7 @@ class const Lead({
     note: note,
     personId: personId,
     invitedBy: invitedBy,
+    onPass: onPass,
   );
 }
 

@@ -8,6 +8,7 @@ import 'package:knurl/data/data.dart';
 import 'package:knurl/features/body/award_coin.dart';
 import 'package:knurl/features/body/awards_screen.dart';
 import 'package:knurl/features/body/body_log_screen.dart';
+import 'package:knurl/features/body/dinner_plate.dart';
 import 'package:knurl/features/body/food_screen.dart';
 import 'package:knurl/features/body/fuel_screen.dart';
 import 'package:knurl/features/body/history_screen.dart';
@@ -285,6 +286,45 @@ void main() {
         await t.tap(ask);
         await settle(t, 400);
         expect(stage.visited, contains('/chat/${Persona.nutritionist}'));
+      });
+    });
+
+    testWidgets('older notes can be read in full', (t) async {
+      for (final who in [me, 'm_priya']) {
+        await onFuel(t, as: who, (stage) async {
+          final by = stage.gym.person(Persona.nutritionist).firstName;
+          final notes = stage.gym.dietNotesFor(who);
+          await t.tap(find.text('Notes from $by'));
+          await settle(t);
+          for (final n in notes) {
+            expect(find.text(n.text), findsWidgets);
+            expect(find.text(Fmt.date(n.at)), findsOneWidget);
+          }
+        });
+      }
+    });
+
+    testWidgets('someone else answers when the nutritionist has left', (
+      t,
+    ) async {
+      await onFuel(t, (stage) async {
+        final gone = stage.gym.person(Persona.nutritionist);
+        final other = stage.gym.person(Persona.trainer);
+        stage.store
+          ..setPerson(gone.copyWith(active: false))
+          ..setPerson(other.copyWith(role: Role.nutritionist));
+        await settle(t, 400);
+        expect(find.text('Ask ${other.firstName} about food'), findsOneWidget);
+        expect(find.text('Reply'), findsNothing);
+
+        final plan = stage.gym.dietOf(me);
+        expect(plan.authorId, gone.id);
+        await t.tap(find.byType(DinnerPlate).first);
+        await settle(t);
+        expect(find.textContaining('Set by ${gone.firstName}'), findsOneWidget);
+        await t.tap(find.text('Ask ${other.firstName} to change them'));
+        await settle(t);
+        expect(stage.visited.last, '/chat/${other.id}');
       });
     });
 

@@ -1,10 +1,13 @@
-import 'package:clock/clock.dart';
+import 'dart:async';
+
+import 'package:clock/clock.dart' show Clock, withClock;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'app/app.dart';
+import 'core/format.dart';
 import 'data/boot.dart';
 import 'data/data.dart';
 import 'data/live_club.dart';
@@ -33,6 +36,32 @@ Stream<LicenseEntry> _fontLicenses() async* {
   }
 }
 
+/// Runs something at every midnight, for an app that stays open overnight.
+class Midnight {
+  Midnight(this._newDay) {
+    _wait();
+  }
+
+  final void Function() _newDay;
+  late Timer _timer;
+
+  void _wait() {
+    final t = now();
+    final next = DateTime(t.year, t.month, t.day + 1);
+    _timer = Timer(next.difference(t), strike);
+  }
+
+  /// Runs it now, and waits for the next midnight. Timers sleep with the phone,
+  /// so call this when the app comes back.
+  void strike() {
+    _timer.cancel();
+    _newDay();
+    _wait();
+  }
+
+  void cancel() => _timer.cancel();
+}
+
 Future<void> _run() async {
   WidgetsFlutterBinding.ensureInitialized();
   LicenseRegistry.addLicense(_fontLicenses);
@@ -48,13 +77,14 @@ Future<void> _run() async {
   );
   final saver = container.read(gymSaverProvider);
   final live = container.read(liveClubProvider);
+  final midnight = Midnight(container.read(gymProvider.notifier).catchUp);
   AppLifecycleListener(
     onHide: () {
       saver.flush();
       live.pause();
     },
     onShow: () {
-      container.read(gymProvider.notifier).catchUp();
+      midnight.strike();
       live.resume();
     },
   );

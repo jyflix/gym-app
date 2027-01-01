@@ -179,6 +179,7 @@ class _PaymentSheet extends ConsumerWidget {
   static String _after(Payment p) => switch (p.kind) {
     PayKind.membership => ' The plan keeps running until you end it.',
     PayKind.shop => ' What was sold goes back on the shelf.',
+    _ when p.sessions > 0 => ' Sessions they have not used yet are taken back.',
     _ => '',
   };
 

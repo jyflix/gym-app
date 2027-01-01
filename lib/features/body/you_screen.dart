@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/actions.dart';
+import '../../app/new_day.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'progress_numbers.dart';
@@ -9,11 +10,16 @@ import 'you_cards.dart';
 import 'you_hero.dart';
 
 /// Am I getting better? The title answers, the rest shows why.
-class YouScreen extends ConsumerWidget {
+class YouScreen extends ConsumerStatefulWidget {
   const YouScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<YouScreen> createState() => _YouScreenState();
+}
+
+class _YouScreenState extends ConsumerState<YouScreen> with NewDay {
+  @override
+  Widget build(BuildContext context) {
     final me = ref.watch(meProvider);
     if (me == null) return const SizedBox.shrink();
     ref.watch(gymProvider.select((g) => g.workouts));

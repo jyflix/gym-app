@@ -884,6 +884,8 @@ void main() {
         await rest(t);
         final phone = stage.gym.person(Persona.member).phone;
         expect(find.text('Aarav is at $phone'), findsOneWidget);
+        // The toast can copy the number, so it stays a while.
+        await rest(t, 7000);
         await t.tap(find.bySemanticsLabel('Write to Aarav'));
         await rest(t, 400);
         expect(stage.visited, ['/chat/${Persona.member}']);

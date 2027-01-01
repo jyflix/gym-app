@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../people/words.dart';
 import 'month_book.dart';
 import 'month_csv.dart';
 
@@ -19,26 +20,33 @@ IconData expenseIcon(ExpenseKind kind) => switch (kind) {
   ExpenseKind.other => Ph.receiptFill,
 };
 
-/// Writes down money that went out today. [kind] and [amount] fill in what is
-/// known already.
+/// Writes down money that went out today, or [on] a day that is over. [kind] and
+/// [amount] fill in what is known already.
 Future<void> addExpense(
   BuildContext context, {
   ExpenseKind? kind,
   int amount = 0,
+  DateTime? on,
 }) => showKSheet<void>(
   context,
   title: kind == ExpenseKind.pay
       ? 'Did the salaries go out?'
       : 'What was paid?',
-  subtitle: 'It counts as money that went out today.',
-  builder: (_) => _ExpenseForm(kind: kind, amount: amount),
+  subtitle:
+      'It counts as money that went out ${on == null ? 'today' : dayWords(on)}.',
+  builder: (_) => _ExpenseForm(kind: kind, amount: amount, on: on),
 );
 
 class _ExpenseForm extends ConsumerStatefulWidget {
-  const _ExpenseForm({required this.kind, required this.amount});
+  const _ExpenseForm({
+    required this.kind,
+    required this.amount,
+    required this.on,
+  });
 
   final ExpenseKind? kind;
   final int amount;
+  final DateTime? on;
 
   @override
   ConsumerState<_ExpenseForm> createState() => _ExpenseFormState();
@@ -66,7 +74,7 @@ class _ExpenseFormState extends ConsumerState<_ExpenseForm> {
     late final Expense entry;
     final ok = attempt(
       context,
-      () => entry = store.addExpense(_label.text, _kind, sum),
+      () => entry = store.addExpense(_label.text, _kind, sum, on: widget.on),
       done: '${Fmt.money(sum)} added to what went out',
       action: 'Undo',
       onAction: () => store.removeExpense(entry.id),

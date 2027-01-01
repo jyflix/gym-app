@@ -1,7 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/core.dart';
+import '../../core/core.dart';
 
 /// A field for an amount of money in whole units. Follows [value] when
 /// something else changes it, such as a ruler.

@@ -5,8 +5,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../../shared/weight_stack.dart';
 import '../control/parts.dart';
-import 'weight_stack.dart';
 
 /// Three questions about the shop. Each sorts the shelves, and has its own fact
 /// on the label of a product.

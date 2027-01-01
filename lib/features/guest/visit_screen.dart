@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/actions.dart';
+import '../../app/new_day.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'hour_bars.dart';
@@ -21,8 +22,7 @@ class VisitScreen extends ConsumerStatefulWidget {
   ConsumerState<VisitScreen> createState() => _VisitScreenState();
 }
 
-class _VisitScreenState extends ConsumerState<VisitScreen> {
-  late final List<DateTime> _days;
+class _VisitScreenState extends ConsumerState<VisitScreen> with NewDay {
   late DateTime _day;
   late int _hour;
 
@@ -51,6 +51,17 @@ class _VisitScreenState extends ConsumerState<VisitScreen> {
   static bool _open(DateTime day, int hour) =>
       _at(day, hour).isAfter(now().add(const Duration(minutes: 30)));
 
+  /// The next seven days with an hour left to come.
+  List<DateTime> get _days {
+    final today = dayOf(now());
+    return [
+      for (var i = 0; i < 9; i++)
+        if (DateTime(today.year, today.month, today.day + i) case final day
+            when _hours.any((h) => _open(day, h)))
+          day,
+    ].take(7).toList();
+  }
+
   @override
   void initState() {
     super.initState();
@@ -63,25 +74,20 @@ class _VisitScreenState extends ConsumerState<VisitScreen> {
       _ => false,
     };
     _class = _moving ? session : null;
-    final today = dayOf(now());
-    _days = [
-      for (var i = 0; i < 9; i++)
-        if (DateTime(today.year, today.month, today.day + i) case final day
-            when _hours.any((h) => _open(day, h)))
-          day,
-    ].take(7).toList();
+    final days = _days;
     final planned = journey.lead?.trialAt;
     if (planned != null &&
-        _days.any((d) => sameDay(d, planned)) &&
+        days.any((d) => sameDay(d, planned)) &&
         _hours.contains(planned.hour) &&
         _open(planned, planned.hour)) {
       _day = dayOf(planned);
       _hour = planned.hour;
     } else {
       // Tomorrow after work suits most people.
+      final today = dayOf(now());
       _day =
-          _days.where((d) => d.isAfter(today)).firstOrNull ??
-          _days.firstOrNull ??
+          days.where((d) => d.isAfter(today)).firstOrNull ??
+          days.firstOrNull ??
           today;
       _hour = _nearest(_day, 18);
     }
@@ -146,7 +152,8 @@ class _VisitScreenState extends ConsumerState<VisitScreen> {
         ],
       );
     }
-    if (_days.isEmpty) {
+    final days = _days;
+    if (days.isEmpty) {
       final desk = frontDesk(gym, me);
       return KScreen(
         title: 'Your first visit',
@@ -161,6 +168,11 @@ class _VisitScreenState extends ConsumerState<VisitScreen> {
       );
     }
 
+    // The hour that was picked can go by while the page is open.
+    if (!_open(_day, _hour)) {
+      if (!days.contains(_day)) _day = days.first;
+      _hour = _nearest(_day, _hour);
+    }
     final at = _at(_day, _hour);
     final hours = _hours;
     final week = gym.typicalWeek[_day.weekday - 1];
@@ -201,7 +213,7 @@ class _VisitScreenState extends ConsumerState<VisitScreen> {
         ],
       ),
       children: [
-        _DayStrip(days: _days, value: _day, onChanged: _pickDay),
+        _DayStrip(days: days, value: _day, onChanged: _pickDay),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

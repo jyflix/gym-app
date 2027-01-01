@@ -514,6 +514,8 @@ void main() {
         }
       }
       expect(switchesOf(Role.owner), Permission.values);
+      expect(switchesOf(Role.reception), contains(Permission.manageStock));
+      expect(switchesOf(Role.nutritionist), contains(Permission.viewContacts));
     });
   });
 

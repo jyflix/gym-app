@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/new_day.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'mini_bar.dart';
@@ -29,7 +30,7 @@ class RecordsScreen extends ConsumerStatefulWidget {
   ConsumerState<RecordsScreen> createState() => _RecordsScreenState();
 }
 
-class _RecordsScreenState extends ConsumerState<RecordsScreen> {
+class _RecordsScreenState extends ConsumerState<RecordsScreen> with NewDay {
   _Order _order = _Order.newest;
 
   String get _me => ref.read(sessionProvider).personId ?? '';

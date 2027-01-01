@@ -9,6 +9,7 @@ import 'basket_bar.dart';
 import 'basket_sheet.dart';
 import 'day_pass.dart';
 import 'product_art.dart';
+import 'restock.dart';
 import 'sale.dart';
 import 'shelf.dart';
 import 'takings.dart';
@@ -116,6 +117,7 @@ class _TillState extends ConsumerState<_Till> {
     ref.watch(gymProvider.select((g) => g.payments));
     // A new day starts at nothing.
     ref.watch(gymProvider.select((_) => dayOf(now())));
+    final stocks = ref.watch(canProvider(Permission.manageStock));
     final gym = ref.read(gymProvider);
     final taken = takenToday(gym).fold(0, (s, p) => s + p.net);
     final selling = _view == _View.sell;
@@ -164,6 +166,13 @@ class _TillState extends ConsumerState<_Till> {
                             case final products when products.isNotEmpty)
                           Section(
                             title: kind.label,
+                            action: stocks && products.any((p) => p.isLow)
+                                ? 'Restock'
+                                : null,
+                            onAction: () => restockShelf(context, [
+                              for (final p in products)
+                                if (p.isLow) p,
+                            ]),
                             child: Shelf(
                               products: products,
                               inBasket: _basket.of,

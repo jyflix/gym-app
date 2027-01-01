@@ -2,11 +2,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/minute_clock.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'booking_ticket.dart';
 import 'class_words.dart';
-import 'minute_clock.dart';
 import 'past_bookings.dart';
 
 enum _View {

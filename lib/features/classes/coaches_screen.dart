@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/minute_clock.dart';
 import '../../core/core.dart';
 import '../../core/widgets/avatar.dart';
 import '../../data/data.dart';
@@ -18,7 +19,8 @@ class CoachesScreen extends ConsumerStatefulWidget {
   ConsumerState<CoachesScreen> createState() => _CoachesScreenState();
 }
 
-class _CoachesScreenState extends ConsumerState<CoachesScreen> {
+class _CoachesScreenState extends ConsumerState<CoachesScreen>
+    with MinuteClock {
   static const _anything = 'Anything';
 
   String _skill = _anything;

@@ -109,13 +109,15 @@ extension MoneyQueries on GymState {
 
   /// The bill for a session without a prepaid one, paid or not. Null when there
   /// was none.
-  Invoice? billFor(Appointment a) => _find(
-    invoices,
-    (i) =>
-        i.memberId == a.memberId &&
-        i.reason == billText(a) &&
-        i.due.isAtSameMomentAs(a.start),
-  );
+  Invoice? billFor(Appointment a) {
+    final bills = invoices.where(
+      (i) =>
+          i.memberId == a.memberId &&
+          i.reason == billText(a) &&
+          i.due.isAtSameMomentAs(a.start),
+    );
+    return bills.where((i) => i.isOpen).firstOrNull ?? bills.lastOrNull;
+  }
 
   List<Payment> paymentsOf(String personId) => [
     for (final p in payments)
@@ -741,11 +743,27 @@ extension SocialQueries on GymState {
   ];
 }
 
+/// Whether two numbers are the same, with or without spaces and the code of the
+/// country.
+bool _samePhone(String a, String b) {
+  String digits(String s) =>
+      s.replaceAll(RegExp(r'\D'), '').replaceFirst(RegExp('^0+'), '');
+  final (x, y) = (digits(a), digits(b));
+  final shorter = x.length < y.length ? x : y;
+  return shorter.length >= 7 && x.endsWith(shorter) && y.endsWith(shorter);
+}
+
 /// Questions about people who might join.
 extension DeskQueries on GymState {
   Lead? lead(String id) => _find(leads, (l) => l.id == id);
 
   Lead? leadOf(String personId) => _find(leads, (l) => l.personId == personId);
+
+  /// Someone the club knows by this number who has no account yet.
+  Lead? leadByPhone(String phone) => _find(
+    leads,
+    (l) => l.personId == null && l.stage.isOpen && _samePhone(l.phone, phone),
+  );
 
   /// Whether a new user has used the free first visit: they came through the
   /// gate, or a coach saw them in their class.
@@ -762,6 +780,7 @@ extension DeskQueries on GymState {
     return [
       for (final l in leads)
         if (l.invitedBy == memberId &&
+            l.onPass &&
             l.stage == LeadStage.trial &&
             !(l.trialAt?.isBefore(today) ?? true))
           l,

@@ -1,11 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../../../app/actions.dart';
-import '../../../core/core.dart';
-import '../../../data/data.dart';
-import '../control/amount_field.dart';
-import '../control/parts.dart';
+import '../../app/actions.dart';
+import '../../core/core.dart';
+import '../../data/data.dart';
+import 'amount_field.dart';
+import 'effect.dart';
 import 'weight_stack.dart';
 
 /// Puts more of a product on the shelf, or changes what it costs.
@@ -125,6 +125,8 @@ class _RestockState extends ConsumerState<_Restock> {
     final p = widget.product;
     final full = _full;
     final coming = _done ? 0 : _count;
+    // Only owners get that note.
+    final mine = ref.watch(roleProvider) == Role.owner;
     void count(int n) {
       if (!_done) setState(() => _count = n);
     }
@@ -161,8 +163,8 @@ class _RestockState extends ConsumerState<_Restock> {
                   const V(4),
                   Text(
                     p.isLow
-                        ? 'The pin is at ${p.lowAt}. Below it you get a note.'
-                        : 'You get a note when ${p.lowAt} are left.',
+                        ? 'The pin is at ${p.lowAt}. Below it ${mine ? 'you get' : 'the owner gets'} a note.'
+                        : '${mine ? 'You get' : 'The owner gets'} a note when ${p.lowAt} are left.',
                     style: KType.caption.tint(k.muted),
                   ),
                 ],

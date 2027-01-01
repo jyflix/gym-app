@@ -1,4 +1,5 @@
 import 'package:clock/clock.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -17,10 +18,12 @@ import 'package:knurl/features/tech/machines/machines_screen.dart';
 import 'package:knurl/features/tech/map/map_screen.dart';
 import 'package:knurl/features/tech/round/round_screen.dart';
 import 'package:knurl/features/tech/routes.dart';
+import 'package:knurl/features/tech/words.dart';
 import 'package:knurl/features/train/exercise/exercise_facts.dart';
 import 'package:knurl/features/train/exercise/exercise_screen.dart';
 import 'package:knurl/features/train/exercise/trouble_card.dart';
-import 'package:material_ui/material_ui.dart' show TextField;
+import 'package:material_ui/material_ui.dart'
+    show MaterialApp, Scaffold, TextField;
 
 import '../support/stage.dart';
 
@@ -286,6 +289,20 @@ void main() {
           expect(waiting.cost, job.cost + 600);
           expect(waiting.updates.last.text, 'Ordered: cable.');
           expect(find.text('Waiting for parts'), findsWidgets);
+
+          // A note while it waits is no new order.
+          final ordered = waiting.waitingSince;
+          await withClock(
+            Clock.fixed(showTime.add(const Duration(hours: 5))),
+            () async {
+              stage.store.addJobNote(job.id, 'The supplier called.');
+              final noted = _again(stage, job);
+              expect(noted.updates.last.text, 'The supplier called.');
+              expect(noted.waitingSince, ordered);
+              expect(noted.lastWord, 'Ordered: cable.');
+            },
+          );
+          await tester.beat(200);
 
           await tester.hit(find.text(job.title));
           await tester.tap(find.text('The parts are here'));
@@ -763,6 +780,51 @@ void main() {
       );
     }
   });
+
+  for (final still in [false, true]) {
+    testWidgets('a bolt wants to be held, animations ${still ? 'off' : 'on'}', (
+      t,
+    ) async {
+      t.platformDispatcher.accessibilityFeaturesTestValue =
+          FakeAccessibilityFeatures(disableAnimations: still);
+      addTearDown(t.platformDispatcher.clearAccessibilityFeaturesTestValue);
+      var tight = 0;
+      final turn = ValueNotifier(0.0);
+      addTearDown(turn.dispose);
+      await t.pumpWidget(
+        MaterialApp(
+          theme: buildKTheme(Plate.orange, Brightness.light),
+          home: Scaffold(
+            body: Center(
+              child: TightenButton(
+                'Tighten',
+                turn: turn,
+                onTight: () => tight++,
+              ),
+            ),
+          ),
+        ),
+      );
+      final at = t.getCenter(find.byType(TightenButton));
+      var press = await t.startGesture(at);
+      await t.beat(600);
+      await press.up();
+      await t.beat();
+      expect(tight, 0, reason: 'let go too early');
+
+      // The same with a key.
+      await t.sendKeyEvent(LogicalKeyboardKey.tab);
+      await t.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await t.beat(600);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.space);
+      await t.beat();
+      expect(tight, 0, reason: 'let the key go too early');
+      await t.sendKeyDownEvent(LogicalKeyboardKey.space);
+      await t.beat(1700);
+      await t.sendKeyUpEvent(LogicalKeyboardKey.space);
+      expect(tight, 1);
+    });
+  }
 }
 
 /// The newest job in this state. Ids depend on the moment the club was made.

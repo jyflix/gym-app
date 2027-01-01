@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/minute_clock.dart';
 import '../../core/core.dart';
 import '../../core/figure/exercise_figure.dart';
 import '../../core/figure/floor_map.dart';
@@ -11,7 +12,6 @@ import 'class_action.dart';
 import 'class_kind.dart';
 import 'class_marks.dart';
 import 'class_words.dart';
-import 'minute_clock.dart';
 import 'plate_rating.dart';
 import 'seats.dart';
 

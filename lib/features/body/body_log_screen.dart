@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/actions.dart';
+import '../../app/new_day.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'progress_body.dart';
@@ -17,7 +18,7 @@ class BodyLogScreen extends ConsumerStatefulWidget {
   ConsumerState<BodyLogScreen> createState() => _BodyLogScreenState();
 }
 
-class _BodyLogScreenState extends ConsumerState<BodyLogScreen> {
+class _BodyLogScreenState extends ConsumerState<BodyLogScreen> with NewDay {
   late final _me = ref.read(sessionProvider).personId ?? '';
 
   /// The log as it was when the screen opened.
@@ -25,7 +26,10 @@ class _BodyLogScreenState extends ConsumerState<BodyLogScreen> {
   late double _kg =
       _before.lastOrNull?.kg ?? ref.read(gymProvider).profileOf(_me).targetKg;
   final Map<Measure, double> _measured = {};
-  bool _saved = false;
+
+  /// When it was saved.
+  DateTime? _at;
+  bool get _saved => _at != null;
 
   double? _last(Measure m) => [for (final b in _before) ?m.of(b)].lastOrNull;
 
@@ -45,7 +49,7 @@ class _BodyLogScreenState extends ConsumerState<BodyLogScreen> {
     );
     if (!done) return;
     Haptics.fire(Haptic.heavy);
-    setState(() => _saved = true);
+    setState(() => _at = now());
   }
 
   void _leave() => context.canPop() ? context.pop() : context.go('/member/you');
@@ -61,7 +65,10 @@ class _BodyLogScreenState extends ConsumerState<BodyLogScreen> {
     final last = _before.lastOrNull;
     return KScreen(
       title: _saved ? 'Logged' : 'Your weight',
-      subtitle: _saved ? Fmt.dayTime(now()) : 'Today, ${Fmt.date(now())}',
+      subtitle: switch (_at) {
+        final at? => Fmt.dayTime(at),
+        null => 'Today, ${Fmt.date(now())}',
+      },
       hero: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

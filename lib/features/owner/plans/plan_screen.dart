@@ -7,7 +7,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
-import '../control/amount_field.dart';
+import '../../shared/amount_field.dart';
 import '../control/parts.dart';
 import 'perks_editor.dart';
 import 'plan_preview.dart';

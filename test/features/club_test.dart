@@ -53,6 +53,30 @@ Future<void> reach(WidgetTester tester, Finder what) async {
   await wait(tester);
 }
 
+/// Lets the clock of the app run along with the frames, from [from] on.
+Future<void> livingClock(
+  WidgetTester tester,
+  DateTime from,
+  Future<void> Function() body,
+) {
+  final start = tester.binding.clock.now();
+  return withClock(
+    Clock(() => from.add(tester.binding.clock.now().difference(start))),
+    body,
+  );
+}
+
+/// Puts [id] on another plan, or changes the one they have.
+void changePlan(Stage stage, String id, Membership Function(Membership) to) =>
+    stage.store.set(
+      stage.gym.copyWith(
+        memberships: {
+          ...stage.gym.memberships,
+          id: to(stage.gym.memberships[id]!),
+        },
+      ),
+    );
+
 Future<void> tapText(WidgetTester tester, String text) async {
   await tester.tap(find.text(text).last);
   await wait(tester);
@@ -159,7 +183,96 @@ void main() {
     });
   });
 
+  testWidgets('left open overnight, every screen moves on', (tester) async {
+    final night = DateTime(2027, 3, 31, 23, 50);
+    for (final (screen, before, after) in const [
+      (PlanScreen(), null, null),
+      (CommunityScreen(), null, null),
+      (ChallengesScreen(), null, null),
+      (ChallengeScreen(id: 'c_tonnes'), null, null),
+      (RankingScreen(), 'March so far', 'April so far'),
+    ]) {
+      await onStage(
+        tester,
+        screen,
+        as: _me,
+        at: night,
+        body: (stage, app) => livingClock(tester, night, () async {
+          await tester.pumpWidget(app);
+          await wait(tester, 2000);
+          if (before != null) expect(find.text(before), findsWidgets);
+          await tester.pump(const Duration(minutes: 20));
+          await wait(tester, 2000);
+          expect(tester.takeException(), isNull, reason: '$screen');
+          if (after != null) expect(find.text(after), findsWidgets);
+        }),
+      );
+    }
+  });
+
   group('pass', () {
+    testWidgets('an off-peak plan opens the gate when its hours begin', (
+      tester,
+    ) async {
+      final early = DateTime(
+        2027,
+        3,
+        10,
+        10,
+      ).subtract(gateEarly).subtract(const Duration(minutes: 2));
+      await onStage(
+        tester,
+        const PassScreen(),
+        as: _me,
+        at: early,
+        body: (stage, app) => livingClock(tester, early, () async {
+          changePlan(stage, _me, (m) => m.copyWith(planId: 'offpeak'));
+          await tester.pumpWidget(app);
+          await wait(tester);
+          expect(find.text('Outside your hours'), findsOneWidget);
+          expect(find.byType(SlideToAct), findsNothing);
+          await tester.pump(const Duration(minutes: 3));
+          await wait(tester, 1400);
+          expect(find.text('Scan to enter'), findsOneWidget);
+          expect(find.byType(CodeMarks), findsOneWidget);
+          await slide(tester);
+          expect(stage.gym.isInside(_me), isTrue);
+        }),
+      );
+      // In the evening there is a way to the other plans.
+      await onStage(
+        tester,
+        const PassScreen(),
+        as: _me,
+        body: (stage, app) async {
+          changePlan(stage, _me, (m) => m.copyWith(planId: 'offpeak'));
+          await tester.pumpWidget(app);
+          await wait(tester);
+          await tapText(tester, 'See other plans');
+          expect(stage.visited, ['/member/plan']);
+        },
+      );
+    });
+
+    testWidgets('outside its hours a paused off-peak plan only resumes', (
+      tester,
+    ) async {
+      await onStage(
+        tester,
+        const PassScreen(),
+        as: 'm_leo',
+        body: (stage, app) async {
+          changePlan(stage, 'm_leo', (m) => m.copyWith(planId: 'offpeak'));
+          await tester.pumpWidget(app);
+          await wait(tester);
+          await tapText(tester, 'Resume my plan');
+          expect(stage.gym.membershipState('m_leo').canEnter, isTrue);
+          expect(stage.gym.isInside('m_leo'), isFalse);
+          expect(find.text('Outside your hours'), findsOneWidget);
+        },
+      );
+    });
+
     testWidgets('sliding opens the gate, and checking out closes it', (
       tester,
     ) async {
@@ -284,7 +397,11 @@ void main() {
         const PassScreen(),
         as: Persona.guest,
         body: (stage, app) async {
-          stage.store.requestVisit(showTime.subtract(const Duration(days: 1)));
+          final missed = showTime.subtract(const Duration(days: 1));
+          withClock(
+            Clock.fixed(missed.subtract(const Duration(days: 1))),
+            () => stage.store.requestVisit(missed),
+          );
           await tester.pumpWidget(app);
           await wait(tester);
           expect(find.byType(SlideToAct), findsNothing);
@@ -550,6 +667,53 @@ void main() {
             findsOneWidget,
           );
         },
+      );
+    });
+
+    testWidgets('keeping a plan leaves the choice not to renew alone', (
+      tester,
+    ) async {
+      await onStage(
+        tester,
+        const PlanScreen(),
+        as: _me,
+        body: (stage, app) async {
+          stage.store
+            ..setAutoRenew(on: false)
+            ..cancelPlan();
+          await tester.pumpWidget(app);
+          await wait(tester, 2000);
+          await tapText(tester, 'Keep my plan');
+          final m = stage.gym.memberships[_me]!;
+          expect((m.cancelled, m.autoRenew), (false, false));
+          expect(
+            find.text(
+              'Good to have you. It ends on ${Fmt.date(m.lastDay)}, nothing is charged.',
+            ),
+            findsOneWidget,
+          );
+        },
+      );
+    });
+
+    testWidgets('a day less is left after midnight', (tester) async {
+      final night = DateTime(2027, 3, 10, 23, 50);
+      await onStage(
+        tester,
+        const PlanScreen(),
+        as: _me,
+        at: night,
+        body: (stage, app) => livingClock(tester, night, () async {
+          num left() => tester
+              .widget<RollingNumber>(find.byType(RollingNumber).first)
+              .value;
+          await tester.pumpWidget(app);
+          await wait(tester, 2000);
+          final before = left();
+          await tester.pump(const Duration(minutes: 20));
+          await wait(tester);
+          expect(left(), before - 1);
+        }),
       );
     });
 

@@ -56,6 +56,7 @@ const _inUse = <Role, Set<Permission>>{
     Permission.takePayments,
     Permission.refund,
     Permission.manageLockers,
+    Permission.manageStock,
     Permission.reportIssues,
   },
   Role.trainer: {
@@ -72,6 +73,7 @@ const _inUse = <Role, Set<Permission>>{
   Role.nutritionist: {
     Permission.viewMembers,
     Permission.editMembers,
+    Permission.viewContacts,
     Permission.manageLeads,
     Permission.viewProgress,
     Permission.editDiets,

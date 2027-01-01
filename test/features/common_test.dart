@@ -410,6 +410,36 @@ void main() {
       );
     });
 
+    testWidgets('only names coaches who still do that job', (tester) async {
+      await open(
+        tester,
+        EditTraining(
+          memberId: Persona.member,
+          value: const TrainingDraft(),
+          onChanged: (_) {},
+        ),
+        as: Persona.member,
+        size: const Size(390, 2000),
+        then: (stage) async {
+          final coach = stage.gym.person(Persona.trainer);
+          final food = stage.gym.person(Persona.nutritionist);
+          expect(
+            find.textContaining('${coach.firstName} and ${food.firstName} can'),
+            findsOneWidget,
+          );
+          stage.store.setPerson(food.copyWith(role: Role.reception));
+          await pass(tester);
+          expect(
+            find.textContaining('${coach.firstName} can see this'),
+            findsOneWidget,
+          );
+          stage.store.setPerson(coach.copyWith(active: false));
+          await pass(tester);
+          expect(find.textContaining('can see this'), findsNothing);
+        },
+      );
+    });
+
     testWidgets('a wrong number leads back to the field', (tester) async {
       await open(
         tester,

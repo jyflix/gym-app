@@ -4,7 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
-import '../control/amount_field.dart';
+import '../../shared/amount_field.dart';
 
 /// What one day costs without a plan. Tap it to change the price.
 class DayPassRow extends ConsumerWidget {

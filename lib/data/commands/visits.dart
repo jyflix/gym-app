@@ -58,6 +58,11 @@ mixin VisitCommands on GymCommands {
       if (day == null) {
         throw const GymRule('Book your free first visit, then scan in.');
       }
+      if (day.isBefore(dayOf(t))) {
+        throw GymRule(
+          'Your free visit was on ${Fmt.date(day)}. Pick a new day.',
+        );
+      }
       if (!sameDay(day, t)) {
         throw GymRule('Your free visit is on ${Fmt.date(day)}. See you then.');
       }
@@ -145,7 +150,19 @@ mixin VisitCommands on GymCommands {
       (v) => v.personId == who.id && sameDay(v.inAt, visit.inAt),
     );
     if (only && who.role == Role.member) addXp(who.id, -visitXp);
+    _notHereYet(who.id);
     log(AuditKind.desk, 'Took back the check-in of ${who.name}');
+  }
+
+  /// A first visit that did not happen is still to come.
+  void _notHereYet(String id) {
+    final lead = state.leadOf(id);
+    if (lead?.stage != LeadStage.visited || state.lastVisit(id) != null) return;
+    putLead(
+      lead!.copyWith(
+        stage: lead.trialAt == null ? LeadStage.contacted : LeadStage.trial,
+      ),
+    );
   }
 
   /// Someone was checked out by mistake and never left.
@@ -230,15 +247,6 @@ mixin VisitCommands on GymCommands {
     log(AuditKind.desk, 'Released locker $number');
   }
 
-  void setLockerBroken(int number, {required bool broken}) {
-    need(Permission.manageLockers);
-    _setLocker(Locker(number: number, broken: broken));
-    log(
-      AuditKind.building,
-      broken ? 'Took locker $number out of use' : 'Put locker $number back',
-    );
-  }
-
   void _setLocker(Locker locker) => set(
     state.copyWith(
       lockers: [
@@ -272,7 +280,10 @@ mixin VisitCommands on GymCommands {
     }
     final arrive = rng.nextDouble() < (.5 + gap * .07).clamp(.08, .92);
     if (arrive) {
-      final wasIn = {for (final v in state.visitsOn(t)) v.personId};
+      // Some came in before midnight and are still here.
+      final wasIn = {
+        for (final v in [...state.visitsOn(t), ...state.inside]) v.personId,
+      };
       final outside = [
         for (final p in state.members)
           if (p.id != self &&

@@ -35,8 +35,11 @@ class _CoachTogetherState extends ConsumerState<CoachTogether> {
 
   Future<void> _makeMine(String? beforeId) async {
     final name = widget.coach.firstName;
-    final before = ref.read(gymProvider).personOrNull(beforeId)?.firstName;
-    if (before != null) {
+    final old = ref.read(gymProvider).personOrNull(beforeId);
+    // Someone who has left doesn't look after anybody any more.
+    final works = old != null && old.active && old.role == widget.coach.role;
+    if (works) {
+      final before = old.firstName;
       final sure = await confirmSheet(
         context,
         title: 'Switch to $name?',

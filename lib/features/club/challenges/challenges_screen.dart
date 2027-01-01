@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/actions.dart';
+import '../../../app/new_day.dart';
 import '../../../core/core.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../data/data.dart';
@@ -10,11 +11,17 @@ import 'challenge_words.dart';
 import 'loading_bar.dart';
 
 /// Every challenge that runs right now, with your bar already loaded.
-class ChallengesScreen extends ConsumerWidget {
+class ChallengesScreen extends ConsumerStatefulWidget {
   const ChallengesScreen({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ChallengesScreen> createState() => _ChallengesScreenState();
+}
+
+class _ChallengesScreenState extends ConsumerState<ChallengesScreen>
+    with NewDay {
+  @override
+  Widget build(BuildContext context) {
     final me = ref.watch(meProvider);
     if (me == null) return const SizedBox.shrink();
     final all = ref.watch(gymProvider.select((g) => g.challenges));

@@ -203,6 +203,8 @@ class VisitCard extends ConsumerWidget {
         final s = trialClass(g, lead);
         return s == null
             ? null
+            : s.isCancelled
+            ? '${g.classType(s.typeId).name} is cancelled'
             : '${g.classType(s.typeId).name} with ${g.person(s.trainerId).firstName}';
       }),
     );

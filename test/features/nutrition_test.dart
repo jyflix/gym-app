@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter/widgets.dart' hide Split;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -5,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:knurl/core/core.dart';
 import 'package:knurl/data/boot.dart';
 import 'package:knurl/data/data.dart';
+import 'package:knurl/data/seed/seed.dart';
 import 'package:knurl/data/vault.dart';
 import 'package:knurl/features/body/fuel_screen.dart';
 import 'package:knurl/features/nutrition/client/day_strip.dart';
@@ -714,6 +716,54 @@ void main() {
         await t.beat(2200);
         expect(find.text('More dal, less biscuit.'), findsOneWidget);
       });
+    });
+
+    testWidgets('can be called while the owner allows it', (t) async {
+      await open(t, const NutritionClientScreen(id: aarav), (stage) async {
+        final call = find.bySemanticsLabel('Call Aarav');
+        expect(call, findsOneWidget);
+        expect(find.bySemanticsLabel('Write to Aarav'), findsOneWidget);
+        switchOff(stage, Permission.viewContacts);
+        await t.beat();
+        expect(call, findsNothing);
+        expect(find.bySemanticsLabel('Write to Aarav'), findsOneWidget);
+      });
+    });
+
+    test('a meal written down late for an earlier day is new', () {
+      final boot = withClock(Clock.fixed(showTime), () => seedGym(showTime));
+      final day = dayOf(showTime);
+      final meal = boot.meals.firstWhere((m) => m.memberId == aarav);
+      MealEntry eaten({DateTime? logged}) => MealEntry(
+        id: 'late',
+        memberId: aarav,
+        foodId: meal.foodId,
+        qty: 1,
+        slot: meal.slot,
+        at: DateTime(day.year, day.month, day.day - 1, 20),
+        logged: logged,
+      );
+      int unseen(MealEntry m) => logOf(
+        boot.copyWith(
+          meals: [m],
+          dietNotes: [
+            DietNote(
+              id: 'note',
+              memberId: aarav,
+              by: ananya,
+              at: showTime,
+              text: 'Well done.',
+            ),
+          ],
+        ),
+        boot.person(aarav),
+        day,
+      ).unseen;
+      expect(unseen(eaten()), 0);
+      expect(
+        unseen(eaten(logged: showTime.add(const Duration(minutes: 1)))),
+        1,
+      );
     });
 
     testWidgets('leads to the plan', (t) async {

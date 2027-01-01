@@ -48,11 +48,7 @@ class _FuelScreenState extends ConsumerState<FuelScreen> with NewDay {
         for (final n in fresh) _NewNote(key: ValueKey(n.id), note: n),
         WaterCard(memberId: me.id, day: day),
         MealGroups(memberId: me.id, day: day),
-        _Nutritionist(
-          memberId: me.id,
-          // While all of them are on top there is nothing to look up.
-          notes: notes.length > fresh.length ? notes : const [],
-        ),
+        _Nutritionist(memberId: me.id, notes: notes, onTop: fresh.length),
       ],
     );
   }
@@ -109,20 +105,29 @@ class _NewNote extends ConsumerWidget {
 
 /// The way to a person who knows about food, and to what they wrote before.
 class _Nutritionist extends ConsumerWidget {
-  const _Nutritionist({required this.memberId, required this.notes});
+  const _Nutritionist({
+    required this.memberId,
+    required this.notes,
+    required this.onTop,
+  });
 
   final String memberId;
 
   /// Newest first.
   final List<DietNote> notes;
 
+  /// How many of them are on top of the page already.
+  final int onTop;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final who = ref.watch(
       gymProvider.select((g) => g.nutritionistOf(memberId)),
     );
-    if (who == null && notes.isEmpty) return const SizedBox.shrink();
+    final older = notes.length > onTop;
+    if (who == null && !older) return const SizedBox.shrink();
     return KGroup(
+      indent: 74,
       children: [
         if (who != null)
           KRow(
@@ -132,7 +137,7 @@ class _Nutritionist extends ConsumerWidget {
             trailing: const IconWell(Ph.chatCircleFill, tone: Tone.accent),
             onTap: () => context.push('/chat/${who.id}'),
           ),
-        if (notes.isNotEmpty) _notesRow(context, ref.read(gymProvider)),
+        if (older) _notesRow(context, ref.read(gymProvider)),
       ],
     );
   }
@@ -143,12 +148,9 @@ class _Nutritionist extends ConsumerWidget {
         ? 'Notes from ${names.single}'
         : 'Notes about your food';
     return KRow(
-      leading: const SizedBox(
-        width: 46,
-        child: Center(child: IconWell(Ph.notepadFill)),
-      ),
+      leading: const IconWell(Ph.notepadFill, size: 46),
       title: title,
-      subtitle: notes.first.text,
+      subtitle: notes[onTop].text,
       subtitleLines: 1,
       onTap: () => showKSheet<void>(
         context,

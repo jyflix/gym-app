@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../../shared/call.dart';
 import '../log/client_log.dart';
 import '../log/words.dart';
 import 'client_facts.dart';
@@ -52,6 +53,17 @@ class _NutritionClientScreenState extends ConsumerState<NutritionClientScreen> {
       title: log.who.name,
       subtitle: goalWords(log.profile),
       actions: [
+        if (log.who.phone.isNotEmpty &&
+            ref.watch(canProvider(Permission.viewContacts)))
+          BarAction(
+            Ph.phone,
+            'Call ${log.who.firstName}',
+            () => callNumber(
+              context,
+              name: log.who.firstName,
+              phone: log.who.phone,
+            ),
+          ),
         BarAction(
           Ph.chatCircle,
           'Write to ${log.who.firstName}',

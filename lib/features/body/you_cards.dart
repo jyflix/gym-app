@@ -212,10 +212,8 @@ class YouLinks extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final plan = ref.watch(gymProvider.select((g) => g.planOf(memberId)));
-    final end = ref
-        .watch(gymProvider.select((g) => g.memberships[memberId]))
-        ?.end;
-    final left = end == null ? 0 : daysBetween(now(), end);
+    final m = ref.watch(gymProvider.select((g) => g.memberships[memberId]));
+    final left = m == null ? 0 : daysBetween(now(), m.end);
     return KGroup(
       indent: 70,
       children: [
@@ -243,6 +241,8 @@ class YouLinks extends ConsumerWidget {
             'Your plan',
             plan == null
                 ? 'No plan yet'
+                : m?.frozenSince != null
+                ? '${plan.name}, paused'
                 : left < 0
                 ? '${plan.name}, ended'
                 : '${plan.name}, ${Fmt.count(left, 'day')} left',

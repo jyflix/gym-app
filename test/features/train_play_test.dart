@@ -1032,13 +1032,15 @@ void main() {
         );
         await tester.pumpWidget(app);
         await tester.beat(1500);
-        expect(find.textContaining('weeks done'), findsOneWidget);
+        expect(find.textContaining('The week is done'), findsOneWidget);
         await tester.tap(find.text('Go round again'));
         await tester.beat(1500);
         expect(find.byType(WorkoutPlayer), findsOneWidget);
         final a = stage.gym.assignments[Persona.member]!;
         expect(a.programId, program.id);
         expect(a.done, 0);
+        // The coach gave it to them and still gets the credit.
+        expect(a.by, Persona.trainer);
         await tester.tap(_said('Leave the workout running'));
         await tester.beat(1500);
         expect(find.text('Week 1 of 1'), findsOneWidget);

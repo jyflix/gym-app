@@ -88,11 +88,7 @@ class _ClientScreenState extends ConsumerState<ClientScreen> {
           BarAction(
             Ph.phone,
             'Call ${who.firstName}',
-            () => callNumber(
-              context,
-              name: who.firstName,
-              phone: who.phone,
-            ),
+            () => callNumber(context, name: who.firstName, phone: who.phone),
           ),
         BarAction(
           Ph.chatCircle,

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/new_day.dart';
 import '../../../core/core.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../data/data.dart';
@@ -16,7 +17,7 @@ class CommunityScreen extends ConsumerStatefulWidget {
   ConsumerState<CommunityScreen> createState() => _CommunityScreenState();
 }
 
-class _CommunityScreenState extends ConsumerState<CommunityScreen> {
+class _CommunityScreenState extends ConsumerState<CommunityScreen> with NewDay {
   /// Space between two posts.
   static const _gap = 14.0;
 
@@ -25,10 +26,16 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
     for (final p in ref.read(gymProvider).feed) p.id,
   };
 
-  /// Picked once, so it does not jump while people clap.
-  late final (String id, String title)? _top = _best(
-    ref.read(gymProvider).feed,
-  );
+  /// Picked once a day, so it does not jump while people clap.
+  (String id, String title)? _top;
+  DateTime? _pickedOn;
+
+  (String id, String title)? _pickTop(List<FeedPost> feed) {
+    final today = dayOf(now());
+    if (today == _pickedOn) return _top;
+    _pickedOn = today;
+    return _top = _best(feed);
+  }
 
   /// The post with the most high fives of the last day. After a quiet day, the
   /// best of the week.
@@ -72,9 +79,10 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
     final me = ref.watch(meProvider);
     if (me == null) return const SizedBox.shrink();
     final feed = ref.watch(gymProvider.select((g) => g.feed));
+    final best = _pickTop(feed);
     final gym = ref.read(gymProvider);
     final gutter = KScreen.pagePadding(context);
-    final top = feed.where((p) => p.id == _top?.$1).firstOrNull;
+    final top = feed.where((p) => p.id == best?.$1).firstOrNull;
     final posts = [
       for (final p in feed)
         if (p.id != top?.id) p,
@@ -126,8 +134,8 @@ class _CommunityScreenState extends ConsumerState<CommunityScreen> {
       ],
       children: [
         _ShareField(look: me.look, onTap: _share),
-        if (top != null && _top != null)
-          TopPost(post: top, author: gym.person(top.authorId), title: _top.$2),
+        if (top != null && best != null)
+          TopPost(post: top, author: gym.person(top.authorId), title: best.$2),
       ],
     );
   }

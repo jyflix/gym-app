@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/new_day.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'progress_balance.dart';
@@ -29,7 +30,7 @@ class ProgressScreen extends ConsumerStatefulWidget {
   ConsumerState<ProgressScreen> createState() => _ProgressScreenState();
 }
 
-class _ProgressScreenState extends ConsumerState<ProgressScreen> {
+class _ProgressScreenState extends ConsumerState<ProgressScreen> with NewDay {
   late ProgressView _view = widget.view;
 
   /// Which way the next view comes in from.

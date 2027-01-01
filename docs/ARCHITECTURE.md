@@ -49,16 +49,20 @@ Tabs are defined per role in `app/role_style.dart`. Everything else opens on top
 | Trainer | `/trainer/today` `/trainer/clients` `/trainer/programs` `/trainer/classes` `/trainer/inbox` | `/trainer/client/:id` `/trainer/program/:id` (`new` for an empty one) `/trainer/class/:id` `/trainer/session/:id` `/trainer/timer` `/trainer/earnings` `/trainer/hours` |
 | Nutritionist | `/nutrition/today` `/nutrition/clients` `/nutrition/foods` `/nutrition/inbox` | `/nutrition/client/:id` `/nutrition/plan/:id` |
 | Technician | `/tech/jobs` `/tech/machines` `/tech/round` `/tech/map` | `/tech/job/:id` `/tech/machine/:id` |
-| Owner | `/owner/pulse` `/owner/people` `/owner/money` `/owner/schedule` `/owner/control` | `/owner/staff/:id` `/owner/member/:id` `/owner/hire` `/owner/plans` `/owner/access` `/owner/announce` `/owner/audit` `/owner/building` `/owner/stock` `/owner/club` `/owner/busy` |
-| Anyone signed in | | `/me` `/me/edit` `/settings` `/notices` `/inbox` `/chat/:personId` `/exercise/:id` `/class/:id` `/report` |
+| Owner | `/owner/pulse` `/owner/people` `/owner/money` `/owner/schedule` `/owner/control` | `/owner/staff/:id` `/owner/member/:id` `/owner/hire` `/owner/plans` `/owner/plans/new` `/owner/plans/:id` `/owner/access` `/owner/announce` `/owner/audit` `/owner/building` `/owner/stock` `/owner/club` `/owner/busy` |
+| Anyone signed in | | `/me` `/me/edit` `/settings` `/notices` `/inbox` `/chat/:id` `/exercise/:id` `/class/:id` `/report` |
+
+Some screens take a hint in the link, such as `/trainer/program/new?for=m_priya`, `/member/food?slot=lunch` or `/rack?role=trainer`. The `routes.dart` of a feature lists them.
 
 `guardRoute` in `app/router.dart` keeps every role in its own part. Open a link that comes from data, such as `notice.route`, with `openRoute(context, ref, route)` from `app/actions.dart`: it jumps to tabs, opens other screens on top and ignores what belongs to another role. Never `push` the route of a tab.
+
+A screen about today mixes in `NewDay` from `app/new_day.dart`, so it doesn't stay on yesterday after midnight. One that goes by the clock uses `MinuteClock` from `app/minute_clock.dart`.
 
 Full-screen scenes (player, pass, scanner) use `pageBuilder: (context, state) => scene(state, const PassScreen())` from `app/scene.dart`.
 
 ### Shared screens and sheets
 
-- `features/shared/`: `pickPerson`, `payWith` (always use it to take money), `showReceipt` / `ReceiptPaper`, `PlanPicker`
+- `features/shared/`: `pickPerson`, `payWith` (always use it to take money), `showReceipt` / `ReceiptPaper`, `PlanPicker`, `callNumber`, `restockProduct`
 - `features/classes/classes_screen.dart`: the timetable, for members and new users
 - `features/common/inbox_screen.dart`: conversations
 - `features/desk/member_file.dart`: everything about a member, for the front desk and the owner

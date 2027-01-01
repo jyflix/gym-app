@@ -181,7 +181,7 @@ mixin ClubCommands on GymCommands, ScheduleCommands {
     setPerson(p.copyWith(active: active));
     if (!active) {
       for (final s in state.bookingsOf(personId)) {
-        if (s.isOpenAt(now())) freeSpot(s, personId);
+        if (s.isOpenAt(now())) freeSpot(s.id, personId);
       }
     }
     log(
@@ -270,6 +270,11 @@ mixin ClubCommands on GymCommands, ScheduleCommands {
     final t = now();
     final day = on ?? t;
     if (day.isAfter(t)) throw const GymRule('That day is still to come.');
+    // Older months only have their totals.
+    final first = monthOf(state.expenses.lastOrNull?.on ?? t);
+    if (day.isBefore(first) && day.isBefore(DateTime(t.year, t.month - 1))) {
+      throw GymRule('The books only go back to ${Fmt.date(first)}.');
+    }
     final entry = Expense(
       id: newId('x'),
       label: label.trim().isEmpty ? kind.label : label.trim(),
@@ -277,12 +282,7 @@ mixin ClubCommands on GymCommands, ScheduleCommands {
       amount: amount,
       on: day,
     );
-    set(
-      state.copyWith(
-        expenses: [entry, ...state.expenses]
-          ..sort((a, b) => b.on.compareTo(a.on)),
-      ),
-    );
+    spend(entry);
     log(AuditKind.money, 'Added an expense of ${Fmt.money(amount)}');
     return entry;
   }
@@ -300,6 +300,7 @@ mixin ClubCommands on GymCommands, ScheduleCommands {
         ],
       ),
     );
+    correctMonth(e.on, spent: -e.amount);
     log(AuditKind.money, 'Removed ${e.label}, ${Fmt.money(e.amount)}');
   }
 
@@ -307,6 +308,10 @@ mixin ClubCommands on GymCommands, ScheduleCommands {
     need(Permission.manageStock);
     if (product.name.trim().isEmpty) {
       throw const GymRule('Give the product a name.');
+    }
+    if (product.price <= 0) throw const GymRule('Set a price above zero.');
+    if (product.stock < 0) {
+      throw const GymRule('There can\'t be less than none in stock.');
     }
     final exists = state.product(product.id) != null;
     final saved = exists

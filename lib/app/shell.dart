@@ -36,7 +36,7 @@ class _RoleShellState extends ConsumerState<RoleShell> {
 
   @override
   Widget build(BuildContext context) {
-    final badges = ref.watch(_badgesProvider(widget.role));
+    final me = ref.watch(sessionProvider.select((s) => s.personId)) ?? '';
     return TabPing(
       ping: _ping,
       child: Scaffold(
@@ -51,7 +51,10 @@ class _RoleShellState extends ConsumerState<RoleShell> {
                 item.label,
                 item.icon,
                 item.activeIcon,
-                badge: badges[route] ?? 0,
+                // A number each, so the bar only builds when one changes.
+                badge: ref.watch(
+                  gymProvider.select((g) => _waiting(g, me, route)),
+                ),
               ),
           ],
         ),
@@ -60,34 +63,18 @@ class _RoleShellState extends ConsumerState<RoleShell> {
   }
 }
 
-/// Things waiting behind each tab.
-final _badgesProvider = Provider.family<Map<String, int>, Role>((ref, role) {
-  final id = ref.watch(sessionProvider.select((s) => s.personId)) ?? '';
-  final g = ref.watch(gymProvider);
-  return switch (role) {
-    Role.trainer => {
-      '/trainer/inbox': g.unreadMessages(id),
-      '/trainer/today': g
-          .appointmentsOf(id)
-          .where((a) => a.status == AppointmentStatus.requested)
-          .length,
-    },
-    Role.nutritionist => {
-      '/nutrition/inbox': g.unreadMessages(id),
-      '/nutrition/today': g
-          .appointmentsOf(id)
-          .where((a) => a.status == AppointmentStatus.requested)
-          .length,
-    },
-    Role.reception => {'/desk/leads': g.leadsIn(LeadStage.fresh).length},
-    Role.technician => {
-      '/tech/jobs': g.tickets
-          .where((t) => t.status == TicketStatus.open)
-          .length,
-    },
-    _ => const {},
-  };
-});
+/// How much is waiting behind a tab.
+int _waiting(GymState g, String me, String route) => switch (route) {
+  '/trainer/inbox' || '/nutrition/inbox' => g.unreadMessages(me),
+  '/trainer/today' || '/nutrition/today' =>
+    g
+        .appointmentsOf(me)
+        .where((a) => a.status == AppointmentStatus.requested)
+        .length,
+  '/desk/leads' => g.leadsIn(LeadStage.fresh).length,
+  '/tech/jobs' => g.tickets.where((t) => t.status == TicketStatus.open).length,
+  _ => 0,
+};
 
 /// Keeps every tab alive and slides between them in the direction the plate
 /// rolls.

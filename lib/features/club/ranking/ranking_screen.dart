@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../../app/new_day.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../standings.dart';
@@ -42,11 +43,13 @@ class RankingScreen extends ConsumerStatefulWidget {
   ConsumerState<RankingScreen> createState() => _RankingScreenState();
 }
 
-class _RankingScreenState extends ConsumerState<RankingScreen> with RowInView {
+class _RankingScreenState extends ConsumerState<RankingScreen>
+    with RowInView, NewDay {
   /// How far down the list goes.
   static const _listed = 20;
 
   ChallengeMetric _metric = ChallengeMetric.visits;
+  late DateTime _month = monthOf(now());
   late List<Standing> _all = _rank();
   late final String _meId = ref.read(sessionProvider).personId ?? '';
 
@@ -102,6 +105,10 @@ class _RankingScreenState extends ConsumerState<RankingScreen> with RowInView {
     if (me == null) return const SizedBox.shrink();
     // The club moves all the time. This page only follows your own numbers.
     final t = now();
+    if (monthOf(t) != _month) {
+      _month = monthOf(t);
+      _all = _rank();
+    }
     ref.listen(
       gymProvider.select((g) => g.metricFor(_meId, _metric, monthOf(t), t)),
       (_, _) => setState(() => _all = _rank()),

@@ -8,6 +8,12 @@ mixin BuildingCommands on GymCommands {
   Ticket _ticket(String id) =>
       state.ticket(id) ?? (throw const GymRule('That job was removed.'));
 
+  Ticket _openTicket(String id) {
+    final t = _ticket(id);
+    if (!t.isOpen) throw const GymRule('That job is already closed.');
+    return t;
+  }
+
   void _putTicket(Ticket t) => set(
     state.copyWith(
       tickets: [for (final x in state.tickets) x.id == t.id ? t : x],
@@ -107,7 +113,7 @@ mixin BuildingCommands on GymCommands {
 
   void startJob(String id) {
     need(Permission.manageTickets);
-    final t = _ticket(id);
+    final t = _openTicket(id);
     _note(t, 'Started working on it.', status: TicketStatus.doing);
     tell(
       t.reporterId,
@@ -120,7 +126,7 @@ mixin BuildingCommands on GymCommands {
 
   void waitForParts(String id, String what, {int cost = 0}) {
     need(Permission.manageTickets);
-    final t = _ticket(id);
+    final t = _openTicket(id);
     _note(
       t,
       what.trim().isEmpty ? 'Waiting for parts.' : what,
@@ -143,56 +149,43 @@ mixin BuildingCommands on GymCommands {
   /// Closes a job, puts the machine back and books the parts as an expense.
   void finishJob(String id, {required String fix, int cost = 0}) {
     need(Permission.manageTickets);
-    final t = _ticket(id);
-    if (!t.isOpen) throw const GymRule('That job is already closed.');
-    final total = t.cost + cost;
+    final t = _openTicket(id);
+    _close(
+      t.copyWith(
+        assigneeId: t.assigneeId ?? me.id,
+        started: t.started ?? now(),
+        cost: t.cost + cost,
+      ),
+      fix.trim().isEmpty ? 'Fixed and tested.' : fix.trim(),
+    );
+    if (t.lockerNumber case final number?) _mendLocker(number);
+    log(AuditKind.building, 'Fixed "${t.title}"');
+  }
+
+  void _close(Ticket t, String words) {
     _putTicket(
       t.copyWith(
         status: TicketStatus.done,
-        assigneeId: t.assigneeId ?? me.id,
-        started: t.started ?? now(),
         closed: now(),
-        cost: total,
         updates: [
           ...t.updates,
-          TicketUpdate(
-            at: now(),
-            by: me.id,
-            text: fix.trim().isEmpty ? 'Fixed and tested.' : fix.trim(),
-          ),
+          TicketUpdate(at: now(), by: me.id, text: words),
         ],
       ),
     );
     final machine = state.machine(t.machineId);
-    final others = t.machineId == null
-        ? false
-        : state.ticketsOf(t.machineId!).any((x) => x.isOpen);
-    if (machine != null && !others) {
+    if (machine != null &&
+        !state.ticketsOf(machine.id).any((other) => other.isOpen)) {
       _putMachine(machine.copyWith(status: MachineStatus.ok));
     }
-    if (t.lockerNumber case final number?) {
-      set(
-        state.copyWith(
-          lockers: [
-            for (final l in state.lockers)
-              l.number == number && l.broken ? Locker(number: number) : l,
-          ],
-        ),
-      );
-    }
-    if (total > 0) {
-      set(
-        state.copyWith(
-          expenses: [
-            Expense(
-              id: newId('x'),
-              label: 'Parts: ${t.title}',
-              kind: ExpenseKind.equipment,
-              amount: total,
-              on: now(),
-            ),
-            ...state.expenses,
-          ],
+    if (t.cost > 0) {
+      spend(
+        Expense(
+          id: newId('x'),
+          label: 'Parts: ${t.title}',
+          kind: ExpenseKind.equipment,
+          amount: t.cost,
+          on: now(),
         ),
       );
     }
@@ -202,7 +195,55 @@ mixin BuildingCommands on GymCommands {
       body: 'Thanks for telling us.',
       kind: NoticeKind.repair,
     );
-    log(AuditKind.building, 'Fixed "${t.title}"');
+  }
+
+  void _mendLocker(int number) => set(
+    state.copyWith(
+      lockers: [
+        for (final l in state.lockers)
+          l.number == number && l.broken ? Locker(number: number) : l,
+      ],
+    ),
+  );
+
+  /// Takes a locker out of use, or puts it back. Once it works there is nothing
+  /// left to repair.
+  void setLockerBroken(int number, {required bool broken}) {
+    need(Permission.manageLockers);
+    if (broken) {
+      set(
+        state.copyWith(
+          lockers: [
+            for (final l in state.lockers)
+              l.number == number ? Locker(number: number, broken: true) : l,
+          ],
+        ),
+      );
+    } else {
+      _mendLocker(number);
+      _closeLockerJobs(number);
+    }
+    log(
+      AuditKind.building,
+      broken ? 'Took locker $number out of use' : 'Put locker $number back',
+    );
+  }
+
+  void _closeLockerJobs(int number) {
+    final jobs = [
+      for (final t in state.tickets)
+        if (t.lockerNumber == number && t.isOpen) t,
+    ];
+    for (final t in jobs) {
+      _close(t, 'The front desk says it works again.');
+      tellRole(
+        Role.technician,
+        'Locker $number works again',
+        body: 'The job is closed.',
+        kind: NoticeKind.repair,
+        route: '/tech/job/${t.id}',
+      );
+    }
   }
 
   Machine _machine(String id) =>
@@ -268,20 +309,19 @@ mixin BuildingCommands on GymCommands {
           for (final x in state.products)
             x.id == productId ? x.copyWith(stock: x.stock + qty) : x,
         ],
-        expenses: cost <= 0
-            ? null
-            : [
-                Expense(
-                  id: newId('x'),
-                  label: 'Stock: ${p.name}',
-                  kind: ExpenseKind.stock,
-                  amount: cost,
-                  on: now(),
-                ),
-                ...state.expenses,
-              ],
       ),
     );
+    if (cost > 0) {
+      spend(
+        Expense(
+          id: newId('x'),
+          label: 'Stock: ${p.name}',
+          kind: ExpenseKind.stock,
+          amount: cost,
+          on: now(),
+        ),
+      );
+    }
     log(AuditKind.building, 'Restocked ${Fmt.count(qty, 'unit')} of ${p.name}');
   }
 }

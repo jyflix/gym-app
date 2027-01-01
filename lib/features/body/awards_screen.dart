@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/actions.dart';
+import '../../app/new_day.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'award_art.dart';
@@ -22,7 +23,7 @@ class AwardsScreen extends ConsumerStatefulWidget {
   ConsumerState<AwardsScreen> createState() => _AwardsScreenState();
 }
 
-class _AwardsScreenState extends ConsumerState<AwardsScreen> {
+class _AwardsScreenState extends ConsumerState<AwardsScreen> with NewDay {
   /// Plates that someone is holding right now.
   Award? _inHand;
 

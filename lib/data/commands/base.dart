@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/format.dart';
@@ -19,6 +21,15 @@ class GymRule implements Exception {
 
 /// What a new user hears who wants another free visit.
 const hadVisitRule = 'You have had your free visit. Pick a plan to come back.';
+
+/// The latest of [all] notices for each person, however many go to others.
+List<Notice> latestNotices(List<Notice> all) {
+  final count = <String, int>{};
+  return [
+    for (final n in all)
+      if (count.update(n.to, (c) => c + 1, ifAbsent: () => 1) <= 60) n,
+  ];
+}
 
 /// What every group of commands builds on: who is acting, what they may do, and
 /// how to tell others about it.
@@ -69,15 +80,17 @@ abstract class GymCommands extends Notifier<GymState> {
     state = state.copyWith(audit: [entry, ...state.audit.take(399)]);
   }
 
-  /// Puts a notice in someone's list. Telling yourself is skipped.
+  /// Puts a notice in someone's list. Telling yourself is skipped, unless it is
+  /// news [evenMe] should hear.
   void tell(
     String personId,
     String title, {
     String body = '',
     NoticeKind kind = NoticeKind.club,
     String? route,
+    bool evenMe = false,
   }) {
-    if (meId == personId) return;
+    if (meId == personId && !evenMe) return;
     _notify(personId, title, body: body, kind: kind, route: route);
   }
 
@@ -100,17 +113,10 @@ abstract class GymCommands extends Notifier<GymState> {
     addNotices([notice]);
   }
 
-  /// Puts [fresh] notices on top. Everyone keeps their own latest ones, however
-  /// many go to other people.
-  void addNotices(List<Notice> fresh) {
-    final count = <String, int>{};
-    state = state.copyWith(
-      notices: [
-        for (final n in [...fresh, ...state.notices])
-          if (count.update(n.to, (c) => c + 1, ifAbsent: () => 1) <= 60) n,
-      ],
-    );
-  }
+  /// Puts [fresh] notices on top.
+  void addNotices(List<Notice> fresh) => state = state.copyWith(
+    notices: latestNotices([...fresh, ...state.notices]),
+  );
 
   void tellRole(
     Role role,
@@ -131,6 +137,7 @@ abstract class GymCommands extends Notifier<GymState> {
         for (final x in state.payments) x.id == p.id ? x.asRefunded : x,
       ],
     );
+    correctMonth(p.at, kind: p.kind, earned: -p.net);
     if (p.personId case final who?) {
       tell(
         who,
@@ -140,6 +147,57 @@ abstract class GymCommands extends Notifier<GymState> {
         route: '/member/plan',
       );
     }
+  }
+
+  /// Books an expense, newest first.
+  void spend(Expense e) {
+    final later = state.expenses.takeWhile((x) => x.on.isAfter(e.on)).length;
+    state = state.copyWith(expenses: [...state.expenses]..insert(later, e));
+    correctMonth(e.on, spent: e.amount);
+  }
+
+  /// A closed month whose books change after all.
+  void correctMonth(
+    DateTime at, {
+    PayKind? kind,
+    int earned = 0,
+    int spent = 0,
+  }) {
+    final month = monthOf(at);
+    if (!state.months.any((m) => m.month == month)) return;
+    state = state.copyWith(
+      months: [
+        for (final m in state.months)
+          m.month == month
+              ? m.corrected(kind: kind, earned: earned, spent: spent)
+              : m,
+      ],
+    );
+  }
+
+  void putLead(Lead lead) => state = state.copyWith(
+    leads: [for (final l in state.leads) l.id == lead.id ? lead : l],
+  );
+
+  /// Gives the member who invited [lead] the guest pass back.
+  void returnPass(Lead lead) {
+    if (!lead.onPass) return;
+    putLead(lead.copyWith(onPass: false));
+    final m = state.memberships[lead.invitedBy];
+    if (m == null) return;
+    state = state.copyWith(
+      memberships: {
+        ...state.memberships,
+        m.memberId: m.copyWith(guestPassesLeft: m.guestPassesLeft + 1),
+      },
+    );
+    tell(
+      m.memberId,
+      'You have a guest pass back',
+      body: '${lead.firstName} can\'t make it.',
+      kind: NoticeKind.booking,
+      route: '/member/plan',
+    );
   }
 
   void post(PostKind kind, String text, {String? by}) {
@@ -162,7 +220,7 @@ abstract class GymCommands extends Notifier<GymState> {
 
   void addXp(String memberId, int xp) {
     final p = state.profileOf(memberId);
-    setProfile(p.copyWith(xp: p.xp + xp));
+    setProfile(p.copyWith(xp: math.max(0, p.xp + xp)));
   }
 
   /// Gives awards whose rule is now met and returns the new ones. Pass

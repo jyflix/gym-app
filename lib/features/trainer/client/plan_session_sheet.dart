@@ -332,7 +332,9 @@ class _PlanButton extends ConsumerWidget {
     final name = gym.person(member).firstName;
     if (time != null) {
       final plan = gym.memberships[member];
-      if (plan != null && plan.end.isBefore(time) && !plan.autoRenew) {
+      if (plan != null &&
+          plan.end.isBefore(time) &&
+          (!plan.autoRenew || plan.cancelled)) {
         return (
           plan.end.isBefore(now())
               ? '${whose(name)} plan has ended, so the gate stays closed.'

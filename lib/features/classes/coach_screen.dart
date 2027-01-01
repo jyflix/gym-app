@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../../app/minute_clock.dart';
 import '../../core/core.dart';
 import '../../core/widgets/avatar.dart';
 import '../../data/data.dart';
@@ -14,13 +15,19 @@ import 'plate_rating.dart';
 
 /// A person worth training with: who they are, when they teach, what others
 /// say, and an hour with them.
-class CoachScreen extends ConsumerWidget {
+class CoachScreen extends ConsumerStatefulWidget {
   const CoachScreen({super.key, required this.id});
 
   final String id;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CoachScreen> createState() => _CoachScreenState();
+}
+
+class _CoachScreenState extends ConsumerState<CoachScreen> with MinuteClock {
+  @override
+  Widget build(BuildContext context) {
+    final id = widget.id;
     final coach = ref.watch(gymProvider.select((g) => g.personOrNull(id)));
     final work = ref.watch(gymProvider.select((g) => g.staff[id]));
     final me = ref.watch(sessionProvider.select((s) => s.personId)) ?? '';

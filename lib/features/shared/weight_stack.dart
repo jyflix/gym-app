@@ -3,8 +3,8 @@ import 'dart:ui' as ui;
 
 import 'package:material_ui/material_ui.dart';
 
-import '../../../core/charts/chart_motion.dart' show SpringSet;
-import '../../../core/core.dart';
+import '../../core/charts/chart_motion.dart' show SpringSet;
+import '../../core/core.dart';
 
 /// What is left of a product, as the weight stack of a machine. The pin marks
 /// where it starts to run low. Plates drop on when there is more, and lift off

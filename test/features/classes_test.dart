@@ -555,6 +555,95 @@ void main() {
       },
     );
 
+    for (final (what, plan, clash) in [
+      ('the plan is offered when it is in the way', 'offpeak', false),
+      ('a clash has nothing to do with the plan', null, true),
+    ]) {
+      testWidgets(what, (tester) async {
+        await onStage(
+          tester,
+          ClassScreen(id: barbellToday),
+          as: Persona.member,
+          body: (stage, app) async {
+            final s = stage.gym.session(barbellToday)!;
+            final m = stage.gym.memberships[Persona.member]!;
+            stage.store.set(
+              stage.gym.copyWith(
+                memberships: {
+                  ...stage.gym.memberships,
+                  Persona.member: m.copyWith(planId: plan),
+                },
+                appointments: [
+                  if (clash)
+                    Appointment(
+                      id: 'a_clash',
+                      staffId: Persona.trainer,
+                      memberId: Persona.member,
+                      start: s.start,
+                      kind: AppointmentKind.training,
+                      status: AppointmentStatus.confirmed,
+                    ),
+                ],
+              ),
+            );
+            await tester.pumpWidget(app);
+            await rest(tester);
+            await tapOn(tester, find.text('Book a spot'));
+            expect(stage.gym.session(s.id)!.booked, s.booked);
+            expect(
+              find.text('Your plan'),
+              clash ? findsNothing : findsOneWidget,
+            );
+          },
+        );
+      });
+    }
+
+    testWidgets('a clash within off-peak hours does not blame the plan', (
+      tester,
+    ) async {
+      final noon = showTime.add(const Duration(hours: 19));
+      final free = club.sessions.firstWhere(
+        (s) => s.start.isAfter(showTime) && !s.isFull,
+      );
+      await onStage(
+        tester,
+        ClassScreen(id: free.id),
+        as: Persona.member,
+        body: (stage, app) async {
+          stage.store.set(
+            stage.gym.copyWith(
+              memberships: {
+                ...stage.gym.memberships,
+                Persona.member: stage.gym.memberships[Persona.member]!.copyWith(
+                  planId: 'offpeak',
+                ),
+              },
+              sessions: [free.copyWith(start: noon)],
+              appointments: [
+                Appointment(
+                  id: 'a_clash',
+                  staffId: Persona.trainer,
+                  memberId: Persona.member,
+                  start: noon,
+                  kind: AppointmentKind.training,
+                  status: AppointmentStatus.confirmed,
+                ),
+              ],
+            ),
+          );
+          await tester.pumpWidget(app);
+          await rest(tester);
+          await tapOn(tester, find.text('Book a spot'));
+          expect(
+            stage.gym.session(free.id)!.booked,
+            isNot(contains(Persona.member)),
+          );
+          expect(find.text('Your plan'), findsNothing);
+        },
+      );
+    });
+
     screen(
       'a running one points to the next',
       ClassScreen(id: hiitNow),

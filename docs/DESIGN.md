@@ -71,9 +71,12 @@ Children get side gutters. Wrap one in `Bleed` to run edge to edge (a `ChipBar` 
 - Surfaces: `KCard`, `FloorCard` (dark, at most one per screen), `KGroup` + `KRow` for lists, `Section(title:, action:)`, `TileRow` + `StatTile`, `IconWell`, `StatusTag`, `CountBadge`, `Delta`.
 - Choices: `ChipBar`, `KChip`, `KSegmented`, `KSwitch`, `SettingRow`.
 - Input: `KField`, `KSearchField`, `KStepper`, `RulerPicker` (weights, heights).
+- Lists: `SwipeAway(label:, onGone:)` for a row you can push off, with the same as an action for screen readers.
 - Overlays: `showKSheet(context, title:, builder:, footer:)`, `confirmSheet(...)` before anything that can't be undone, `KToast.show(context, 'Booked')` after something happened.
 - Feedback: `PlateRing(value:)` progress, `SpinningPlate` loading, `EmptyState(title:, body:, action:)`.
 - Gym objects: `Barbell(perSide:)`, `PlateDisc(plate:, top:, bottom:)`, `RubberFloor`, and three with their own import: `ExerciseFigure('back_squat')` from `core/figure/exercise_figure.dart`, `BodyMap` from `core/figure/body_map.dart`, `PersonAvatar` from `core/widgets/avatar.dart`.
+
+`NightTheme` gives a part of a light page the dark palette, for things that stand on the floor. `Mono` takes the colour out. `loadBar(kg)` works out which plates go on a bar.
 
 Don't nest cards in cards. Don't put everything in a card: type and space are enough for most things.
 
@@ -92,6 +95,8 @@ Pick the weight a thing would have, and use that spring everywhere it moves.
 - `Reveal(index: i, child:)` entrance stagger. `KScreen` children already have it.
 - `Pressable(onTap:, child:)` for every custom tap target. Never `InkWell` or a bare `GestureDetector`.
 - `FlexText` for a headline that stretches in, `RollingNumber` for any number that changes, `controller.springTo(target, mass:)` on an unbounded `AnimationController` for gestures.
+- `Glide(key:, child:)` lets a row slide to its new place when a list changes order. `SmoothSize` grows and shrinks along with its child. `FoldAway(amount:)` folds something to nothing and back. Use it instead of an `Align` with a `heightFactor`: what has no size must leave the semantics tree, or Flutter throws when a page opens on top.
+- `FocusRing(onKey:)` makes a gesture of your own work from a keyboard.
 - `ChalkLayer.clapFrom(context, power: 1..2)` is applause. Use it for real wins only: a finished workout, a record, a new member.
 - `PlateWipe` is only for changing role.
 - `Hero` for an object that carries over to the next screen.

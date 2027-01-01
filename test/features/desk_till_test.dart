@@ -10,6 +10,7 @@ import 'package:knurl/app/router.dart';
 import 'package:knurl/core/core.dart';
 import 'package:knurl/data/data.dart';
 import 'package:knurl/features/desk/lead/lead_screen.dart';
+import 'package:knurl/features/desk/leads/lead_words.dart';
 import 'package:knurl/features/desk/leads/leads_screen.dart';
 import 'package:knurl/features/desk/lockers/locker_door.dart';
 import 'package:knurl/features/desk/lockers/locker_kind.dart';
@@ -222,6 +223,31 @@ void main() {
       );
     });
 
+    testWidgets('a class that is called off asks for a new day', (t) async {
+      await onStage(
+        t,
+        leadIn(LeadStage.contacted),
+        as: desk,
+        body: (s, app) async {
+          await t.pumpWidget(app);
+          final lead = s.gym.leads.firstWhere(
+            (l) => l.stage == LeadStage.contacted,
+          );
+          final klass = s.gym.sessions.firstWhere(
+            (c) => c.isOpenAt(showTime) && !c.isFull,
+          );
+          s.store.planTrial(lead.id, klass.start, sessionId: klass.id);
+          String next() => nextStep(s.gym, s.gym.lead(lead.id)!).text;
+          final name = s.gym.classType(klass.typeId).name;
+          expect(withClock(Clock.fixed(showTime), next), contains(name));
+          asOwner(s, () => s.store.cancelClass(klass.id, 'The coach is ill.'));
+          expect(next(), 'Class is off, pick a new day');
+          await t.beat();
+          expect(find.text('$name is cancelled'), findsOneWidget);
+        },
+      );
+    });
+
     testWidgets('not now asks why and takes them off the board', (t) async {
       await onStage(
         t,
@@ -399,6 +425,85 @@ void main() {
       );
     });
 
+    testWidgets('what runs low is restocked right there', (t) async {
+      await onStage(
+        t,
+        const TillScreen(),
+        as: desk,
+        body: (s, app) async {
+          // Two of a kind are low, and nothing else is.
+          final [first, second] = s.gym.products
+              .where((p) => p.kind == s.gym.lowStock.first.kind)
+              .take(2)
+              .toList();
+          s.store.set(
+            s.gym.copyWith(
+              products: [
+                for (final p in s.gym.products)
+                  p.copyWith(
+                    stock: p.id == first.id || p.id == second.id
+                        ? p.lowAt
+                        : p.lowAt + 9,
+                  ),
+              ],
+            ),
+          );
+          final low = s.gym.product(second.id)!;
+          await t.pumpWidget(app);
+          await t.beat(1600);
+          await tapOn(t, find.text('Restock'));
+          expect(find.text('What came in?'), findsOneWidget);
+          await t.tap(find.text(low.name).last);
+          await t.beat();
+          expect(find.textContaining('the owner gets a note'), findsOneWidget);
+          await t.tap(find.text('12'));
+          await t.beat();
+          await tapOn(t, find.text('Put 12 on the shelf'));
+          await t.beat(1800);
+          expect(s.gym.product(low.id)?.stock, low.stock + 12);
+          expect(find.text('How many came in'), findsNothing);
+
+          // With one left it is clear which one is meant.
+          await tapOn(t, find.text('Restock'));
+          expect(find.text('What came in?'), findsNothing);
+          await t.tap(find.text('24'));
+          await t.beat();
+          await tapOn(t, find.text('Put 24 on the shelf'));
+          await t.beat(1800);
+          expect(s.gym.lowStock, isEmpty);
+          expect(find.text('Restock'), findsNothing);
+        },
+      );
+    });
+
+    testWidgets('no restocking once the owner switches it off', (t) async {
+      await onStage(
+        t,
+        const TillScreen(),
+        as: desk,
+        body: (s, app) async {
+          await t.pumpWidget(app);
+          await t.beat(1600);
+          final restock = find.text('Restock');
+          for (var i = 0; i < 20 && restock.evaluate().isEmpty; i++) {
+            await t.drag(find.byType(Scrollable).first, const Offset(0, -240));
+            await t.beat(200);
+          }
+          expect(restock, findsWidgets);
+          asOwner(
+            s,
+            () => s.store.setAccess(
+              Role.reception,
+              Permission.manageStock,
+              allowed: false,
+            ),
+          );
+          await t.beat();
+          expect(restock, findsNothing);
+        },
+      );
+    });
+
     testWidgets('closed to those who may not take payments', (t) async {
       await onStage(
         t,
@@ -456,6 +561,31 @@ void main() {
           expect(
             s.gym.noticesFor(sale.personId ?? '').first.title,
             contains('Refund'),
+          );
+        },
+      );
+    });
+
+    testWidgets('says what a refund of sessions takes back', (t) async {
+      await onStage(
+        t,
+        receiptWhere((g, p) => p.sessions > 0 && !p.refunded),
+        as: desk,
+        body: (s, app) async {
+          asOwner(
+            s,
+            () => s.store.setAccess(
+              Role.reception,
+              Permission.refund,
+              allowed: true,
+            ),
+          );
+          await t.pumpWidget(app);
+          await t.beat();
+          await tapOn(t, find.textContaining('Refund ₹'));
+          expect(
+            find.textContaining('not used yet are taken back'),
+            findsOneWidget,
           );
         },
       );

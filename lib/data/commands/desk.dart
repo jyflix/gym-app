@@ -6,12 +6,6 @@ import 'schedule.dart';
 
 /// People who might join, and notes between shifts.
 mixin DeskCommands on GymCommands, ScheduleCommands {
-  void _putLead(Lead lead) => set(
-    state.copyWith(
-      leads: [for (final l in state.leads) l.id == lead.id ? lead : l],
-    ),
-  );
-
   Lead _lead(String id) =>
       state.lead(id) ?? (throw const GymRule('That sign-up was removed.'));
 
@@ -44,14 +38,14 @@ mixin DeskCommands on GymCommands, ScheduleCommands {
     need(Permission.manageLeads);
     final lead = _lead(id);
     if (lead.stage == stage) return;
-    _putLead(lead.copyWith(stage: stage));
+    putLead(lead.copyWith(stage: stage));
     log(AuditKind.desk, 'Moved ${lead.name} to ${stage.label}');
   }
 
   void editLead(Lead lead) {
     need(Permission.manageLeads);
     _lead(lead.id);
-    _putLead(lead);
+    putLead(lead);
   }
 
   /// Plans a first visit, with or without a class.
@@ -59,7 +53,7 @@ mixin DeskCommands on GymCommands, ScheduleCommands {
     need(Permission.manageLeads);
     final lead = _lead(leadId);
     if (at.isBefore(now())) throw const GymRule('Pick a time that is ahead.');
-    _putLead(
+    putLead(
       lead.copyWith(stage: LeadStage.trial, trialAt: at, sessionId: sessionId),
     );
     if (lead.personId != null) {
@@ -78,12 +72,13 @@ mixin DeskCommands on GymCommands, ScheduleCommands {
   void requestVisit(DateTime at) {
     final who = me;
     final lead = state.leadOf(who.id);
-    if (lead == null) {
+    if (lead == null || who.role != Role.guest) {
       throw const GymRule('You are already a member. Just come in!');
     }
     if (state.hadFreeVisit(who.id)) throw const GymRule(hadVisitRule);
+    if (at.isBefore(now())) throw const GymRule('Pick a time that is ahead.');
     _dropVisit(lead);
-    _putLead(lead.withoutVisit().copyWith(stage: LeadStage.trial, trialAt: at));
+    putLead(lead.withoutVisit().copyWith(stage: LeadStage.trial, trialAt: at));
     tellRole(
       Role.reception,
       'Tour booked: ${who.name}',
@@ -100,7 +95,8 @@ mixin DeskCommands on GymCommands, ScheduleCommands {
     if (lead == null || at == null || !lead.stage.isOpen) return;
     if (lead.stage == LeadStage.visited) return;
     _dropVisit(lead);
-    _putLead(lead.withoutVisit());
+    putLead(lead.withoutVisit());
+    returnPass(lead.withoutVisit());
     tellRole(
       Role.reception,
       '${lead.name} called their visit off',
@@ -111,13 +107,12 @@ mixin DeskCommands on GymCommands, ScheduleCommands {
   }
 
   /// There is only one first visit, so a class that was booked for it is given
-  /// back.
+  /// back, and so is a place in line for one.
   void _dropVisit(Lead lead) {
-    final session = state.session(lead.sessionId);
-    if (session != null &&
-        session.isOpenAt(now()) &&
-        session.booked.contains(lead.personId)) {
-      cancelBooking(session.id, memberId: lead.personId);
+    final id = lead.personId;
+    if (id == null) return;
+    for (final s in state.bookingsOf(id)) {
+      if (s.isOpenAt(now())) freeSpot(s.id, id);
     }
   }
 
@@ -137,7 +132,7 @@ mixin DeskCommands on GymCommands, ScheduleCommands {
     );
     final lead = state.leadOf(id);
     if (lead != null) {
-      _putLead(
+      putLead(
         lead.copyWith(
           goal: profile.goal,
           note:

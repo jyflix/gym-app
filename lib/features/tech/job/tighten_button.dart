@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
+import 'package:flutter/services.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
@@ -39,6 +40,9 @@ class _TightenButtonState extends State<TightenButton>
           vsync: this,
           duration: const Duration(milliseconds: 1500),
           reverseDuration: const Duration(milliseconds: 420),
+          // The time it takes is what makes it safe, also for someone who
+          // switched animations off.
+          animationBehavior: AnimationBehavior.preserve,
         )
         ..addListener(_follow)
         ..addStatusListener(_settle);
@@ -64,13 +68,20 @@ class _TightenButtonState extends State<TightenButton>
 
   void _down() {
     if (_tight) return;
-    FocusManager.instance.primaryFocus?.unfocus();
     _click = 0;
     _hold.forward();
   }
 
   void _up() {
     if (!_tight && !_hold.isCompleted) _hold.reverse();
+  }
+
+  /// Holding a key down is holding the wrench.
+  KeyEventResult _key(KeyEvent event) {
+    if (!FocusRing.presses(event)) return KeyEventResult.ignored;
+    if (event is KeyDownEvent) _down();
+    if (event is KeyUpEvent) _up();
+    return KeyEventResult.handled;
   }
 
   @override
@@ -88,66 +99,80 @@ class _TightenButtonState extends State<TightenButton>
       hint: 'Double tap and hold to confirm',
       onLongPress: () => _hold.value = 1,
       excludeSemantics: true,
-      child: RawGestureDetector(
-        gestures: {
-          // A long press keeps going when the thumb slips a little.
-          LongPressGestureRecognizer:
-              GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-                () => LongPressGestureRecognizer(
-                  duration: const Duration(milliseconds: 80),
+      child: FocusRing(
+        radius: 17,
+        onKey: _key,
+        onLeft: _up,
+        child: RawGestureDetector(
+          gestures: {
+            // A long press keeps going when the thumb slips a little.
+            LongPressGestureRecognizer:
+                GestureRecognizerFactoryWithHandlers<
+                  LongPressGestureRecognizer
+                >(
+                  () => LongPressGestureRecognizer(
+                    duration: const Duration(milliseconds: 80),
+                  ),
+                  (press) => press
+                    ..onLongPressDown = ((_) {
+                      // Puts the keyboard of the note away.
+                      FocusManager.instance.primaryFocus?.unfocus();
+                      _down();
+                    })
+                    ..onLongPressUp = _up
+                    ..onLongPressCancel = _up,
                 ),
-                (press) => press
-                  ..onLongPressDown = ((_) => _down())
-                  ..onLongPressUp = _up
-                  ..onLongPressCancel = _up,
-              ),
-        },
-        child: AnimatedBuilder(
-          animation: _hold,
-          builder: (context, _) {
-            final v = _hold.value;
-            Widget label(Color ink) => Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Icon(_tight ? Ph.check : Ph.wrenchFill, size: 22, color: ink),
-                const H(Gap.sm),
-                Flexible(
-                  child: Text(
-                    _tight
-                        ? 'Tight'
-                        : v > .03
-                        ? 'Keep holding'
-                        : widget.label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: KType.label
-                        .size(16)
-                        .wide(_tight ? 112 : 105 - 20 * v)
-                        .tint(ink),
+          },
+          child: AnimatedBuilder(
+            animation: _hold,
+            builder: (context, _) {
+              final v = _hold.value;
+              Widget label(Color ink) => Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(_tight ? Ph.check : Ph.wrenchFill, size: 22, color: ink),
+                  const H(Gap.sm),
+                  Flexible(
+                    child: Text(
+                      _tight
+                          ? 'Tight'
+                          : v > .03
+                          ? 'Keep holding'
+                          : widget.label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: KType.label
+                          .size(16)
+                          .wide(_tight ? 112 : 105 - 20 * v)
+                          .tint(ink),
+                    ),
+                  ),
+                ],
+              );
+              return ClipRRect(
+                borderRadius: BorderRadius.circular(17),
+                child: SizedBox(
+                  height: 64,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(
+                        color: k.accentSoft,
+                        child: label(k.accentInk),
+                      ),
+                      ClipRect(
+                        clipper: _Filled(v),
+                        child: ColoredBox(
+                          color: k.accent,
+                          child: label(k.onAccent),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
-              ],
-            );
-            return ClipRRect(
-              borderRadius: BorderRadius.circular(17),
-              child: SizedBox(
-                height: 64,
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    ColoredBox(color: k.accentSoft, child: label(k.accentInk)),
-                    ClipRect(
-                      clipper: _Filled(v),
-                      child: ColoredBox(
-                        color: k.accent,
-                        child: label(k.onAccent),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
+              );
+            },
+          ),
         ),
       ),
     );

@@ -5,12 +5,12 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/actions.dart';
+import '../../app/minute_clock.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'class_kind.dart';
 import 'day_rail.dart';
 import 'free_class.dart';
-import 'minute_clock.dart';
 import 'timetable_day.dart';
 
 /// The timetable, for members and for new users: what you can join, and when.

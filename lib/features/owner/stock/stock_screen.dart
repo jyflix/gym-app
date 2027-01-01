@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../../shared/product_sheet.dart';
 import '../control/parts.dart';
-import 'product_sheet.dart';
 import 'shelves.dart';
 
 /// The shop, as the owner sees it: what runs out, and what sells.

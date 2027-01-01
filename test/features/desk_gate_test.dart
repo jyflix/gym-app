@@ -25,6 +25,8 @@ import 'package:knurl/features/desk/routes.dart';
 import 'package:knurl/features/desk/scan/scan_foot.dart';
 import 'package:knurl/features/desk/scan/scan_screen.dart';
 import 'package:knurl/features/desk/scan/verdict.dart';
+import 'package:knurl/features/nutrition/client/nutrition_client_screen.dart';
+import 'package:knurl/features/trainer/client/client_screen.dart';
 import 'package:mobile_scanner/mobile_scanner.dart';
 
 import '../support/stage.dart';
@@ -494,6 +496,8 @@ void main() {
           await start(t, app);
           final who = outside(stage.gym, (s) => s == MembershipState.active);
           final before = stage.gym.inside.length;
+          final visits = stage.gym.visits.length;
+          final xp = stage.gym.profileOf(who.id).xp;
           await tapOn(t, find.bySemanticsLabel('Check someone in by name'));
           await t.enterText(find.byType(EditableText), who.name);
           await t.beat(300);
@@ -507,6 +511,9 @@ void main() {
           await t.tap(find.text('Undo'));
           await t.beat();
           expect(stage.gym.isInside(who.id), isFalse);
+          // As if nobody had come.
+          expect(stage.gym.visits, hasLength(visits));
+          expect(stage.gym.profileOf(who.id).xp, xp);
         },
       );
     });
@@ -545,7 +552,8 @@ void main() {
         as: desk,
         body: (stage, app) async {
           final who = outside(stage.gym, (s) => s == MembershipState.active);
-          stage.store.checkIn(who.id);
+          final visit = stage.store.checkIn(who.id);
+          final visits = stage.gym.visits.length;
           await start(t, app);
           final row = find.ancestor(
             of: find.text(who.name),
@@ -561,6 +569,11 @@ void main() {
           await g.up();
           await t.beat();
           expect(stage.gym.isInside(who.id), isFalse);
+          // Taken back, the same visit goes on.
+          await t.tap(find.text('Undo'));
+          await t.beat();
+          expect(stage.gym.openVisit(who.id)?.id, visit.id);
+          expect(stage.gym.visits, hasLength(visits));
         },
       );
     });
@@ -875,6 +888,230 @@ void main() {
       );
     });
 
+    testWidgets('a pause cancels sessions too, and undo brings them back', (
+      t,
+    ) async {
+      await onStage(
+        t,
+        const MemberFile(id: Persona.member),
+        as: desk,
+        body: (stage, app) async {
+          const id = Persona.member;
+          List<Appointment> ahead() => [
+            for (final a in stage.gym.appointmentsFor(id))
+              if (a.isOpen && a.start.isAfter(showTime)) a,
+          ];
+          for (final a in ahead()) {
+            stage.store.cancelAppointment(a.id, memberId: id);
+          }
+          DateTime? at;
+          for (var day = 1; at == null; day++) {
+            at = stage.gym
+                .freeTimes(Persona.trainer, showTime.add(Duration(days: day)))
+                .where(
+                  (t) =>
+                      !stage.gym.bookingsOf(id).any((s) => sameDay(s.start, t)),
+                )
+                .firstOrNull;
+          }
+          stage.store.planAppointment(
+            staffId: Persona.trainer,
+            start: at,
+            memberId: id,
+          );
+          final credits = stage.gym.profileOf(id).ptCredits;
+          final bills = stage.gym.openInvoices(id).length;
+          await start(t, app);
+          await tapOn(t, find.text('Plan'));
+          await t.tap(find.text('Pause for a while'));
+          await t.beat();
+          final coach = stage.gym.person(Persona.trainer).firstName;
+          expect(find.textContaining('a session with $coach'), findsOneWidget);
+          await t.tap(find.textContaining(RegExp(r'^Pause for \d')));
+          await t.beat();
+          expect(ahead(), isEmpty);
+
+          await t.tap(find.text('Undo'));
+          await t.beat();
+          expect(stage.gym.membershipState(id).canEnter, isTrue);
+          expect(ahead().single.start, at);
+          expect(stage.gym.profileOf(id).ptCredits, credits);
+          expect(stage.gym.openInvoices(id), hasLength(bills));
+          expect(find.textContaining('Not everything'), findsNothing);
+        },
+      );
+    });
+
+    testWidgets('says so when undo can\'t bring a session back', (t) async {
+      await onStage(
+        t,
+        const MemberFile(id: Persona.member),
+        as: desk,
+        body: (stage, app) async {
+          stage.store.set(
+            stage.gym.copyWith(
+              appointments: [
+                Appointment(
+                  id: 'wish',
+                  staffId: Persona.trainer,
+                  memberId: Persona.member,
+                  start: showTime.add(const Duration(days: 1)),
+                  status: AppointmentStatus.requested,
+                ),
+              ],
+            ),
+          );
+          await start(t, app);
+          await tapOn(t, find.text('Plan'));
+          await t.tap(find.text('Pause for a while'));
+          await t.beat();
+          await t.tap(find.textContaining(RegExp(r'^Pause for \d')));
+          await t.beat();
+          await t.tap(find.text('Undo'));
+          await t.beat();
+          expect(stage.gym.appointments.single.isOpen, isFalse);
+          expect(find.textContaining('Not everything'), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('a cancelled plan keeps its renewal choice', (t) async {
+      await onStage(
+        t,
+        const MemberFile(id: Persona.member),
+        as: desk,
+        body: (stage, app) async {
+          const id = Persona.member;
+          stage.store.setAutoRenew(on: false, memberId: id);
+          await start(t, app);
+          await tapOn(t, find.text('Plan'));
+          await t.tap(find.text('Cancel the plan'));
+          await t.beat();
+          await t.tap(find.text('Cancel the plan').last);
+          await t.beat();
+          expect(stage.gym.memberships[id]!.cancelled, isTrue);
+          await t.tap(find.text('Undo'));
+          await t.beat();
+          final m = stage.gym.memberships[id]!;
+          expect((m.cancelled, m.autoRenew), (false, false));
+        },
+      );
+    });
+
+    testWidgets('someone who changes their mind later keeps the plan', (
+      t,
+    ) async {
+      await onStage(
+        t,
+        const MemberFile(id: Persona.member),
+        as: desk,
+        body: (stage, app) async {
+          const id = Persona.member;
+          final renews = stage.gym.memberships[id]!.autoRenew;
+          stage.store.cancelPlan(memberId: id);
+          await start(t, app);
+          await tapOn(t, find.text('Plan'));
+          expect(find.text('Cancel the plan'), findsNothing);
+          await t.tap(find.text('Keep the plan after all'));
+          await t.beat();
+          final m = stage.gym.memberships[id]!;
+          expect((m.cancelled, m.autoRenew), (false, renews));
+          expect(find.text('Keep the plan after all'), findsNothing);
+          expect(find.text('Cancel the plan'), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('a paused plan is cancelled for its real last day', (t) async {
+      await onStage(
+        t,
+        const MemberFile(id: Persona.member),
+        as: desk,
+        body: (stage, app) async {
+          const id = Persona.member;
+          stage.store.pausePlan(5, memberId: id);
+          final m = stage.gym.memberships[id]!;
+          expect(m.lastDay.isAfter(m.end), isTrue);
+          await start(t, app);
+          await tapOn(t, find.text('Plan'));
+          expect(
+            find.textContaining('on ${Fmt.date(m.lastDay)}'),
+            findsOneWidget,
+          );
+          await t.tap(find.text('Cancel the plan'));
+          await t.beat();
+          expect(
+            find.textContaining('it runs until ${Fmt.date(m.lastDay)}'),
+            findsOneWidget,
+          );
+          await t.tap(find.text('Cancel the plan').last);
+          await t.beat();
+          expect(stage.gym.memberships[id]!.cancelled, isTrue);
+          expect(
+            find.textContaining('leaves on ${Fmt.fullDate(m.lastDay)}'),
+            findsOneWidget,
+          );
+        },
+      );
+    });
+
+    testWidgets('another plan says what happens to the days left', (t) async {
+      await onStage(
+        t,
+        const MemberFile(id: Persona.member),
+        as: desk,
+        body: (stage, app) async {
+          final m = stage.gym.memberships[Persona.member]!;
+          final other = stage.gym.plans.firstWhere((p) => p.id != m.planId);
+          await start(t, app);
+          await tapOn(t, find.text('Plan'));
+          await t.tap(find.text('Renew or change'));
+          await t.beat();
+          expect(find.textContaining('starts today'), findsNothing);
+          await tapOn(t, find.text(other.name).last);
+          expect(
+            find.textContaining('${other.name} starts today'),
+            findsOneWidget,
+          );
+          final left = Fmt.count(daysBetween(showTime, m.end), 'day');
+          expect(find.textContaining('the $left they have'), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('pairs a member with a nutritionist', (t) async {
+      await onStage(
+        t,
+        const MemberFile(id: Persona.member),
+        as: desk,
+        body: (stage, app) async {
+          const id = Persona.member;
+          final helper = stage.gym.person(
+            stage.gym.profileOf(id).nutritionistId!,
+          );
+          final other = stage.gym.person(Persona.owner);
+          final session = stage.container.read(sessionProvider.notifier);
+          await start(t, app);
+          final row = find.text(
+            'Helps ${stage.gym.person(id).firstName} with food',
+          );
+          await tapOn(t, row);
+          expect(find.textContaining('with food?'), findsOneWidget);
+          await t.tap(find.text(helper.name).last);
+          await t.beat();
+          expect(stage.gym.profileOf(id).nutritionistId, helper.id);
+
+          // Somebody who does another job now looks after nobody.
+          session.enter(other.id);
+          stage.store.setPerson(helper.copyWith(role: Role.trainer));
+          session.enter(desk);
+          await t.beat();
+          expect(row, findsNothing);
+          expect(find.text('No nutritionist yet'), findsOneWidget);
+        },
+      );
+    });
+
     testWidgets('hides the emergency contact in the form as well', (t) async {
       await onStage(
         t,
@@ -944,7 +1181,14 @@ void main() {
         as: desk,
         body: (stage, app) async {
           await start(t, app);
+          final booked = stage.gym
+              .bookingsOf(Persona.member)
+              .any((s) => s.isOpenAt(showTime));
           await tapOn(t, find.text('Switch off this account'));
+          expect(
+            find.textContaining('Their places in classes go to others'),
+            booked ? findsOneWidget : findsNothing,
+          );
           expect(stage.gym.person(Persona.member).active, isTrue);
           await t.tap(find.text('Switch it off'));
           await t.beat();
@@ -953,6 +1197,52 @@ void main() {
         },
       );
     });
+  });
+
+  group('a phone that can\'t call offers to copy the number', () {
+    final who = {
+      desk: const MemberFile(id: Persona.member),
+      Persona.trainer: const ClientScreen(id: Persona.member),
+      Persona.nutritionist: const NutritionClientScreen(id: Persona.member),
+    };
+    for (final MapEntry(key: caller, value: screen) in who.entries) {
+      testWidgets('for $caller', (t) async {
+        String? copied;
+        final messenger = t.binding.defaultBinaryMessenger
+          ..setMockMethodCallHandler(
+            const MethodChannel('plugins.flutter.io/url_launcher'),
+            (_) async => false,
+          )
+          ..setMockMethodCallHandler(SystemChannels.platform, (call) async {
+            if (call.method == 'Clipboard.setData') {
+              copied = (call.arguments as Map)['text'] as String;
+            }
+            return null;
+          });
+        addTearDown(
+          () =>
+              messenger.setMockMethodCallHandler(SystemChannels.platform, null),
+        );
+        await onStage(
+          t,
+          screen,
+          as: caller,
+          body: (stage, app) async {
+            await start(t, app);
+            final member = stage.gym.person(Persona.member);
+            await t.tap(find.bySemanticsLabel('Call ${member.firstName}'));
+            await t.beat();
+            expect(
+              find.text('${member.firstName} is at ${member.phone}'),
+              findsOneWidget,
+            );
+            await t.tap(find.text('Copy'));
+            await t.beat();
+            expect(copied, member.phone);
+          },
+        );
+      });
+    }
   });
 
   group('signing up', () {

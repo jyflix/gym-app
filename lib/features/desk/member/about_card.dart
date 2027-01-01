@@ -90,8 +90,7 @@ class _CoachRow extends ConsumerWidget {
         ref.watch(canProvider(Permission.editMembers)) &&
         ref.watch(gymProvider.select((g) => g.withRole(role).isNotEmpty));
     return KRow(
-      title:
-          coach?.name ?? (_food ? 'No nutritionist yet' : 'No trainer yet'),
+      title: coach?.name ?? (_food ? 'No nutritionist yet' : 'No trainer yet'),
       subtitle: switch (coach) {
         null => picks ? 'Pick one who fits' : null,
         _ when _food => 'Helps ${who.firstName} with food',

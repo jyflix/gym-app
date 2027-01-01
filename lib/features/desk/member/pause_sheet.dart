@@ -65,7 +65,7 @@ class _PauseState extends ConsumerState<_Pause> {
         if (a.status == AppointmentStatus.confirmed && !_isLate(a)) a,
     ];
     final page = widget.page;
-    final id = widget.who.id;
+    final Person(:id, :firstName) = widget.who;
     final ok = attempt(
       context,
       () {
@@ -110,7 +110,7 @@ class _PauseState extends ConsumerState<_Pause> {
         if (all || !page.mounted) return;
         KToast.show(
           page,
-          'Not everything could be booked again. Check their calendar.',
+          'Not everything could be booked again. Ask $firstName for new times.',
           tone: Tone.warn,
         );
       },

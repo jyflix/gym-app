@@ -125,7 +125,10 @@ class _MoneyScreenState extends ConsumerState<MoneyScreen> {
         onLater: at == books.length - 1 ? null : () => _show(books[at + 1]),
       ),
       children: [
-        if (book.running) StillToCome(salaries: salaries),
+        if (book.running)
+          StillToCome(salaries: salaries)
+        else if (salaries > 0)
+          ForgottenSalaries(book: book, salaries: salaries),
         WhereFrom(book: book),
         WhereTo(book: book),
         if (gym.payments.any((p) => book.detailed && book.holds(p.at)))

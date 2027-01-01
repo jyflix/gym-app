@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../../app/actions.dart';
+import '../../../app/minute_clock.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
 import 'gate_opening.dart';
@@ -11,7 +14,11 @@ import 'pass_card.dart';
 import 'pass_faces.dart';
 
 /// What the gate would say to this person right now.
-enum _Door { open, inside, paused, ended, noPlan, noVisit, visited }
+enum _Door { open, offHours, inside, paused, ended, noPlan, noVisit, visited }
+
+/// Whether this is a time the plan is for. Off-peak plans don't work all day.
+bool _inHours(GymState g, String id) =>
+    g.planCovers(id, now(), early: gateEarly);
 
 /// The pass. It opens on the code, because that is what people need at the
 /// gate, and turns over to the badge once they are in.
@@ -22,7 +29,7 @@ class PassScreen extends ConsumerStatefulWidget {
   ConsumerState<PassScreen> createState() => _PassScreenState();
 }
 
-class _PassScreenState extends ConsumerState<PassScreen> {
+class _PassScreenState extends ConsumerState<PassScreen> with MinuteClock {
   final _stage = GlobalKey();
   final _card = GlobalKey();
   final _foot = GlobalKey();
@@ -47,6 +54,18 @@ class _PassScreenState extends ConsumerState<PassScreen> {
     _badge = me != null && _doorFor(ref.read(gymProvider), me) != _Door.open;
   }
 
+  /// The gate goes by the clock: hours begin and end, and so do plans.
+  @override
+  void onMinute() {
+    final me = ref.read(meProvider);
+    if (me == null || _opening != null) return;
+    final door = _doorFor(ref.read(gymProvider), me);
+    // A card someone turned stays as it is while the gate says the same.
+    setState(() {
+      if (door != _shown) _badge = door != _Door.open;
+    });
+  }
+
   static _Door _doorFor(GymState g, Person me) {
     if (g.isInside(me.id)) return _Door.inside;
     if (me.role == Role.guest) {
@@ -59,7 +78,8 @@ class _PassScreenState extends ConsumerState<PassScreen> {
           : _Door.open;
     }
     return switch (g.membershipState(me.id)) {
-      MembershipState.active || MembershipState.endingSoon => _Door.open,
+      MembershipState.active || MembershipState.endingSoon =>
+        _inHours(g, me.id) ? _Door.open : _Door.offHours,
       MembershipState.frozen => _Door.paused,
       MembershipState.expired || MembershipState.cancelled => _Door.ended,
       MembershipState.none => _Door.noPlan,
@@ -101,7 +121,7 @@ class _PassScreenState extends ConsumerState<PassScreen> {
   }
 
   /// Resumes the plan and checks in with one tap, without stopping at the state
-  /// in between.
+  /// in between. Outside the hours of the plan it only resumes.
   void _resume() {
     _resuming = true;
     final back = attempt(
@@ -109,7 +129,9 @@ class _PassScreenState extends ConsumerState<PassScreen> {
       () => ref.read(gymProvider.notifier).resumePlan(),
     );
     _resuming = false;
-    if (back) _checkIn();
+    final me = ref.read(meProvider);
+    if (!back || me == null) return;
+    if (_inHours(ref.read(gymProvider), me.id)) _checkIn();
   }
 
   Future<void> _leave(Visit visit, Locker? locker) async {
@@ -275,6 +297,7 @@ class _WordsState extends ConsumerState<_Words> {
     final trial = ref.watch(
       gymProvider.select((g) => g.leadOf(me.id)?.trialAt),
     );
+    final inHours = ref.watch(gymProvider.select((g) => _inHours(g, me.id)));
     return switch (widget.door) {
       _Door.open when me.role == Role.guest => (
         'Your first visit',
@@ -284,9 +307,13 @@ class _WordsState extends ConsumerState<_Words> {
       ),
       _Door.open => ('Scan to enter', 'Hold the code to the gate, or slide.'),
       _Door.inside => ('You are in', _next()),
+      _Door.offHours => (
+        'Outside your hours',
+        'Your plan is for weekdays from 10 am to 4 pm.',
+      ),
       _Door.paused => (
         'Your plan is paused',
-        'Until ${Fmt.date(m?.frozenUntil ?? now())}. Resume it and the gate opens.',
+        'Until ${Fmt.date(m?.frozenUntil ?? now())}. ${inHours ? 'Resume it and the gate opens.' : 'You can resume it at any time.'}',
       ),
       _Door.ended => (
         'Your plan ended',
@@ -417,7 +444,16 @@ class _Foot extends ConsumerWidget {
         onDone: () async => onCheckIn(),
       ),
       _Door.inside => _Inside(me: me, onLeave: onLeave),
-      _Door.paused => button('Resume and come in', onResume),
+      _Door.offHours => button(
+        'See other plans',
+        () => context.push('/member/plan'),
+      ),
+      _Door.paused => button(
+        ref.watch(gymProvider.select((g) => _inHours(g, me.id)))
+            ? 'Resume and come in'
+            : 'Resume my plan',
+        onResume,
+      ),
       _Door.ended => button(
         'Renew my plan',
         () => context.push('/member/plan'),

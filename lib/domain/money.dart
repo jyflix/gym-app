@@ -289,6 +289,14 @@ class const Payment({
   /// What counts toward revenue.
   int get net => refunded ? 0 : amount;
 
+  /// The name of sessions that are paid in advance, on a receipt.
+  static const prepaid = 'Personal training';
+
+  /// Prepaid sessions that were bought with it.
+  int get sessions => lines
+      .where((l) => l.name == prepaid)
+      .fold(0, (sum, line) => sum + line.qty);
+
   /// Short receipt number.
   String get number => id.toUpperCase().replaceAll('_', '-');
 
@@ -470,6 +478,17 @@ class const MonthFigures({
       );
 
   int get total => revenue.values.fold(0, (a, b) => a + b);
+
+  /// The same month after something was booked or taken back later.
+  MonthFigures corrected({PayKind? kind, int earned = 0, int spent = 0}) =>
+      MonthFigures(
+        month: month,
+        revenue: {...revenue, ?kind: (revenue[kind] ?? 0) + earned},
+        expenses: expenses + spent,
+        members: members,
+        joined: joined,
+        left: left,
+      );
 
   Json toJson() => {
     'month': dateOut(month),

@@ -161,20 +161,16 @@ class _TakeButtonState extends ConsumerState<_TakeButton> {
     );
     if (method == null || !mounted) return;
     final store = ref.read(gymProvider.notifier);
-    final m = ref.read(gymProvider).memberships[widget.who.id];
     Payment? payment;
-    final ok = attempt(context, () {
-      // Someone who cancelled and comes back keeps the days that are left.
-      if (m != null && m.cancelled && m.end.isAfter(now())) {
-        store.setAutoRenew(on: true, memberId: widget.who.id);
-      }
-      payment = store.buyPlan(
+    final ok = attempt(
+      context,
+      () => payment = store.buyPlan(
         picked.plan.id,
         method,
         memberId: widget.who.id,
         code: picked.code,
-      );
-    });
+      ),
+    );
     if (ok && mounted) Navigator.pop(context, payment);
   }
 

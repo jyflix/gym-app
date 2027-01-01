@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../../app/actions.dart';
+import '../../app/new_day.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'notice_row.dart';
@@ -14,7 +15,7 @@ class NoticesScreen extends ConsumerStatefulWidget {
   ConsumerState<NoticesScreen> createState() => _NoticesScreenState();
 }
 
-class _NoticesScreenState extends ConsumerState<NoticesScreen> {
+class _NoticesScreenState extends ConsumerState<NoticesScreen> with NewDay {
   /// Everything is on its way out.
   bool _clearing = false;
 

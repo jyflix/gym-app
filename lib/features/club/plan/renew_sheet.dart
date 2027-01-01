@@ -14,11 +14,7 @@ Future<Payment?> renewPlan(BuildContext context, WidgetRef ref) async {
   final gym = ref.read(gymProvider);
   final me = ref.read(meProvider);
   if (me == null) return null;
-  // Paying ends a break, and the days of it come back first.
-  final mine = switch (gym.memberships[me.id]) {
-    final m? when m.frozenSince != null => m.thaw(now()),
-    final m => m,
-  };
+  final mine = gym.memberships[me.id];
   final left = mine == null ? 0 : daysBetween(now(), mine.end);
   final choice = _Choice(
     ref.read(gymProvider.notifier),
@@ -264,8 +260,7 @@ class _PayButtonState extends ConsumerState<_PayButton> {
     Payment? payment;
     final ok = attempt(
       context,
-      () =>
-          payment = store.buyPlan(choice.plan.id, method, code: choice.code),
+      () => payment = store.buyPlan(choice.plan.id, method, code: choice.code),
     );
     if (ok && mounted) Navigator.pop(context, payment);
   }

@@ -53,11 +53,7 @@ class MemberFile extends ConsumerWidget {
           BarAction(
             Ph.phone,
             'Call ${who.firstName}',
-            () => callNumber(
-              context,
-              name: who.firstName,
-              phone: who.phone,
-            ),
+            () => callNumber(context, name: who.firstName, phone: who.phone),
           ),
         BarAction(
           Ph.chatCircle,

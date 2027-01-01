@@ -33,6 +33,8 @@ class ReceiptScreen extends ConsumerWidget {
             ? 'Take it out of the till and hand it back.'
             : 'It goes back by ${payment.method.label} in three to five days.',
         if (things) 'What they bought goes back on the shelf.',
+        if (payment.sessions > 0)
+          'Sessions they have not used yet are taken back.',
         if (payment.kind == PayKind.membership)
           'Their plan keeps running until you cancel it in their file.',
       ].join(' '),

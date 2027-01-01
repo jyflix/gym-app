@@ -678,6 +678,18 @@ void main() {
           await t.beat(900);
           expect(find.textContaining('None are in the books'), findsOneWidget);
           expect(find.textContaining('Made money'), findsNothing);
+
+          // They can still go into the books of that month.
+          await tapOn(t, find.text('Salaries'));
+          final pay = teamPay(stage.gym);
+          await tapOn(t, find.text('Add ${Fmt.money(pay)}'));
+          final entry = stage.gym.expenses.firstWhere(
+            (e) => e.kind == ExpenseKind.pay && last.holds(e.on),
+          );
+          expect((entry.amount, entry.on.day), (pay, payDay));
+          expect(find.text('Not in the books'), findsNothing);
+          await toTop(t);
+          expect(find.textContaining('None are in the books'), findsNothing);
         },
       );
     });

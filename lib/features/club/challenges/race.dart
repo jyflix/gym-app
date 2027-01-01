@@ -12,10 +12,15 @@ class Race {
   /// What each person had at the end of each day.
   final Map<String, List<int>> scores;
 
+  /// How many days there are to watch by now.
+  static int daysOf(Challenge c) {
+    final last = now().isBefore(c.end) ? now() : c.end;
+    return daysBetween(c.start, last).clamp(0, 400) + 1;
+  }
+
   factory Race.of(GymState g, Challenge c) {
     final first = dayOf(c.start);
-    final last = now().isBefore(c.end) ? now() : c.end;
-    final count = daysBetween(first, last).clamp(0, 400) + 1;
+    final count = daysOf(c);
     final ids = c.joined.toSet();
     final gains = {for (final id in ids) id: List.filled(count, 0.0)};
 

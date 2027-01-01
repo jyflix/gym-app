@@ -103,11 +103,15 @@ mixin SocialCommands on GymCommands {
   );
 
   /// Puts back a notice that was cleared, in its old place.
-  void restoreNotice(Notice notice) => set(
-    state.copyWith(
-      notices: [...state.notices, notice]..sort((a, b) => b.at.compareTo(a.at)),
-    ),
-  );
+  void restoreNotice(Notice notice) {
+    if (state.notices.any((n) => n.id == notice.id)) return;
+    set(
+      state.copyWith(
+        notices: [...state.notices, notice]
+          ..sort((a, b) => b.at.compareTo(a.at)),
+      ),
+    );
+  }
 
   void clearNotices() {
     final id = me.id;

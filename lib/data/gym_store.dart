@@ -161,51 +161,22 @@ class GymStore extends GymCommands
         profiles: profiles,
         payments: [...renewals, ...g.payments]
           ..sort((a, b) => b.at.compareTo(a.at)),
-        notices: [...told, ...g.notices]..sort((a, b) => b.at.compareTo(a.at)),
+        notices: _withNotices(g, told),
       );
     }
 
     // Classes that are over, and the next two weeks.
-    if (g.sessions.any(
-      (s) =>
-          s.end.isBefore(t) &&
-          (s.status == SessionStatus.scheduled ||
-              (s.status == SessionStatus.live &&
-                  t.difference(s.end).inHours >= 1)),
-    )) {
-      // A new user who never came through the gate was not there.
-      final missing = {
-        for (final l in g.leads)
-          if (l.stage == LeadStage.trial) l.personId,
-      };
-      g = g.copyWith(
-        sessions: [
-          for (final s in g.sessions)
-            s.end.isBefore(t) &&
-                    (s.status == SessionStatus.scheduled ||
-                        (s.status == SessionStatus.live &&
-                            t.difference(s.end).inHours >= 1))
-                ? s.copyWith(
-                    status: SessionStatus.done,
-                    attended: s.attended.isEmpty
-                        ? [
-                            for (final id in s.booked)
-                              if (!missing.contains(id)) id,
-                          ]
-                        : s.attended,
-                  )
-                : s,
-        ],
-      );
-    }
+    g = _closeClasses(g, t);
     final planned = g.sessions.isEmpty ? today : dayOf(g.sessions.last.start);
-    if (daysBetween(today, planned) < 12) {
+    if (daysBetween(today, planned) < 13) {
       final old = DateTime(today.year, today.month, today.day - 35);
       g = g.copyWith(sessions: extendTimetable(g, t));
+      // The class a new user tried for free says that they had it.
+      final tried = {for (final l in g.leads) l.sessionId};
       g = g.copyWith(
         sessions: [
           for (final s in g.sessions)
-            if (s.start.isAfter(old)) s,
+            if (s.start.isAfter(old) || tried.contains(s.id)) s,
         ],
       );
     }
@@ -297,6 +268,84 @@ class GymStore extends GymCommands
       );
     }
     return g;
+  }
+
+  static List<Notice> _withNotices(GymState g, List<Notice> fresh) =>
+      latestNotices(
+        [...fresh, ...g.notices]..sort((a, b) => b.at.compareTo(a.at)),
+      );
+
+  /// Closes classes that are over. One where the coach ticks people off stays
+  /// open for another hour.
+  static GymState _closeClasses(GymState g, DateTime t) {
+    bool isOver(ClassSession s) {
+      final untouched =
+          s.status == SessionStatus.scheduled && s.attended.isEmpty;
+      final running =
+          s.status == SessionStatus.scheduled || s.status == SessionStatus.live;
+      return running &&
+          s.end.isBefore(t) &&
+          (untouched || t.difference(s.end).inHours >= 1);
+    }
+
+    final over = {
+      for (final s in g.sessions)
+        if (isOver(s)) s.id: s,
+    };
+    if (over.isEmpty) return g;
+    // A new user who never came through the gate was not there.
+    final missing = {
+      for (final l in g.leads)
+        if (l.stage == LeadStage.trial) l.personId,
+    };
+    return _thank(g, over.values, t).copyWith(
+      sessions: [
+        for (final s in g.sessions)
+          if (!over.containsKey(s.id))
+            s
+          else
+            s.copyWith(
+              status: SessionStatus.done,
+              attended: s.attended.isEmpty
+                  ? [
+                      for (final id in s.booked)
+                        if (!missing.contains(id)) id,
+                    ]
+                  : null,
+            ),
+      ],
+    );
+  }
+
+  /// Everyone who was ticked off gets what they get when the coach closes the
+  /// class. After more than a day there are only the points.
+  static GymState _thank(GymState g, Iterable<ClassSession> over, DateTime t) {
+    final profiles = {...g.profiles};
+    final told = <Notice>[];
+    for (final s in over) {
+      final type = g.classType(s.typeId);
+      final thanks = classThanks(type);
+      for (final id in s.attended) {
+        final p = profiles[id] ?? MemberProfile(id: id);
+        profiles[id] = p.copyWith(xp: p.xp + classXp(type));
+        if (t.difference(s.end).inHours >= 24) continue;
+        told.add(
+          Notice(
+            id: 'o_class_${s.id}_$id',
+            to: id,
+            at: s.end.add(const Duration(hours: 1)),
+            title: thanks.title,
+            body: thanks.body,
+            kind: NoticeKind.training,
+            route: '/class/${s.id}',
+          ),
+        );
+      }
+    }
+    return g.copyWith(
+      profiles: profiles,
+      notices: told.isEmpty ? null : _withNotices(g, told),
+    );
   }
 }
 

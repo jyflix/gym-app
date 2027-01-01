@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart' show Clock, withClock;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -267,13 +268,42 @@ void main() {
       );
     });
 
+    testWidgets('lets them check in when their day begins', (tester) async {
+      final night = DateTime(2027, 3, 10, 23, 50);
+      await onStage(
+        tester,
+        const StartScreen(),
+        as: me,
+        at: night,
+        body: (stage, app) async {
+          final from = tester.binding.clock.now();
+          await withClock(
+            Clock(() => night.add(tester.binding.clock.now().difference(from))),
+            () async {
+              stage.store.requestVisit(DateTime(2027, 3, 11, 18));
+              await tester.pumpWidget(app);
+              await play(tester);
+              expect(find.text('I am here'), findsNothing);
+              await tester.pump(const Duration(minutes: 20));
+              await play(tester);
+              expect(find.text('I am here'), findsOneWidget);
+            },
+          );
+        },
+      );
+    });
+
     testWidgets('offers a new day when they missed theirs', (tester) async {
       await onStage(
         tester,
         const StartScreen(),
         as: me,
         body: (stage, app) async {
-          stage.store.requestVisit(showTime.subtract(const Duration(days: 2)));
+          final missed = showTime.subtract(const Duration(days: 2));
+          withClock(
+            Clock.fixed(missed.subtract(const Duration(days: 1))),
+            () => stage.store.requestVisit(missed),
+          );
           await tester.pumpWidget(app);
           await play(tester, 1400);
           await tap(tester, 'Pick a new day');
@@ -653,6 +683,34 @@ void main() {
           expect(find.text('Book this visit'), findsNothing);
           await tap(tester, 'See the plans');
           expect(find.byType(PlansScreen), findsOneWidget);
+        },
+      );
+    });
+
+    testWidgets('moves on when the picked day goes by', (tester) async {
+      final night = DateTime(2027, 3, 10, 12);
+      await onStage(
+        tester,
+        const VisitScreen(),
+        as: me,
+        at: night,
+        body: (stage, app) async {
+          final from = tester.binding.clock.now();
+          await withClock(
+            Clock(() => night.add(tester.binding.clock.now().difference(from))),
+            () async {
+              await tester.pumpWidget(app);
+              await play(tester);
+              await tap(tester, '10');
+              await tester.pump(const Duration(hours: 13));
+              await play(tester);
+              expect(find.text('10'), findsNothing);
+              await tap(tester, 'Book this visit');
+              final at = stage.gym.leadOf(me)!.trialAt!;
+              expect(at.isAfter(now()), isTrue);
+              expect(at.day, 11);
+            },
+          );
         },
       );
     });

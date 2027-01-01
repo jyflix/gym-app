@@ -157,7 +157,8 @@ class _PlanSheet extends ConsumerWidget {
     final sells = ref.watch(canProvider(Permission.takePayments));
     final state = m?.stateAt(now()) ?? MembershipState.none;
     final runs = m != null && state.canEnter;
-    final ends = m != null && !m.cancelled && (runs || state == MembershipState.frozen);
+    final still = runs || state == MembershipState.frozen;
+    final ends = m != null && !m.cancelled && still;
     final store = ref.read(gymProvider.notifier);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -190,6 +191,19 @@ class _PlanSheet extends ConsumerWidget {
                     done: 'The plan runs again',
                   );
                 },
+              ),
+            if (edits && m != null && m.cancelled && still)
+              KRow(
+                title: 'Keep the plan after all',
+                subtitle: m.autoRenew
+                    ? 'It renews on ${Fmt.date(m.lastDay)}'
+                    : 'It ends on ${Fmt.date(m.lastDay)} and doesn\'t renew',
+                showCaret: false,
+                onTap: () => attempt(
+                  context,
+                  () => store.setAutoRenew(on: m.autoRenew, memberId: who.id),
+                  done: 'Not cancelled any more',
+                ),
               ),
             if (edits && ends)
               SettingRow(
