@@ -99,6 +99,25 @@ def slide(pattern):
     time.sleep(2)
 
 
+def step_in(name):
+    """Changes role: pushes the plates on the profile along until this person's is
+    there, and taps it."""
+    tap('Your profile and settings')
+    see('Step into another role')
+    for _ in range(4):
+        plates = [(w, box) for w, box in nodes() if w.startswith('Step in as')]
+        if any(w.startswith(f'Step in as {name}') for w, _ in plates):
+            break
+        if plates:
+            _, top, _, bottom = plates[0][1]
+            y = str((top + bottom) // 2)
+            adb('shell', 'input', 'swipe', '900', y, '250', y, '400')
+        time.sleep(1.5)
+    tap(f'Step in as {name}')
+    see('Your profile and settings')
+    time.sleep(2)
+
+
 def picture(name):
     PICTURES.mkdir(parents=True, exist_ok=True)
     count = len(list(PICTURES.glob('*.png'))) + 1
@@ -164,13 +183,28 @@ def long_walk():
     see('^Continue ')
     picture('member after a restart')
 
-    print('The front desk scans a pass')
-    tap('Your profile and settings')
-    tap('Step in as Dev')
-    tap('Scan a pass')
-    see('Hold a pass in the frame')
-    time.sleep(2)
-    picture('front desk scanner')
+    for who, tabs in [
+        ('Dev', ['Members', 'Sign-ups', 'Till', 'Lockers', 'Gate']),
+        ('Meera', ['Clients', 'Plans', 'Classes', 'Inbox']),
+        ('Ananya', ['Clients', 'Foods', 'Inbox']),
+        ('Ravi', ['Machines', 'Round', 'Map']),
+        ('Farah', ['People', 'Money', 'Classes', 'Control']),
+        ('Zoya', ['Tour', 'Classes', 'Plans']),
+    ]:
+        print(f'Stepping in as {who}')
+        step_in(who)
+        picture(who)
+        for tab in tabs:
+            # A badge adds how many are new: "Inbox, 2 new".
+            tap(f'^{tab}(,|$)')
+            picture(f'{who} {tab}')
+        if who == 'Dev':
+            tap('Scan a pass')
+            see('Hold a pass in the frame')
+            time.sleep(2)
+            picture('Dev scans a pass')
+            adb('shell', 'input', 'keyevent', 'KEYCODE_BACK')
+            time.sleep(1)
 
 
 def main(apk, *walk):
