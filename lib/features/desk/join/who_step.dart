@@ -127,10 +127,8 @@ class _Known extends ConsumerWidget {
     final contact = lead != null || member != null
         ? null
         : gym.leads.where((l) => l.stage.isOpen && same(l.phone)).firstOrNull;
-    return AnimatedSize(
+    return SmoothSize(
       duration: Motion.base,
-      curve: Motion.move,
-      alignment: Alignment.topCenter,
       child: member == null && contact == null
           ? const SizedBox(width: double.infinity)
           : Padding(

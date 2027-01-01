@@ -99,10 +99,8 @@ class _PauseState extends ConsumerState<_Pause> {
           textAlign: TextAlign.center,
           style: KType.body.tint(k.ink),
         ),
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.base,
-          curve: Motion.move,
-          alignment: Alignment.topCenter,
           child: missed == 0
               ? const SizedBox(width: double.infinity)
               : Padding(

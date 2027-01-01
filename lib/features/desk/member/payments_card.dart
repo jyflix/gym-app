@@ -44,10 +44,7 @@ class _PaymentsCardState extends ConsumerState<PaymentsCard> {
       title: 'Payments',
       action: folded ? 'All ${all.length}' : null,
       onAction: () => setState(() => _all = true),
-      child: AnimatedSize(
-        duration: Motion.slow,
-        curve: Motion.move,
-        alignment: Alignment.topCenter,
+      child: SmoothSize(
         child: KGroup(
           indent: 70,
           children: [

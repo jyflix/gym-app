@@ -14,8 +14,9 @@ extension AtTheDoor on GymStore {
   );
 }
 
-/// Runs [change] later, from a toast. By then the screen may be gone.
-void _later(BuildContext context, void Function() change) {
+/// Runs [change] later, from a toast. By then the row or the screen that asked
+/// for it may be gone.
+void laterFromToast(BuildContext context, void Function() change) {
   if (context.mounted) {
     attempt(context, change);
     return;
@@ -45,7 +46,7 @@ bool letIn(BuildContext context, WidgetRef ref, Person who) {
     },
     icon: Ph.signInFill,
     action: 'Undo',
-    onAction: () => _later(context, () {
+    onAction: () => laterFromToast(context, () {
       store.checkOut(who.id);
       // A first visit that did not happen is still to come.
       if (lead != null && lead.stage.isOpen) {
@@ -83,7 +84,7 @@ Future<bool> letOut(BuildContext context, WidgetRef ref, Person who) async {
         : '${who.firstName} is out after ${Fmt.minutes(stay)}',
     icon: Ph.signOutFill,
     action: 'Undo',
-    onAction: () => _later(context, () {
+    onAction: () => laterFromToast(context, () {
       store.open(gym, who);
       if (locker != null) store.assignLocker(locker.number, who.id);
     }),

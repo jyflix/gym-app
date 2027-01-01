@@ -179,8 +179,9 @@ class _Hours extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hours = draft.hoursOf(day);
-    if (hours.isEmpty)
-      return _Nothing('The desk closes soon. Pick another day.');
+    if (hours.isEmpty) {
+      return const _Nothing('The desk closes soon. Pick another day.');
+    }
     return Wrap(
       spacing: Gap.sm,
       children: [

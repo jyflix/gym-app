@@ -7,6 +7,7 @@ import '../../../core/core.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../data/data.dart';
 import '../../shared/receipt.dart';
+import 'file_route.dart';
 import 'refund_stamp.dart';
 
 /// One payment on paper: what it was for, who it belongs to, and the way to give
@@ -134,18 +135,14 @@ class _Buyer extends ConsumerWidget {
         ],
       );
     }
-    final lead = ref.watch(gymProvider.select((g) => g.leadOf(who.id)?.id));
-    final member = who.role == Role.member;
-    final route = member
-        ? '/desk/member/${who.id}'
-        : lead == null
-        ? null
-        : '/desk/lead/$lead';
+    final route = ref.watch(gymProvider.select((g) => fileRoute(g, who)));
     return KGroup(
       children: [
         KRow(
           title: who.name,
-          subtitle: member ? 'Open their file' : 'Not a member yet',
+          subtitle: who.role == Role.member
+              ? 'Open their file'
+              : 'Not a member yet',
           leading: PersonAvatar(look: who.look),
           onTap: route == null ? null : () => context.push(route),
         ),

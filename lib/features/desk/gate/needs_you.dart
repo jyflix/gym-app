@@ -6,6 +6,7 @@ import '../../../app/actions.dart';
 import '../../../core/core.dart';
 import '../../../core/widgets/avatar.dart';
 import '../../../data/data.dart';
+import '../member/door.dart';
 import '../member/plan_words.dart';
 import '../members/member_filter.dart';
 import '../scan/verdict_body.dart';
@@ -131,11 +132,10 @@ class _Trial extends ConsumerWidget {
       done: '$name is here. Show them around.',
       icon: Ph.handWavingFill,
       action: 'Undo',
-      onAction: () {
-        if (context.mounted) {
-          attempt(context, () => store.moveLead(lead.id, LeadStage.trial));
-        }
-      },
+      onAction: () => laterFromToast(
+        context,
+        () => store.moveLead(lead.id, LeadStage.trial),
+      ),
     );
   }
 

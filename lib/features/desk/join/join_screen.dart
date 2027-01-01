@@ -7,6 +7,7 @@ import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../../shared/pay_sheet.dart';
 import '../member/renew_sheet.dart';
+import '../till/day_pass.dart';
 import 'counter_plate.dart';
 import 'join_welcome.dart';
 import 'plan_step.dart';

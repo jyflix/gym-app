@@ -85,6 +85,12 @@ class _Spots extends StatelessWidget {
     final k = context.k;
     final s = session;
     final style = KType.strong.size(15);
+    if (!s.isOpenAt(now())) {
+      return Text(
+        '${s.booked.length} of ${s.capacity} spots were taken',
+        style: style.tint(k.ink),
+      );
+    }
     if (s.isFull) {
       return Text(
         s.waitlist.isEmpty

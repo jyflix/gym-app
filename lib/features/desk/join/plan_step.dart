@@ -5,9 +5,7 @@ import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../../shared/plan_picker.dart';
 import '../member/promo_chips.dart';
-
-/// What a day pass costs.
-const dayPassPrice = 399;
+import '../till/day_pass.dart';
 
 /// A plan, or a pass for today.
 class PlanStep extends ConsumerWidget {
@@ -43,10 +41,8 @@ class PlanStep extends ConsumerWidget {
           const V(Gap.sm),
           _DayPass(selected: planId == null, onTap: onDayPass),
         ],
-        AnimatedSize(
+        SmoothSize(
           duration: Motion.base,
-          curve: Motion.move,
-          alignment: Alignment.topCenter,
           child: planId == null
               ? const SizedBox(width: double.infinity)
               : Padding(

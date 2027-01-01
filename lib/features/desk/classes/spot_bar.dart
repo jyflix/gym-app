@@ -46,7 +46,7 @@ class SpotBar extends StatelessWidget {
                 line: line,
                 plate: k.accent,
                 edge: Color.lerp(k.accent, k.ink, .28)!,
-                empty: k.isDark ? k.raised : k.sunken,
+                empty: k.isDark ? Color.lerp(k.raised, k.ink, .1)! : k.sunken,
                 waiting: k.faint,
               ),
             ),

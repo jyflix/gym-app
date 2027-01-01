@@ -7,6 +7,7 @@ import '../../../core/widgets/avatar.dart';
 import '../../../data/data.dart';
 import '../../shared/person_picker.dart';
 import '../member/book_sheet.dart';
+import '../member/door.dart';
 import '../member/plan_words.dart';
 
 /// Picks somebody and puts them on the list of [session].
@@ -135,11 +136,10 @@ class _Name extends ConsumerWidget {
       () => store.cancelBooking(session.id, memberId: id),
       done: '${who.firstName} is off the list.$lucky',
       action: 'Undo',
-      onAction: () {
-        if (context.mounted) {
-          attempt(context, () => store.bookClass(session.id, memberId: id));
-        }
-      },
+      onAction: () => laterFromToast(
+        context,
+        () => store.bookClass(session.id, memberId: id),
+      ),
     );
   }
 
