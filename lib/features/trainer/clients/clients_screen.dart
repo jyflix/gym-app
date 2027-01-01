@@ -8,7 +8,6 @@ import '../../../data/data.dart';
 import 'client_board.dart';
 import 'client_row.dart';
 import 'first_in_line.dart';
-import 'glide.dart';
 
 /// Everyone this trainer looks after, as a line: who needs them most stands in
 /// front, the rest follow by their next session.

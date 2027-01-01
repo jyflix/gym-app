@@ -20,7 +20,10 @@ class MiniBar extends StatelessWidget {
       return ExcludeSemantics(
         child: SizedBox(
           width: width,
-          child: Barbell(perSide: platesFor(lift.best.kg), height: height),
+          child: Barbell(
+            perSide: loadBar(lift.best.kg).perSide,
+            height: height,
+          ),
         ),
       );
     }

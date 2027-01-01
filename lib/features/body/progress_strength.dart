@@ -139,7 +139,7 @@ class LiftBoard extends ConsumerWidget {
           ),
           if (lift.exercise.isBarbell) ...[
             const V(18),
-            Barbell(perSide: platesFor(lift.best.kg), height: 84),
+            Barbell(perSide: loadBar(lift.best.kg).perSide, height: 84),
             const V(6),
             Text(
               'Your best set on the bar',

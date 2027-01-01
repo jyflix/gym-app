@@ -9,7 +9,7 @@ import '../../../data/data.dart';
 import '../active_workout.dart';
 import '../exercise_picker.dart';
 import 'countdown.dart';
-import 'keep_awake.dart';
+import '../../../app/keep_awake.dart';
 import 'load_panel.dart';
 import 'night.dart';
 import 'overview_sheet.dart';

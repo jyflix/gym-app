@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
 import '../play/dial.dart';
-import 'bar_load.dart';
 import 'loaded_bar.dart';
 
 /// Works out which plates go on the bar. Turn the ruler and the bar loads

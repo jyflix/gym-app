@@ -42,20 +42,6 @@ class const Lift({
   double get weight => best.oneRepMax;
 }
 
-/// The plates on each side of a 20 kg bar, heaviest first. What can't be loaded
-/// exactly is rounded to the nearest pair of 1.25 kg plates.
-List<double> platesFor(double kg, {double bar = 20}) {
-  var side = ((kg - bar) / 2 / 1.25).round() * 1.25;
-  final out = <double>[];
-  for (final plate in const [25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25]) {
-    while (side >= plate && out.length < 9) {
-      out.add(plate);
-      side -= plate;
-    }
-  }
-  return out;
-}
-
 /// Questions about progress that only these screens ask.
 extension ProgressQueries on GymState {
   /// Every lift someone has done, most recent best first.

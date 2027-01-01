@@ -11,7 +11,6 @@ import 'package:knurl/data/vault.dart';
 import 'package:knurl/features/train/active_workout.dart';
 import 'package:knurl/features/train/done/comparison.dart';
 import 'package:knurl/features/train/done/done_screen.dart';
-import 'package:knurl/features/train/plates/bar_load.dart';
 import 'package:knurl/features/train/plates/plates_screen.dart';
 import 'package:knurl/features/train/play/night.dart';
 import 'package:knurl/features/train/play/plan_row.dart';

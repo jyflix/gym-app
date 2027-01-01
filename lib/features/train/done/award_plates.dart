@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
 import '../../../data/data.dart';
+import '../../shared/award_look.dart';
 
 /// New awards, rolling in as plates.
 class AwardPlates extends StatelessWidget {
@@ -31,14 +32,14 @@ class AwardPlates extends StatelessWidget {
                   Transform.translate(
                     offset: Offset(away, 0),
                     child: PlateDisc(
-                      plate: k.plate,
+                      plate: a.plate,
                       size: size,
                       turn: away / (math.pi * size),
                       detail: PlateDetail.simple,
                       child: Icon(
-                        awardIcon(a),
+                        a.icon,
                         size: size * .44,
-                        color: k.plate.onFill,
+                        color: a.plate.onFill,
                       ),
                     ),
                   ),
@@ -65,22 +66,3 @@ class AwardPlates extends StatelessWidget {
     );
   }
 }
-
-IconData awardIcon(Award a) => switch (a) {
-  Award.firstRep => Ph.barbellFill,
-  Award.tenVisits => Ph.doorOpenFill,
-  Award.fiftyVisits => Ph.armchairFill,
-  Award.weekStreak => Ph.calendarCheckFill,
-  Award.fourWeeks => Ph.handFistFill,
-  Award.twelveWeeks => Ph.linkFill,
-  Award.firstRecord => Ph.trendUpFill,
-  Award.tenRecords => Ph.vinylRecordFill,
-  Award.tonne => Ph.cubeFill,
-  Award.tenTonnes => Ph.truckFill,
-  Award.earlyBird => Ph.birdFill,
-  Award.nightShift => Ph.moonStarsFill,
-  Award.classmate => Ph.usersThreeFill,
-  Award.bodyweight => Ph.scalesFill,
-  Award.doubleBody => Ph.lightningFill,
-  Award.fuelled => Ph.forkKnifeFill,
-};

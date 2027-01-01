@@ -1,4 +1,4 @@
-import '../../../core/core.dart';
+import '../format.dart';
 
 /// Plate sizes in the racks, from heavy to light.
 const plateSizes = [25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25];

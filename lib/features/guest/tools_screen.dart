@@ -170,7 +170,7 @@ class _ToolsScreenState extends ConsumerState<ToolsScreen> {
 
   Widget _lift() {
     final max = oneRepMax(_lifted, _reps.round());
-    final plates = platesFor(max);
+    final plates = loadBar(max, bar: 20).perSide;
     // Ten after a heavy set, five after a light one: something new to try.
     final reps = _reps <= 6 ? 10 : 5;
     final load = (loadFor(max, reps) / 2.5).round() * 2.5;

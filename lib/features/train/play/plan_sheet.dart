@@ -3,7 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/core.dart';
 import '../../../data/data.dart';
 import '../active_workout.dart';
-import '../plates/bar_load.dart';
 import '../plates/loaded_bar.dart';
 
 /// What someone wants to do with an exercise, next to changing its numbers.

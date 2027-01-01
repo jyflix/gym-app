@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../../core/core.dart';
 import '../../../domain/domain.dart';
 import '../active_workout.dart';
-import '../plates/bar_load.dart';
 import '../plates/loaded_bar.dart';
 import 'countdown.dart';
 import 'dial.dart';

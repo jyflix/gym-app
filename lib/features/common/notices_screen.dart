@@ -6,7 +6,6 @@ import '../../app/role_style.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
 import 'notice_row.dart';
-import 'swipe_away.dart';
 
 /// What happened while you were not looking, by day.
 class NoticesScreen extends ConsumerStatefulWidget {

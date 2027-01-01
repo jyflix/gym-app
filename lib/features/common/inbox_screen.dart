@@ -5,7 +5,6 @@ import 'package:material_ui/material_ui.dart';
 import '../../app/actions.dart';
 import '../../core/core.dart';
 import '../../data/data.dart';
-import 'glide.dart';
 import 'inbox_floor.dart';
 import 'inbox_row.dart';
 import 'new_chat.dart';

@@ -1,7 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../../../core/core.dart';
-import 'bar_load.dart';
 
 /// The bar with exactly the plates for a weight, and those plates in words.
 class LoadedBar extends StatelessWidget {

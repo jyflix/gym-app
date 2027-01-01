@@ -7,7 +7,6 @@ import '../../data/data.dart';
 import 'mini_bar.dart';
 import 'progress_numbers.dart';
 import 'progress_strength.dart';
-import 'shuffled.dart';
 import 'words.dart';
 
 enum _Order {
@@ -90,7 +89,7 @@ class _RecordsScreenState extends ConsumerState<RecordsScreen> {
             spacing: 10,
             children: [
               for (final l in lifts)
-                Shuffled(
+                Glide(
                   key: ValueKey(l.exercise.id),
                   child: LiftCard(
                     lift: l,

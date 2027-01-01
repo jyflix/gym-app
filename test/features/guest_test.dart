@@ -912,9 +912,9 @@ void main() {
       expect(oneRepMax(60, 1), 60);
       expect(oneRepMax(60, 5), 70);
       expect(loadFor(70, 5), closeTo(60, .01));
-      expect(platesFor(20), isEmpty);
-      expect(platesFor(100), [25, 15]);
-      expect(platesFor(62.5), [20, 1.25]);
+      expect(loadBar(20).perSide, isEmpty);
+      expect(loadBar(100).perSide, [25, 15]);
+      expect(loadBar(62.5).perSide, [20, 1.25]);
       expect(heartZone(30, Effort.easy), (from: 112, to: 131));
     });
 

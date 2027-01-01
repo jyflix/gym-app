@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
 
-/// Keeps the screen on while someone trains. Not every platform can, and that
-/// must never stop a workout.
+/// Keeps the screen on while people train by it. Not every platform can, and
+/// that must never stop a workout.
 abstract final class KeepAwake {
   static Future<void> start() => _set(true);
 

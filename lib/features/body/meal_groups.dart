@@ -8,7 +8,6 @@ import '../../data/data.dart';
 import 'food_words.dart';
 import 'fuel_hero.dart';
 import 'fuel_sheets.dart';
-import 'swipe_away.dart';
 
 /// Breakfast, lunch, snacks and dinner of one day, with what was eaten.
 class MealGroups extends ConsumerStatefulWidget {
@@ -189,6 +188,8 @@ class _Meal extends StatelessWidget {
             for (final m in entries)
               SwipeAway(
                 key: ValueKey(m.id),
+                label: 'Remove',
+                deletes: true,
                 arrives: isFresh(m),
                 onGone: () => onRemove(m),
                 child: _Eaten(entry: m, onTap: () => onEdit(m)),

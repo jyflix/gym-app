@@ -1,3 +1,4 @@
+import '../../../core/core.dart';
 import '../../../data/data.dart';
 
 /// Reads the numbers in a post, so its picture can show what really happened:
@@ -56,15 +57,7 @@ class PostWords {
     if (load == null || load <= 20 || !(exercise?.isBarbell ?? false)) {
       return const <double>[];
     }
-    var left = (load - 20) / 2;
-    final plates = <double>[];
-    for (final p in const [25.0, 20.0, 15.0, 10.0, 5.0, 2.5, 1.25]) {
-      while (left >= p && plates.length < 8) {
-        plates.add(p);
-        left -= p;
-      }
-    }
-    return plates;
+    return loadBar(load, bar: 20).perSide;
   }();
 
   /// What is left to say once the lift and its weight are shown large.

@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../../core/core.dart';
 import '../../data/data.dart';
+import '../shared/award_look.dart';
 import 'award_art.dart';
 
 /// Takes an award off the wall at [from] (global) and spins it like a coin in
