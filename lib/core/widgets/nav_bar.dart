@@ -75,7 +75,7 @@ class RollingNavBar extends StatelessWidget {
         Positioned(
           left: 0,
           right: 0,
-          top: -18,
+          top: 0,
           bottom: 0,
           child: IgnorePointer(
             child: DecoratedBox(
@@ -85,10 +85,10 @@ class RollingNavBar extends StatelessWidget {
                   end: Alignment.bottomCenter,
                   colors: [
                     k.bg.withValues(alpha: 0),
-                    k.bg.withValues(alpha: .86),
+                    k.bg.withValues(alpha: .9),
                     k.bg,
                   ],
-                  stops: const [0, .55, 1],
+                  stops: const [0, .5, 1],
                 ),
               ),
             ),
