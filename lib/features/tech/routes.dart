@@ -24,6 +24,9 @@ final List<RouteBase> techRoutes = [
   ),
   GoRoute(
     path: '/tech/machine/:id',
-    builder: (_, state) => MachineScreen(id: state.pathParameters['id']!),
+    builder: (_, state) => MachineScreen(
+      id: state.pathParameters['id']!,
+      gauge: state.extra as String?,
+    ),
   ),
 ];

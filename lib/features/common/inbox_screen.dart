@@ -26,15 +26,6 @@ class InboxScreen extends ConsumerStatefulWidget {
 class _InboxScreenState extends ConsumerState<InboxScreen> with NewDay {
   String _query = '';
 
-  /// Which portrait of a person flies to the conversation: the one on the
-  /// floor, or the one in the list.
-  bool _fromFloor = false;
-
-  void _open(String id, {bool fromFloor = false}) {
-    setState(() => _fromFloor = fromFloor);
-    context.push('/chat/$id');
-  }
-
   @override
   Widget build(BuildContext context) {
     final me = ref.watch(meProvider);
@@ -59,8 +50,8 @@ class _InboxScreenState extends ConsumerState<InboxScreen> with NewDay {
       ],
       hero: InboxFloor(
         me: me,
-        fly: _fromFloor,
-        onTap: (id) => _open(id, fromFloor: true),
+        onTap: (id) =>
+            context.push('/chat/$id', extra: InboxFloor.portraitOf(id)),
       ),
       gap: Gap.lg,
       children: [
@@ -71,8 +62,7 @@ class _InboxScreenState extends ConsumerState<InboxScreen> with NewDay {
         _Conversations(
           me: me,
           query: _query,
-          fly: !_fromFloor,
-          onOpen: _open,
+          onOpen: (id) => context.push('/chat/$id'),
           onNew: () => startConversation(context, ref),
         ),
       ],
@@ -84,14 +74,12 @@ class _Conversations extends ConsumerWidget {
   const _Conversations({
     required this.me,
     required this.query,
-    required this.fly,
     required this.onOpen,
     required this.onNew,
   });
 
   final Person me;
   final String query;
-  final bool fly;
   final ValueChanged<String> onOpen;
   final VoidCallback onNew;
 
@@ -145,7 +133,6 @@ class _Conversations extends ConsumerWidget {
                   entry: row,
                   me: me,
                   first: i == 0,
-                  fly: fly,
                   onTap: () => onOpen(row.person.id),
                 ),
               ),

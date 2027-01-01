@@ -5,6 +5,7 @@ import '../../core/core.dart';
 import '../../core/widgets/avatar.dart';
 import '../../data/data.dart';
 import 'chat_drafts.dart';
+import 'chat_screen.dart';
 import 'chat_typing.dart';
 import 'new_chat.dart';
 import 'presence.dart';
@@ -25,7 +26,6 @@ class InboxRow extends ConsumerWidget {
     required this.entry,
     required this.me,
     required this.first,
-    required this.fly,
     required this.onTap,
   });
 
@@ -35,8 +35,6 @@ class InboxRow extends ConsumerWidget {
   /// Leaves out the hairline on top.
   final bool first;
 
-  /// Whether this portrait carries over to the conversation.
-  final bool fly;
   final VoidCallback onTap;
 
   static String _when(DateTime t) => switch (daysBetween(t, now())) {
@@ -86,15 +84,12 @@ class InboxRow extends ConsumerWidget {
               padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
               child: Row(
                 children: [
-                  HeroMode(
-                    enabled: fly,
-                    child: Hero(
-                      tag: 'chat-${person.id}',
-                      child: PersonAvatar(
-                        look: person.look,
-                        size: 52,
-                        present: here,
-                      ),
+                  Hero(
+                    tag: ChatScreen.portraitOf(person.id),
+                    child: PersonAvatar(
+                      look: person.look,
+                      size: 52,
+                      present: here,
                     ),
                   ),
                   const H(Gap.md),

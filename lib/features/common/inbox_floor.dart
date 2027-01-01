@@ -11,18 +11,14 @@ import 'presence.dart';
 /// The people around you who are in the club right now, standing on the floor.
 /// Someone who comes in makes the others step aside.
 class InboxFloor extends ConsumerWidget {
-  const InboxFloor({
-    super.key,
-    required this.me,
-    required this.fly,
-    required this.onTap,
-  });
+  const InboxFloor({super.key, required this.me, required this.onTap});
 
   final Person me;
-
-  /// Whether these portraits carry over to the conversation.
-  final bool fly;
   final ValueChanged<String> onTap;
+
+  /// Hero tag of the portrait that stands here. The same person may be in the
+  /// list below as well.
+  static String portraitOf(String id) => 'chat-floor-$id';
 
   String _nobody(GymState gym) => !me.role.isStaff
       ? 'Nobody from the team is in right now. They read it when they are back.'
@@ -73,7 +69,6 @@ class InboxFloor extends ConsumerWidget {
                     person: p,
                     here: here.contains(p.id),
                     delay: Motion.stagger * math.min(i, 8),
-                    fly: fly,
                     onTap: () => onTap(p.id),
                   ),
               ],
@@ -91,14 +86,12 @@ class _Standing extends StatelessWidget {
     required this.person,
     required this.here,
     required this.delay,
-    required this.fly,
     required this.onTap,
   });
 
   final Person person;
   final bool here;
   final Duration delay;
-  final bool fly;
   final VoidCallback onTap;
 
   static const _size = 60.0;
@@ -137,13 +130,10 @@ class _Standing extends StatelessWidget {
           width: _width,
           child: Column(
             children: [
-              HeroMode(
-                enabled: fly,
-                child: Hero(
-                  tag: 'chat-${person.id}',
-                  child: NightTheme(
-                    child: PersonAvatar(look: person.look, size: _size),
-                  ),
+              Hero(
+                tag: InboxFloor.portraitOf(person.id),
+                child: NightTheme(
+                  child: PersonAvatar(look: person.look, size: _size),
                 ),
               ),
               const V(6),

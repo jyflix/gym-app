@@ -4,8 +4,15 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:knurl/app/router.dart';
 import 'package:knurl/core/core.dart';
+import 'package:knurl/core/widgets/avatar.dart';
 import 'package:knurl/data/data.dart';
 import 'package:knurl/features/club/pass/pass_screen.dart';
+import 'package:knurl/features/common/chat_screen.dart';
+import 'package:knurl/features/common/inbox_floor.dart';
+import 'package:knurl/features/common/inbox_row.dart';
+import 'package:knurl/features/tech/machines/machine_row.dart';
+import 'package:knurl/features/tech/machines/machine_screen.dart';
+import 'package:knurl/features/tech/machines/wear_dial.dart';
 
 import '../support/app.dart';
 import '../support/stage.dart';
@@ -398,6 +405,95 @@ void main() {
         c.read(routerProvider).go('/welcome');
         await tester.beat(1500);
         expect(find.text('Iron House'), findsOneWidget);
+      },
+    );
+  });
+
+  testWidgets(
+    'a conversation opens from the floor and from the list, also in a '
+    'hurry',
+    (tester) async {
+      await onApp(
+        tester,
+        as: Persona.trainer,
+        route: '/trainer/inbox',
+        body: (c, app) async {
+          final club = Club(tester, c);
+          club.be(Persona.reception);
+          club.store.checkIn('m_priya');
+          club.be(Persona.trainer);
+          await tester.pumpWidget(app);
+          c.read(routerProvider).go('/trainer/inbox');
+          await tester.beat(1500);
+          final onFloor = find.descendant(
+            of: find.byType(InboxFloor),
+            matching: find.text('Priya'),
+          );
+          final inList = find.descendant(
+            of: find.byType(InboxRow),
+            matching: find.text('Priya Nair'),
+          );
+          expect(onFloor, findsOneWidget);
+          expect(inList, findsOneWidget);
+          int portraits() => find.byType(PersonAvatar).evaluate().length;
+          final all = portraits();
+          for (final pause in [60, 150, 300]) {
+            for (final (first, then) in [
+              (inList, onFloor),
+              (onFloor, inList),
+            ]) {
+              await tester.tap(first);
+              await tester.beat(1200);
+              expect(find.byType(ChatScreen), findsOneWidget);
+              await tester.binding.handlePopRoute();
+              await tester.beat(pause);
+              await tester.tap(then, warnIfMissed: false);
+              await tester.beat(1200);
+              if (find.byType(ChatScreen).evaluate().isNotEmpty) {
+                await tester.binding.handlePopRoute();
+                await tester.beat(1200);
+              }
+              expect(tester.takeException(), isNull, reason: 'after $pause ms');
+              expect(portraits(), all, reason: 'after $pause ms');
+            }
+          }
+        },
+      );
+    },
+  );
+
+  testWidgets('a machine opens from its gauge and from the list, also in a '
+      'hurry', (tester) async {
+    await onApp(
+      tester,
+      as: Persona.technician,
+      route: '/tech/machines',
+      body: (c, app) async {
+        await tester.pumpWidget(app);
+        await tester.beat(1500);
+        final dials = find.byType(WearDial);
+        final all = dials.evaluate().length;
+        final row = find.byType(MachineRow).first;
+        final name = tester.widget<MachineRow>(row).machine.name;
+        // The same machine is first for service.
+        final gauge = find.bySemanticsLabel(RegExp('^$name, ')).first;
+        for (final pause in [60, 150, 300]) {
+          for (final (first, then) in [(row, gauge), (gauge, row)]) {
+            await tester.tap(first);
+            await tester.beat(1300);
+            expect(find.byType(MachineScreen), findsOneWidget);
+            await tester.binding.handlePopRoute();
+            await tester.beat(pause);
+            await tester.tap(then, warnIfMissed: false);
+            await tester.beat(1300);
+            if (find.byType(MachineScreen).evaluate().isNotEmpty) {
+              await tester.binding.handlePopRoute();
+              await tester.beat(1300);
+            }
+            expect(tester.takeException(), isNull, reason: 'after $pause ms');
+            expect(dials, findsNWidgets(all), reason: 'after $pause ms');
+          }
+        }
       },
     );
   });

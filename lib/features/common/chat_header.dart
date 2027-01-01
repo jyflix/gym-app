@@ -10,10 +10,16 @@ import 'presence.dart';
 /// Who you are talking to, on a strip of gym floor. Opens their page when your
 /// role has one for them.
 class ChatHeader extends ConsumerWidget {
-  const ChatHeader({super.key, required this.person, required this.me});
+  const ChatHeader({
+    super.key,
+    required this.person,
+    required this.me,
+    required this.heroTag,
+  });
 
   final Person person;
   final Person me;
+  final Object heroTag;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -31,7 +37,7 @@ class ChatHeader extends ConsumerWidget {
     final who = Row(
       children: [
         Hero(
-          tag: 'chat-${person.id}',
+          tag: heroTag,
           child: NightTheme(
             child: PersonAvatar(
               look: person.look,

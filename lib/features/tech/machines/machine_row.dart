@@ -8,19 +8,10 @@ import 'wear_dial.dart';
 /// A machine in a list: how worn it is, whether it works, and when it wants
 /// service.
 class MachineRow extends StatelessWidget {
-  const MachineRow({
-    super.key,
-    required this.machine,
-    required this.onTap,
-    this.fly = true,
-  });
+  const MachineRow({super.key, required this.machine, required this.onTap});
 
   final Machine machine;
   final VoidCallback onTap;
-
-  /// Whether the gauge carries over to the machine's page. Only one per screen
-  /// can.
-  final bool fly;
 
   @override
   Widget build(BuildContext context) {
@@ -35,10 +26,7 @@ class MachineRow extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(14, 12, 16, 12),
         child: Row(
           children: [
-            HeroMode(
-              enabled: fly,
-              child: WearDial(wear: m.wearAt(now()), tag: m.id),
-            ),
+            WearDial(wear: m.wearAt(now()), tag: m.id),
             const H(14),
             Expanded(
               child: Column(

@@ -45,20 +45,17 @@ class _MachinesScreenState extends ConsumerState<MachinesScreen> {
   final _search = TextEditingController();
   _Show _show = _Show.all;
 
-  /// The machine that was opened from the list. Its gauge flies from there,
-  /// even when it is also on the panel.
-  String? _opened;
-
   @override
   void dispose() {
     _search.dispose();
     super.dispose();
   }
 
-  void _open(Machine m, {required bool fromList}) {
+  /// The gauge that was tapped flies to the page: [gauge] when it is not the one
+  /// in the list.
+  void _open(Machine m, {String? gauge}) {
     FocusScope.of(context).unfocus();
-    setState(() => _opened = fromList ? m.id : null);
-    context.push('/tech/machine/${m.id}');
+    context.push('/tech/machine/${m.id}', extra: gauge);
   }
 
   void _showAll() => setState(() {
@@ -94,8 +91,7 @@ class _MachinesScreenState extends ConsumerState<MachinesScreen> {
       actions: [bell(context, ref)],
       hero: _Panel(
         machines: next,
-        flies: (m) => _opened != m.id,
-        onTap: (m) => _open(m, fromList: false),
+        onTap: (m) => _open(m, gauge: _Gauge.tagOf(m)),
       ),
       children: [
         KSearchField(
@@ -135,10 +131,7 @@ class _MachinesScreenState extends ConsumerState<MachinesScreen> {
                     MachineRow(
                       key: ValueKey(m.id),
                       machine: m,
-                      fly:
-                          _opened == m.id ||
-                          !next.any((other) => other.id == m.id),
-                      onTap: () => _open(m, fromList: true),
+                      onTap: () => _open(m),
                     ),
               ],
             ),
@@ -151,14 +144,9 @@ class _MachinesScreenState extends ConsumerState<MachinesScreen> {
 /// A row of gauges, like on the wall of a boiler room. The big one runs out
 /// first.
 class _Panel extends StatelessWidget {
-  const _Panel({
-    required this.machines,
-    required this.flies,
-    required this.onTap,
-  });
+  const _Panel({required this.machines, required this.onTap});
 
   final List<Machine> machines;
-  final bool Function(Machine m) flies;
   final ValueChanged<Machine> onTap;
 
   @override
@@ -185,7 +173,6 @@ class _Panel extends StatelessWidget {
                   key: ValueKey(m.id),
                   machine: m,
                   size: i == 0 ? 156 : 116,
-                  flies: flies(m),
                   delay: Duration(milliseconds: 200 + 90 * i),
                   onTap: () => onTap(m),
                 ),
@@ -202,16 +189,17 @@ class _Gauge extends StatelessWidget {
     super.key,
     required this.machine,
     required this.size,
-    required this.flies,
     required this.delay,
     required this.onTap,
   });
 
   final Machine machine;
   final double size;
-  final bool flies;
   final Duration delay;
   final VoidCallback onTap;
+
+  /// The same machine is in the list below as well.
+  static String tagOf(Machine m) => 'panel-${m.id}';
 
   @override
   Widget build(BuildContext context) {
@@ -225,33 +213,30 @@ class _Gauge extends StatelessWidget {
         width: size,
         child: Column(
           children: [
-            HeroMode(
-              enabled: flies,
-              child: WearDial(
-                tag: machine.id,
-                wear: machine.wearAt(now()),
-                size: size,
-                onFloor: true,
-                delay: delay,
-                child: MediaQuery.withNoTextScaling(
-                  child: Column(
-                    children: [
-                      Text(
-                        '${days.abs()}',
-                        style: KType.figure
-                            .size(size * .23)
-                            .tint(days < 0 ? Plate.red.inkOnDark : k.onFloor),
-                      ),
-                      Text(
-                        days < 0
-                            ? 'late'
-                            : days == 1
-                            ? 'day'
-                            : 'days',
-                        style: KType.micro.tint(k.onFloorMuted),
-                      ),
-                    ],
-                  ),
+            WearDial(
+              tag: tagOf(machine),
+              wear: machine.wearAt(now()),
+              size: size,
+              onFloor: true,
+              delay: delay,
+              child: MediaQuery.withNoTextScaling(
+                child: Column(
+                  children: [
+                    Text(
+                      '${days.abs()}',
+                      style: KType.figure
+                          .size(size * .23)
+                          .tint(days < 0 ? Plate.red.inkOnDark : k.onFloor),
+                    ),
+                    Text(
+                      days < 0
+                          ? 'late'
+                          : days == 1
+                          ? 'day'
+                          : 'days',
+                      style: KType.micro.tint(k.onFloorMuted),
+                    ),
+                  ],
                 ),
               ),
             ),

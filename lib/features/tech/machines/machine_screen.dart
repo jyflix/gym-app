@@ -14,9 +14,12 @@ import 'wear_dial.dart';
 /// One machine: when it wants service, whether it works, and everything that
 /// was ever wrong with it.
 class MachineScreen extends ConsumerWidget {
-  const MachineScreen({super.key, required this.id});
+  const MachineScreen({super.key, required this.id, this.gauge});
 
   final String id;
+
+  /// Tag of the gauge that was tapped, when it is not the one in a list.
+  final String? gauge;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -38,7 +41,7 @@ class MachineScreen extends ConsumerWidget {
     return KScreen(
       title: machine.name,
       subtitle: machine.zone.label,
-      hero: _Service(machine: machine, can: can),
+      hero: _Service(tag: gauge ?? machine.id, machine: machine, can: can),
       children: [
         StatePicker(
           value: machine.status,
@@ -75,9 +78,10 @@ class MachineScreen extends ConsumerWidget {
 
 /// The gauge with the days that are left, and the slide that winds it back.
 class _Service extends ConsumerWidget {
-  const _Service({required this.machine, required this.can});
+  const _Service({required this.machine, required this.tag, required this.can});
 
   final Machine machine;
+  final String tag;
   final bool can;
 
   @override
@@ -94,7 +98,7 @@ class _Service extends ConsumerWidget {
       child: Column(
         children: [
           WearDial(
-            tag: m.id,
+            tag: tag,
             wear: m.wearAt(t),
             size: size,
             onFloor: true,

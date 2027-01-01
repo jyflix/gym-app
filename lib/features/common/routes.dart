@@ -23,7 +23,7 @@ final List<RouteBase> commonRoutes = [
     path: '/chat/:id',
     builder: (_, state) {
       final id = state.pathParameters['id'] ?? '';
-      return ChatScreen(key: ValueKey(id), personId: id);
+      return ChatScreen(key: ValueKey(id), personId: id, heroTag: state.extra);
     },
   ),
 ];

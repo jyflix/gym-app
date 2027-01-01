@@ -22,9 +22,15 @@ import 'new_chat.dart';
 /// Words have weight here: what you send lifts off the field, flies to its
 /// place and pushes the rest up.
 class ChatScreen extends ConsumerStatefulWidget {
-  const ChatScreen({super.key, required this.personId});
+  const ChatScreen({super.key, required this.personId, this.heroTag});
 
   final String personId;
+
+  /// The portrait that was tapped, when it is not the one in the list.
+  final Object? heroTag;
+
+  /// Hero tag of a person's portrait in the list of conversations.
+  static String portraitOf(String id) => 'chat-$id';
 
   @override
   ConsumerState<ChatScreen> createState() => _ChatScreenState();
@@ -200,7 +206,11 @@ class _ChatScreenState extends ConsumerState<ChatScreen> with NewDay {
                   ),
                 ),
               ),
-              ChatHeader(person: other, me: me),
+              ChatHeader(
+                person: other,
+                me: me,
+                heroTag: widget.heroTag ?? ChatScreen.portraitOf(other.id),
+              ),
             ],
           ),
         ),
