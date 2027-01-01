@@ -13,7 +13,10 @@ import 'role_rail.dart';
 /// Your corner: who you are here, the other roles, and everything that is
 /// yours.
 class MeScreen extends ConsumerStatefulWidget {
-  const MeScreen({super.key});
+  const MeScreen({super.key, this.heroTag});
+
+  /// Tag of the portrait that was tapped to get here.
+  final Object? heroTag;
 
   @override
   ConsumerState<MeScreen> createState() => _MeScreenState();
@@ -44,7 +47,11 @@ class _MeScreenState extends ConsumerState<MeScreen> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            MePlate(person: me, size: math.min(236, width * .6)),
+            MePlate(
+              person: me,
+              size: math.min(236, width * .6),
+              heroTag: widget.heroTag,
+            ),
             const V(26),
             RoleRail(current: me.role),
           ],

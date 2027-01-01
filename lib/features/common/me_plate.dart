@@ -13,10 +13,18 @@ import '../../data/data.dart';
 /// The plate rolls in to meet the portrait. Tap it and it swings, flick it and
 /// it spins until it stands upright again.
 class MePlate extends StatefulWidget {
-  const MePlate({super.key, required this.person, required this.size});
+  const MePlate({
+    super.key,
+    required this.person,
+    required this.size,
+    this.heroTag,
+  });
 
   final Person person;
   final double size;
+
+  /// Tag of the small portrait that flies into this one.
+  final Object? heroTag;
 
   @override
   State<MePlate> createState() => _MePlateState();
@@ -160,7 +168,7 @@ class _MePlateState extends State<MePlate> with TickerProviderStateMixin {
           ),
           // Stands still, so the plate can roll in around it.
           Hero(
-            tag: 'me-avatar',
+            tag: widget.heroTag ?? 'me',
             child: LivingAvatar(
               look: widget.person.look,
               size: size * _hole - 10,

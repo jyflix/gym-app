@@ -111,20 +111,29 @@ Future<void> _wipe(
 
 /// The signed-in person's portrait for the start of a tab's top bar. Opens
 /// their profile and settings.
-class MeButton extends ConsumerWidget {
+class MeButton extends ConsumerStatefulWidget {
   const MeButton({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<MeButton> createState() => _MeButtonState();
+}
+
+class _MeButtonState extends ConsumerState<MeButton> {
+  /// Every tab has its own, so the portrait always flies back to where it came
+  /// from.
+  late final _tag = 'me-${identityHashCode(this)}';
+
+  @override
+  Widget build(BuildContext context) {
     final me = ref.watch(meProvider);
     if (me == null) return const SizedBox.shrink();
     return Pressable(
-      onTap: () => context.push('/me'),
+      onTap: () => context.push('/me', extra: _tag),
       label: 'Your profile and settings',
       scale: .9,
       radius: 23,
       child: Hero(
-        tag: 'me-avatar',
+        tag: _tag,
         child: PersonAvatar(look: me.look, size: 46),
       ),
     );

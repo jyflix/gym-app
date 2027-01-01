@@ -11,7 +11,11 @@ import 'settings_screen.dart';
 /// Screens that open on top of the tabs.
 final List<RouteBase> commonRoutes = [
   GoRoute(path: '/inbox', builder: (_, _) => const InboxScreen()),
-  GoRoute(path: '/me', builder: (_, _) => const MeScreen()),
+  GoRoute(
+    path: '/me',
+    // The portrait that was tapped, so it can fly here and back.
+    builder: (_, state) => MeScreen(heroTag: state.extra),
+  ),
   GoRoute(path: '/me/edit', builder: (_, _) => const EditProfileScreen()),
   GoRoute(path: '/settings', builder: (_, _) => const SettingsScreen()),
   GoRoute(path: '/notices', builder: (_, _) => const NoticesScreen()),

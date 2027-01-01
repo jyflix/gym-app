@@ -30,11 +30,11 @@ Future<bool> finishJob(BuildContext context, WidgetRef ref, Ticket job) async {
       onTight: () => draft.close(context),
     ),
   );
+  if (sure != true) return false;
+  final (words, cost) = (draft.summary, CostField.amountIn(draft.cost));
   // The sheet leaves first, so that everyone sees where the job goes.
   await Future<void>.delayed(const Duration(milliseconds: 220));
-  final (words, cost) = (draft.summary, CostField.amountIn(draft.cost));
-  draft.dispose();
-  if (sure != true || !context.mounted) return false;
+  if (!context.mounted) return false;
   return attempt(
     context,
     () => store.finishJob(job.id, fix: words, cost: cost),
@@ -42,7 +42,7 @@ Future<bool> finishJob(BuildContext context, WidgetRef ref, Ticket job) async {
   );
 }
 
-/// What is filled in so far. Lives a little longer than the sheet.
+/// What is filled in so far. Lives as long as the sheet can be seen.
 class _Draft {
   final Set<String> picked = {};
   final words = TextEditingController();
@@ -102,7 +102,7 @@ class _FormState extends State<_Form> {
 
   @override
   void dispose() {
-    _draft.turn.removeListener(_showBolt);
+    _draft.dispose();
     super.dispose();
   }
 
